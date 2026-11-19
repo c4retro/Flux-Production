@@ -48,9 +48,16 @@ for source in list(root.rglob("*.cpp")) + list(root.rglob("*.h")):
         assert source.relative_to(root).as_posix() == 'Injector_EXE/src/process/ModuleLoader.cpp', source
 import hashlib, json
 protected = json.loads((root / 'docs/BASELINE_v0.2.46_PROTECTED_SHA256.json').read_text())
+# Retain the historical v0.2.46 fingerprints unchanged. An explicitly scoped
+# v0.2.49 Box ESP change has its own separate, auditable expected fingerprint.
+approved_esp = json.loads((root / 'docs/BASELINE_v0.2.49_ESP_SHA256.json').read_text())
+assert set(approved_esp) == {'Flux_DLL/src/features/esp/ExperimentalEsp.cpp'}
+assert set(approved_esp).issubset(protected)
 for rel, expected_hash in protected.items():
-    assert hashlib.sha256((root / rel).read_bytes()).hexdigest() == expected_hash, ('protected v0.2.46 file changed', rel)
-print('PASS protected v0.2.46 files remain unchanged')
+    if rel in approved_esp:
+        expected_hash = approved_esp[rel]
+    assert hashlib.sha256((root / rel).read_bytes()).hexdigest() == expected_hash, ('protected source changed unexpectedly', rel)
+print('PASS original v0.2.46 protections plus scoped v0.2.49 ESP approval')
 # Obsolete standalone project and DLL test-only export paths must be gone.
 assert not (root/'StandaloneTest').exists(), 'removed standalone project still exists'
 assert not list(root.rglob('StandaloneTest.vcxproj'))

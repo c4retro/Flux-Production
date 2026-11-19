@@ -336,18 +336,19 @@ std::pair<int,int> runGameTests(){
         require(chunkPointerOffset(1)==0x10 && chunkPointerOffset(512)==0x18,"chunk offset candidate wrong");
         require(entryPointerOffset(1)==0x78 && entryPointerOffset(512)==0,"entry stride candidate wrong");
     });
-    test("probe_specific_layout_preserves_esp_baseline",[]{
+    test("esp_v0_2_49_candidate_matches_probe_without_changing_legacy_layout",[]{
         using namespace flux::game::research;
-        require(kChunkBaseOffset==0x10,"read-only probe chunk-table offset changed");
-        require(kEntryStrideCandidate==0x78,"experimental ESP baseline unexpectedly changed");
-        require(kReadOnlyProbeEntryStrideCandidate==0x70,"read-only probe stride is not 0x70");
-        require(entryPointerOffset(1)==0x78,"ESP helper unexpectedly changed");
-        require(probeEntryPointerOffset(1)==0x70,"probe helper not testing new stride");
-        require(probeEntryPointerOffset(545)==33U*0x70U,"probe pawn slot indexing incorrect");
-        require(probeEntryPointerOffset(512)==0,"probe chunk boundary not masked");
-        require(probeEntryPointerOffset(32767)==511U*0x70U,"last index arithmetic incorrect");
-        require(entryPointerOffset(545)!=probeEntryPointerOffset(545),
-            "probe and ESP memory layouts were not kept independent");
+        require(kChunkBaseOffset==0x10,"entity chunk-table offset changed");
+        require(kEntryStrideCandidate==0x78,"historical ESP stride candidate changed");
+        require(kReadOnlyProbeEntryStrideCandidate==0x70,"probe stride candidate changed");
+        require(entryPointerOffset(1)==0x78,"historical helper unexpectedly changed");
+        require(probeEntryPointerOffset(1)==0x70,"probe stride candidate mismatch");
+        require(espEntryPointerOffset(1)==probeEntryPointerOffset(1),"ESP probe layout mismatch");
+        require(espEntryPointerOffset(545)==33U*0x70U,"ESP pawn slot indexing incorrect");
+        require(espEntryPointerOffset(512)==0,"ESP chunk boundary not masked");
+        require(espEntryPointerOffset(32767)==511U*0x70U,"ESP final index arithmetic incorrect");
+        require(entryPointerOffset(545)!=espEntryPointerOffset(545),
+            "historical and candidate layouts unexpectedly identical");
     });
     test("candidate_entity_layout_arithmetic_preserves_baseline",[]{
         using namespace flux::game::research;

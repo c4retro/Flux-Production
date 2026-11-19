@@ -41,9 +41,14 @@ constexpr std::uint64_t chunkPointerOffset(std::uint32_t idx) noexcept {
 constexpr std::uint64_t entryPointerOffset(std::uint32_t idx) noexcept {
     return candidateEntryPointerOffset(idx, kEntryStrideCandidate);
 }
-// Used ONLY by the standalone read-only injector probe. Does not affect ESP.
+// Read-only probe and Bunny Hop candidate, cross-checked against live local pawn.
 constexpr std::uint64_t probeEntryPointerOffset(std::uint32_t idx) noexcept {
     return candidateEntryPointerOffset(idx, kReadOnlyProbeEntryStrideCandidate);
+}
+// Experimental Box ESP v0.2.49: opt in to the observed 0x70 stride without
+// changing the historical 0x78 helper or promoting either candidate to verified.
+constexpr std::uint64_t espEntryPointerOffset(std::uint32_t idx) noexcept {
+    return probeEntryPointerOffset(idx);
 }
 struct PixelPoint {
     double x = 0, y = 0, depthW = 0;

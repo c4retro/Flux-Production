@@ -2,6 +2,7 @@
 #include "src/game/WindowsGameContext.h"
 #include "src/game/EntityProjection.h"
 #include "src/game/Offsets.h"
+#include "src/game/ProbeBuildGate.h"
 #include <windows.h>
 #include <algorithm>
 #include <array>
@@ -67,6 +68,18 @@ ExperimentalEsp::ExperimentalEsp(const std::filesystem::path& path) noexcept {
         o_.origin=get("CGameSceneNode.m_vecAbsOrigin",field);
         if(!o_.localPawn||!o_.localController||!o_.list||!o_.matrix||!o_.health||!o_.team||
            !o_.pawnHandle||!o_.scene||!o_.origin){status_="missing offset definitions";return;}
+        // The bundled offset profile intentionally has unbound module hashes.
+        // Compare the *installed* CS2 executable and DLL fingerprints against
+        // the independently observed read-only research checkpoint instead.
+        // Never try unverified entity reads on a different game build.
+        const auto installed=game::inspectInstalledGame(GetCurrentProcessId());
+        const auto* client=installed.version.module("client.dll");
+        const auto* engine=installed.version.module("engine2.dll");
+        if(!client||!engine||
+           !game::research::probeFingerprintMatches(installed.version.steamBuildId,
+                                                     client->sha256,engine->sha256)){
+            status_="CS2 build/fingerprint mismatch - ESP disabled";return;
+        }
         memory_=std::make_unique<game::WindowsReadOnlyMemory>(GetCurrentProcessId());
         status_="waiting for live local pawn";
     }catch(...){status_="ESP initialization failed";memory_.reset();}
@@ -96,7 +109,9 @@ void ExperimentalEsp::sample(std::uint32_t width,std::uint32_t height) {
         if(!validHandleIndex(idx))return 0;
         std::uint64_t chunk=0,result=0;
         if(!readValue(*memory,list,chunkPointerOffset(idx),chunk)||!pointerOkay(*memory,chunk))return 0;
-        if(!readValue(*memory,chunk,entryPointerOffset(idx),result)||!pointerOkay(*memory,result))return 0;
+        // v0.2.46 probe observed 0x10/0x70 entity linkage; keep the local
+        // direct-vs-indexed pawn check below as the fail-closed guard.
+        if(!readValue(*memory,chunk,espEntryPointerOffset(idx),result)||!pointerOkay(*memory,result))return 0;
         return result;
     };
     if(resolve(handleToIndex(localHandle))!=pawn){
@@ -113,7 +128,7 @@ void ExperimentalEsp::sample(std::uint32_t width,std::uint32_t height) {
         !std::all_of(matrix.begin(),matrix.end(),[](float v){return std::isfinite(v)&&std::abs(v)<1e6f;})){
         status_="view matrix unavailable";return;
     }
-    unsigned controllers=0, validPawns=0, projected=0;
+    unsigned controllers=0, validPawns=0, enemies=0, origins=0, projected=0;
     for(std::uint32_t slot=1;slot<=kScanSlots;++slot){
         const auto otherController=resolve(slot);
         if(!otherController||otherController==controller)continue;
@@ -128,10 +143,12 @@ void ExperimentalEsp::sample(std::uint32_t width,std::uint32_t height) {
            !readValue(*memory,otherPawn,o_.team,team)||(team!=2&&team!=3))continue;
         ++validPawns;
         if(team==localTeam)continue;
+        ++enemies;
         std::uint64_t scene=0;
         std::array<float,3> feet{};
         if(!readValue(*memory,otherPawn,o_.scene,scene)||!pointerOkay(*memory,scene)||
            !readValue(*memory,scene,o_.origin,feet)||!plausibleOrigin(feet))continue;
+        ++origins;
         auto head=feet;
         head[2]+=72.0f; // Approximate standing head height; no bone array required.
         const auto bottom=projectWorld(matrix,feet,static_cast<int>(width),static_cast<int>(height));
@@ -146,7 +163,10 @@ void ExperimentalEsp::sample(std::uint32_t width,std::uint32_t height) {
         outline(cached_,bx,by,bw,bh,kBoxRed);
         ++projected;
     }
+    // On-screen counters distinguish player-link failures from projection
+    // failures without changing any approved menu or launcher appearance.
     status_="boxes="+std::to_string(projected)+" pawns="+std::to_string(validPawns)+
+        " enemy="+std::to_string(enemies)+" origins="+std::to_string(origins)+
         " controllers="+std::to_string(controllers);
 }
 std::vector<DrawCommand> ExperimentalEsp::draw(std::uint32_t width,std::uint32_t height) noexcept {
