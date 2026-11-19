@@ -194,6 +194,10 @@ void BunnyHopRuntime::tick(bool enabled, bool focused, bool menuVisible,
                 log.write("Bunny Hop paused after three unobserved responses; release and hold Space to retry");
                 return;
             }
+            // One laggy/missed observation must not strand the user holding
+            // Space on the ground forever. Up to two bounded retries are safe;
+            // after a third miss we require a fresh physical Space press.
+            decision_.rearmAfterUnobservedHop(pawn);
         }
     } else if (awaitingHop_ && (!valid || pendingPawn_ != pawn)) {
         awaitingHop_ = false;

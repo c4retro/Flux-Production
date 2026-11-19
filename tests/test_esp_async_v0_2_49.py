@@ -15,5 +15,6 @@ assert 'features::espPlayerIncluded' in cpp
 assert 'probeFingerprintMatches' in cpp
 assert 'espEntryPointerOffset(idx)' in cpp
 assert 'suspendedUntilSpaceRelease_' in bhop and '650U' in bhop
+assert 'rearmAfterUnobservedHop(pawn)' in bhop
 assert 'MOUSEEVENTF_WHEEL' not in bhop and 'KEYEVENTF_SCANCODE' in bhop
 print('PASS async Box worker, menu filtering and Bunny Hop recovery regression checks')

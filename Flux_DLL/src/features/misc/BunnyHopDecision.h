@@ -16,6 +16,12 @@ struct BunnyHopSample {
 class BunnyHopDecision {
 public:
     void reset() noexcept { armed_ = false; lastPawn_ = 0; lastJumpMs_ = 0; }
+    // Recovery after a real airborne-to-grounded jump attempt whose effect
+    // could not be observed. Caller must impose a timeout and retry cap.
+    // Never permit an artificial first jump or retry across pawn changes.
+    void rearmAfterUnobservedHop(std::uint64_t pawn) noexcept {
+        if (pawn && lastPawn_ == pawn && lastJumpMs_) armed_ = true;
+    }
     bool step(const BunnyHopSample& s) noexcept {
         // Never emit while menu is open, unfocused, not held, or player data is stale.
         if (!s.enabled || !s.focused || s.menuVisible || !s.spaceHeld ||

@@ -309,6 +309,25 @@ int main() {
         s.validLocalPlayer=true;s.focused=false;
         require(!decision.step(s), "focus loss must suppress input");
     });
+    test("bunny_hop_retry_requires_prior_verified_airborne_and_matching_pawn", [] {
+        features::BunnyHopDecision decision;
+        features::BunnyHopSample s{true,true,false,true,true,true,0x111,1000};
+        decision.rearmAfterUnobservedHop(s.pawn);
+        require(!decision.step(s),"retry must not synthesize a first jump");
+        s.onGround=false;s.nowMs=1100;
+        require(!decision.step(s),"airborne state should only arm");
+        s.onGround=true;s.nowMs=1200;
+        require(decision.step(s),"first observed landing should pulse");
+        s.nowMs=1900;
+        decision.rearmAfterUnobservedHop(0x222);
+        require(!decision.step(s),"retry must be tied to the current pawn");
+        decision.rearmAfterUnobservedHop(s.pawn);
+        require(decision.step(s),"missed first pulse should permit bounded retry");
+        decision.reset();
+        s.nowMs=2700;
+        decision.rearmAfterUnobservedHop(s.pawn);
+        require(!decision.step(s),"reset must discard retry state");
+    });
     test("theme_cycles_both_directions", [] {
         MenuModel menu; Settings s;
         menu.handle(Key::Insert, s);

@@ -19,7 +19,7 @@
 3. Keep the previously tested `0x10 / 0x70` read-only entity candidate, direct/indexed pawn consistency check, build+SHA guard, and no memory writes. Offset candidates are still **not independently verified**.
 4. Limit box jitter with light frame-to-frame interpolation, rejecting offscreen/invalid/stale geometry. Existing approximate 72-unit head point remains unverified. A world-projected box behind a wall can be expected for this experimental visualizer.
 5. Keep the known Space scan-code `SendInput` Bunny Hop input. Move read-only player ground-state inspection and its expensive initial fingerprint to a second worker (20ms cadence) so the render callback consumes a fresh bounded observation instead of repeatedly reading process memory.
-6. Replace the former *permanent* Bunny Hop disable after three missed airborne observations with a pause **until Space is released**. A missed observation waits 650ms instead of 250ms. Real Windows input errors, invalid offsets or game-fingerprint mismatches still fail closed.
+6. Replace the former *permanent* Bunny Hop disable after three missed airborne observations with a pause **until Space is released**. A missed observation waits 650ms instead of 250ms; up to two bounded retries can recover a missed input while Space stays held. Real Windows input errors, invalid offsets or game-fingerprint mismatches still fail closed.
 7. Do not edit any of the eight UI-locked source/artwork files, the injector, general renderer state restoration or menu navigation.
 
 ## Windows validation matrix (owner required)
