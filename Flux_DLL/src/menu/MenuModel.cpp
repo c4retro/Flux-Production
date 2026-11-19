@@ -23,7 +23,7 @@ const std::array<MenuRow, 29>& menuRows() {
         {"Weapon", RowKind::Boolean, &Settings::weapon, nullptr, 0, 0, 1, RowCapability::Weapon},
         // The seventh value is visual indentation, not a numeric adjustment step.
         {"Range", RowKind::Numeric, nullptr, &Settings::espRange, 0, 5000, 1, RowCapability::Glow},
-        {"Players", RowKind::Numeric, nullptr, &Settings::espPlayers, 0, 2, 1, RowCapability::Glow},
+        {"Players", RowKind::Numeric, nullptr, &Settings::espPlayers, 0, 2, 1, RowCapability::Box},
         {"", RowKind::Separator},
         {"Tools", RowKind::Heading, nullptr, nullptr, 0, 0, 0, RowCapability::Tools},
         {"Radar", RowKind::Boolean, &Settings::radar, nullptr, 0, 0, 1, RowCapability::Radar},

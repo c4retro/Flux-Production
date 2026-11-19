@@ -237,20 +237,45 @@ int main() {
         require(!menu.visible() && menu.selected() == 11, "Box must be first enabled row");
         menu.handle(Key::Insert, s);
         std::set<std::size_t> visited;
-        for (int i = 0; i < 15; ++i) {
+        for (int i = 0; i < 18; ++i) {
             visited.insert(menu.selected());
             require(menu.canSelect(menu.selected(), s), "selected a disabled row");
             menu.handle(Key::Down, s);
         }
-        require(visited == std::set<std::size_t>{11,25,26,27,28}, "only Box, Bunny Hop, Theme, Save and Load should be active");
+        require(visited == std::set<std::size_t>{11,17,25,26,27,28}, "only Box, Players, Bunny Hop, Theme, Save and Load should be active");
         require(menu.selected() == 11, "navigation did not wrap to Box");
-        for (std::size_t index : {1U,2U,3U,4U,5U,6U,7U,8U,12U,13U,14U,15U,16U,17U,20U,21U,22U}) {
+        for (std::size_t index : {1U,2U,3U,4U,5U,6U,7U,8U,12U,13U,14U,15U,16U,20U,21U,22U}) {
             require(!menu.canSelect(index, s), "unimplemented feature unexpectedly enabled");
         }
         const Settings before = s;
         menu.handle(Key::Up, s); // Wrap Box -> Load
         menu.handle(Key::Left, s);
         require(s == before, "left on Load mutated settings");
+    });
+    test("shipping_menu_greys_inert_controls_but_keeps_implemented_players_filter", [] {
+        MenuModel menu; Settings settings;
+        menu.handle(Key::Insert, settings);
+        const auto layout=buildMenuLayout(menu,settings,false);
+        auto colorOf=[&](std::string_view label)->Color {
+            for(const auto& cmd:layout)
+                if(cmd.kind==DrawCommand::Kind::Text && cmd.text==label) return cmd.color;
+            throw std::runtime_error("missing menu label");
+        };
+        for(auto label:{"Aimbot","Bone","Fire Key","Auto Fire","Triggerbot","No Spread",
+                        "No Recoil","FOV","Smoothing","X-Ray","Glow","Health","Weapon",
+                        "Range","Tools","Radar","Anti-Aim","Resolver","1000"})
+            require(colorOf(label)==kDisabledText,"unimplemented option is not grey");
+        for(auto label:{"ESP","Box","Players","ENEMY","Misc","Bunny Hop","Theme","Save","Load"})
+            require(colorOf(label)==kWhite,"implemented option was greyed out");
+        select(menu,settings,17);
+        require(menu.canSelect(17,settings),"Players must remain selectable");
+        require(menu.handle(Key::Right,settings)==MenuAction::Changed && settings.espPlayers==0,
+                "Players must cycle ENEMY to ALL in shipping mode");
+        require(menu.handle(Key::Right,settings)==MenuAction::Changed && settings.espPlayers==2,
+                "Players must cycle ALL to TEAM in shipping mode");
+        require(!menu.canSelect(16,settings),"Range has no game implementation and must remain disabled");
+        require(menu.handle(Key::Down,settings)==MenuAction::Changed && menu.selected()==25,
+                "navigation must skip placeholders without changing menu row order");
     });
     test("box_and_bunny_hop_toggle_in_shipping_menu", [] {
         Settings s; MenuModel menu;

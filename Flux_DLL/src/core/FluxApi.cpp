@@ -23,11 +23,11 @@ FluxResult error(FluxResult code, const char* message) noexcept {
 struct Session {
     DWORD owner = GetCurrentThreadId();
     flux::Settings settings;
-    flux::MenuModel menu{flux::MenuCapabilities::uiTest()};
+    flux::MenuModel menu; // Shipping mode: inert placeholders are grey and unselectable.
     flux::ConfigStore store;
     flux::SaveState saveState;
     flux::win::Logger log;
-    std::string status = "UI TEST: options change settings only; unfinished gameplay features remain inert";
+    std::string status = "FLUX ready; unfinished features unavailable in menu";
     std::uint32_t saves = 0, loads = 0;
     enum class Dialog { None, Save, Load } dialog = Dialog::None;
     std::string profileName;
@@ -68,7 +68,7 @@ struct Session {
         case flux::LoadResult::Missing: status = "Default settings (no saved profile)"; break;
         case flux::LoadResult::Rejected: status = "Defaults; load rejected: " + why; break;
         }
-        log.write("UI TEST build: all menu controls unlocked for settings/persistence tests only; only Box has an experimental renderer");
+        log.write("Production menu capabilities: Box, Players filter, Bunny Hop, Theme, Save and Load; placeholders disabled");
         log.write("initialized API v1; " + status);
     }
 };
