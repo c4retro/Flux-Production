@@ -2,6 +2,8 @@
 #include "src/game/EntityProjection.h"
 #include "src/game/GameContext.h"
 #include <array>
+#include <chrono>
+#include <thread>
 #include <span>
 #include <windows.h>
 
@@ -33,7 +35,10 @@ bool validPtr(const game::WindowsReadOnlyMemory& mem, std::uint64_t ptr) noexcep
     return game::userAddress(ptr, 8) && mem.readable(ptr, 8);
 }
 }
-BunnyHopRuntime::~BunnyHopRuntime() = default;
+BunnyHopRuntime::~BunnyHopRuntime() {
+    wantSample_.store(false);
+    sampler_.request_stop();
+}
 
 void BunnyHopRuntime::initialize(win::Logger& log) noexcept {
     if (checked_) return;
@@ -108,18 +113,57 @@ bool BunnyHopRuntime::readGrounded(std::uint64_t& pawn, bool& grounded,
     return true;
 }
 
+void BunnyHopRuntime::sampleLoop(std::stop_token stop, win::Logger& log) noexcept {
+    // Hash game modules once off the render thread; read ground state only on
+    // the worker. The presentation callback consumes bounded cached samples.
+    initialize(log);
+    while (!stop.stop_requested()) {
+        if (wantSample_.load() && permitted_.load()) {
+            GroundSample next;
+            const char* failure="";
+            next.valid=readGrounded(next.pawn,next.grounded,failure);
+            next.failure=next.valid?"":failure;
+            next.whenMs=GetTickCount64();
+            try {
+                std::lock_guard lock(groundMutex_);
+                latestGround_=std::move(next);
+            } catch (...) {
+                // Allocation failure cannot escape this worker.
+            }
+        }
+        // Bounded 20ms cadence avoids continuously polling process memory.
+        std::this_thread::sleep_for(std::chrono::milliseconds{20});
+    }
+}
+
 void BunnyHopRuntime::tick(bool enabled, bool focused, bool menuVisible,
                             bool spaceHeld, std::uint64_t nowMs, win::Logger& log) noexcept {
     if (!enabled || !focused || menuVisible || !spaceHeld) {
+        wantSample_.store(false);
         decision_.reset();
         awaitingHop_ = false;
+        consecutiveMisses_ = 0;
+        suspendedUntilSpaceRelease_ = false;
         return;
     }
-    initialize(log);
-    std::uint64_t pawn = 0;
-    bool grounded = false;
-    const char* failure = "";
-    const bool valid = readGrounded(pawn, grounded, failure);
+    // A few delayed/missed observations must not permanently disable a feature
+    // that previously worked. Pause until a fresh physical Space press instead.
+    if (suspendedUntilSpaceRelease_) return;
+    wantSample_.store(true);
+    if (!sampler_.joinable()) {
+        try { sampler_=std::jthread([this,&log](std::stop_token stop){sampleLoop(stop,log);}); }
+        catch (...) {log.write("Bunny Hop disabled: cannot start ground sampler");return;}
+    }
+    GroundSample ground;
+    {
+        std::lock_guard lock(groundMutex_);
+        ground=latestGround_;
+    }
+    const std::uint64_t pawn=ground.pawn;
+    const bool grounded=ground.grounded;
+    const bool fresh=ground.whenMs&&nowMs>=ground.whenMs&&nowMs-ground.whenMs<=120U;
+    const bool valid=ground.valid&&fresh&&permitted_.load();
+    const char* failure=fresh?ground.failure:"ground sample pending/stale";
     if (!valid) {
         if (lastFailure_ != failure && diagnosticsLogged_ < 16) {
             log.write(std::string("Bunny Hop waiting: ") + failure);
@@ -139,18 +183,21 @@ void BunnyHopRuntime::tick(bool enabled, bool focused, bool menuVisible,
             if (successfulHops_ <= 3 || successfulHops_ % 25U == 0U)
                 log.write("Bunny Hop: airborne after Space pulse (observation #" +
                           std::to_string(successfulHops_) + ")");
-        } else if (nowMs >= pendingSinceMs_ && nowMs - pendingSinceMs_ > 250U) {
+        } else if (nowMs >= pendingSinceMs_ && nowMs - pendingSinceMs_ > 650U) {
             awaitingHop_ = false;
             ++consecutiveMisses_;
-            log.write("Bunny Hop: Space pulse did not yield an observed jump (" +
-                      std::to_string(consecutiveMisses_) + " consecutive)");
+            log.write("Bunny Hop: no observed jump after Space pulse (" +
+                      std::to_string(consecutiveMisses_) + " misses; check frame timing)");
             if (consecutiveMisses_ >= 3) {
-                permitted_ = false;
-                log.write("Bunny Hop disabled: Space input ineffective; investigate CS2's native input path");
+                suspendedUntilSpaceRelease_ = true;
+                decision_.reset();
+                log.write("Bunny Hop paused after three unobserved responses; release and hold Space to retry");
+                return;
             }
         }
     } else if (awaitingHop_ && (!valid || pendingPawn_ != pawn)) {
         awaitingHop_ = false;
+        consecutiveMisses_ = 0; // A pawn transition is not a failed jump.
     }
     if (!permitted_ || awaitingHop_) {
         if (!valid) decision_.reset();

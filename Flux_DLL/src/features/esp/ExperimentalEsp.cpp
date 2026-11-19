@@ -1,4 +1,5 @@
 #include "ExperimentalEsp.h"
+#include "Flux_DLL/src/features/esp/EspPlayerFilter.h"
 #include "src/game/WindowsGameContext.h"
 #include "src/game/EntityProjection.h"
 #include "src/game/Offsets.h"
@@ -6,6 +7,7 @@
 #include <windows.h>
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -17,13 +19,16 @@ namespace flux {
 namespace {
 using namespace game::research;
 constexpr Color kBoxRed{238,71,78,255};
+constexpr Color kBoxBlue{82,178,248,255};
 constexpr Color kPanel{0,0,0,175};
 constexpr Color kStatus{255,255,255,255};
-constexpr std::uint64_t kPeriodMs=100;
 constexpr unsigned kScanSlots=64;
+constexpr std::uint64_t kMaxSnapshotAgeMs=250;
+constexpr auto kScanPeriod=std::chrono::milliseconds{50};
 
 template<typename T>
-bool readValue(const game::WindowsReadOnlyMemory& memory,std::uint64_t base,std::uint64_t offset,T& value) noexcept {
+bool readValue(const game::WindowsReadOnlyMemory& memory,std::uint64_t base,
+               std::uint64_t offset,T& value) noexcept {
     std::uint64_t address=0;
     return game::checkedAdd(base,offset,address) &&
         memory.read(address,std::as_writable_bytes(std::span<T>(&value,1)));
@@ -42,16 +47,14 @@ void outline(std::vector<DrawCommand>& out,float x,float y,float w,float h,Color
     rect(out,x,y,w,thick,color);rect(out,x,y+h-thick,w,thick,color);
     rect(out,x,y,thick,h,color);rect(out,x+w-thick,y,thick,h,color);
 }
-std::string shortStatus(const std::string& status) {
-    // UI atlas holds ASCII 33..126; keep the status short enough for 1080p.
-    return status.substr(0,74);
+std::string shortStatus(const std::string& status){return status.substr(0,74);}
 }
-}
+
 ExperimentalEsp::ExperimentalEsp(const std::filesystem::path& path) noexcept {
     try {
         game::OffsetProfile profile;
         std::string error;
-        if(!game::loadOffsets(path,profile,error)){status_="offset profile unavailable";return;}
+        if(!game::loadOffsets(path,profile,error)){latest_.status="offset profile unavailable";return;}
         auto get=[&](const char* name,game::OffsetKind kind)->std::uint64_t {
             for(const auto& o:profile.offsets)if(o.name==name && o.kind==kind && o.value)return *o.value;
             return 0;
@@ -66,122 +69,185 @@ ExperimentalEsp::ExperimentalEsp(const std::filesystem::path& path) noexcept {
         o_.pawnHandle=get("CCSPlayerController.m_hPlayerPawn",field);
         o_.scene=get("C_BaseEntity.m_pGameSceneNode",field);
         o_.origin=get("CGameSceneNode.m_vecAbsOrigin",field);
-        if(!o_.localPawn||!o_.localController||!o_.list||!o_.matrix||!o_.health||!o_.team||
-           !o_.pawnHandle||!o_.scene||!o_.origin){status_="missing offset definitions";return;}
-        // The bundled offset profile intentionally has unbound module hashes.
-        // Compare the *installed* CS2 executable and DLL fingerprints against
-        // the independently observed read-only research checkpoint instead.
-        // Never try unverified entity reads on a different game build.
+        offsetReady_=o_.localPawn&&o_.localController&&o_.list&&o_.matrix&&o_.health&&
+                     o_.team&&o_.pawnHandle&&o_.scene&&o_.origin;
+        latest_.status=offsetReady_?"ESP worker not yet started":"missing offset definitions";
+    } catch(...) {latest_.status="ESP initialization failed";}
+}
+ExperimentalEsp::~ExperimentalEsp() {
+    enabled_=false;
+    worker_.request_stop(); // jthread destructor joins before members are destroyed
+}
+void ExperimentalEsp::setEnabled(bool value) noexcept {enabled_.store(value);}
+
+void ExperimentalEsp::publish(Snapshot next) noexcept {
+    try {
+        std::lock_guard lock(snapshotMutex_);
+        latest_=std::move(next);
+    } catch (...) {} // never propagate an exception from the detached sampler
+}
+
+ExperimentalEsp::Snapshot ExperimentalEsp::sample(const game::WindowsReadOnlyMemory& memory) const {
+    Snapshot next;
+    const auto module=reinterpret_cast<std::uint64_t>(GetModuleHandleW(L"client.dll"));
+    if(!module){next.status="client.dll not loaded";return next;}
+    std::uint64_t pawn=0,controller=0,list=0;
+    if(!readValue(memory,module,o_.localPawn,pawn)||!pointerOkay(memory,pawn)){
+        next.status="local pawn not ready";return next;
+    }
+    if(!readValue(memory,module,o_.localController,controller)||!pointerOkay(memory,controller)){
+        next.status="local controller not ready";return next;
+    }
+    if(!readValue(memory,module,o_.list,list)||!pointerOkay(memory,list)){
+        next.status="entity list unavailable";return next;
+    }
+    std::uint32_t localHandle=0;
+    if(!readValue(memory,controller,o_.pawnHandle,localHandle)||
+       !validHandleIndex(handleToIndex(localHandle))){
+        next.status="local pawn handle invalid";return next;
+    }
+    const auto resolve=[&](std::uint32_t idx)->std::uint64_t {
+        if(!validHandleIndex(idx))return 0;
+        std::uint64_t chunk=0,result=0;
+        if(!readValue(memory,list,chunkPointerOffset(idx),chunk)||!pointerOkay(memory,chunk))return 0;
+        if(!readValue(memory,chunk,espEntryPointerOffset(idx),result)||!pointerOkay(memory,result))return 0;
+        return result;
+    };
+    if(resolve(handleToIndex(localHandle))!=pawn){
+        next.status="local pawn not linked in entity list";return next;
+    }
+    std::int32_t hp=0;
+    if(!readValue(memory,pawn,o_.health,hp)||hp<=0||hp>100||
+       !readValue(memory,pawn,o_.team,next.localTeam)||
+       (next.localTeam!=2&&next.localTeam!=3)){
+        next.status="local player in transition/dead";return next;
+    }
+    if(!readValue(memory,module,o_.matrix,next.matrix)||
+       !std::all_of(next.matrix.begin(),next.matrix.end(),
+                    [](float v){return std::isfinite(v)&&std::abs(v)<1e6f;})){
+        next.status="view matrix unavailable";return next;
+    }
+    for(std::uint32_t slot=1;slot<=kScanSlots;++slot){
+        const auto otherController=resolve(slot);
+        if(!otherController||otherController==controller)continue;
+        ++next.controllers;
+        std::uint32_t handle=0;
+        if(!readValue(memory,otherController,o_.pawnHandle,handle))continue;
+        const auto otherPawn=resolve(handleToIndex(handle));
+        if(!otherPawn||otherPawn==pawn)continue;
+        std::int32_t otherHp=0;
+        std::uint8_t team=0;
+        if(!readValue(memory,otherPawn,o_.health,otherHp)||otherHp<=0||otherHp>100||
+           !readValue(memory,otherPawn,o_.team,team)||(team!=2&&team!=3))continue;
+        ++next.pawns;
+        if(team!=next.localTeam)++next.enemies;
+        std::uint64_t scene=0;
+        std::array<float,3> feet{};
+        if(!readValue(memory,otherPawn,o_.scene,scene)||!pointerOkay(memory,scene)||
+           !readValue(memory,scene,o_.origin,feet)||!plausibleOrigin(feet))continue;
+        ++next.origins;
+        next.players.push_back(Player{otherPawn,team,feet});
+    }
+    next.whenMs=GetTickCount64();
+    next.status="ready";
+    return next;
+}
+void ExperimentalEsp::run(std::stop_token stop) noexcept {
+    try {
+        // Module enumeration and on-disk SHA-256 are expensive. Never do this
+        // on the present callback, even during the first enabled ESP frame.
         const auto installed=game::inspectInstalledGame(GetCurrentProcessId());
         const auto* client=installed.version.module("client.dll");
         const auto* engine=installed.version.module("engine2.dll");
         if(!client||!engine||
            !game::research::probeFingerprintMatches(installed.version.steamBuildId,
                                                      client->sha256,engine->sha256)){
-            status_="CS2 build/fingerprint mismatch - ESP disabled";return;
+            Snapshot failed;failed.status="CS2 build/fingerprint mismatch - ESP disabled";
+            publish(std::move(failed));return;
         }
-        memory_=std::make_unique<game::WindowsReadOnlyMemory>(GetCurrentProcessId());
-        status_="waiting for live local pawn";
-    }catch(...){status_="ESP initialization failed";memory_.reset();}
+        game::WindowsReadOnlyMemory memory(GetCurrentProcessId());
+        while(!stop.stop_requested()){
+            if(enabled_.load()){
+                auto next=sample(memory);
+                publish(std::move(next));
+            }
+            // Short sleeps allow shutdown without a 50ms render-thread stall.
+            for(unsigned i=0;i<5&&!stop.stop_requested();++i)
+                std::this_thread::sleep_for(std::chrono::milliseconds{10});
+        }
+    } catch (const std::exception& e) {
+        Snapshot failed;failed.status=std::string("ESP worker error: ")+e.what();publish(std::move(failed));
+    } catch (...) {
+        Snapshot failed;failed.status="ESP worker error";publish(std::move(failed));
+    }
 }
-ExperimentalEsp::~ExperimentalEsp()=default;
-void ExperimentalEsp::sample(std::uint32_t width,std::uint32_t height) {
-    cached_.clear();
-    if(!memory_)return;
-    const auto* memory=memory_.get();
-    const auto module=reinterpret_cast<std::uint64_t>(GetModuleHandleW(L"client.dll"));
-    if(!module){status_="client.dll not loaded";return;}
-    std::uint64_t pawn=0,controller=0,list=0;
-    if(!readValue(*memory,module,o_.localPawn,pawn)||!pointerOkay(*memory,pawn)){
-        status_="local pawn not ready";return;
-    }
-    if(!readValue(*memory,module,o_.localController,controller)||!pointerOkay(*memory,controller)){
-        status_="local controller not ready";return;
-    }
-    if(!readValue(*memory,module,o_.list,list)||!pointerOkay(*memory,list)){
-        status_="entity list unavailable";return;
-    }
-    std::uint32_t localHandle=0;
-    if(!readValue(*memory,controller,o_.pawnHandle,localHandle)||!validHandleIndex(handleToIndex(localHandle))){
-        status_="local pawn handle invalid";return;
-    }
-    const auto resolve=[&](std::uint32_t idx)->std::uint64_t {
-        if(!validHandleIndex(idx))return 0;
-        std::uint64_t chunk=0,result=0;
-        if(!readValue(*memory,list,chunkPointerOffset(idx),chunk)||!pointerOkay(*memory,chunk))return 0;
-        // v0.2.46 probe observed 0x10/0x70 entity linkage; keep the local
-        // direct-vs-indexed pawn check below as the fail-closed guard.
-        if(!readValue(*memory,chunk,espEntryPointerOffset(idx),result)||!pointerOkay(*memory,result))return 0;
-        return result;
-    };
-    if(resolve(handleToIndex(localHandle))!=pawn){
-        status_="local pawn not linked in entity list";return;
-    }
-    std::int32_t localHp=0;
-    std::uint8_t localTeam=0;
-    if(!readValue(*memory,pawn,o_.health,localHp)||!readValue(*memory,pawn,o_.team,localTeam)||
-        localHp<=0||localHp>100||(localTeam!=2&&localTeam!=3)){
-        status_="local player in transition/dead";return;
-    }
-    std::array<float,16> matrix{};
-    if(!readValue(*memory,module,o_.matrix,matrix)||
-        !std::all_of(matrix.begin(),matrix.end(),[](float v){return std::isfinite(v)&&std::abs(v)<1e6f;})){
-        status_="view matrix unavailable";return;
-    }
-    unsigned controllers=0, validPawns=0, enemies=0, origins=0, projected=0;
-    for(std::uint32_t slot=1;slot<=kScanSlots;++slot){
-        const auto otherController=resolve(slot);
-        if(!otherController||otherController==controller)continue;
-        ++controllers;
-        std::uint32_t handle=0;
-        if(!readValue(*memory,otherController,o_.pawnHandle,handle))continue;
-        const auto otherPawn=resolve(handleToIndex(handle));
-        if(!otherPawn||otherPawn==pawn)continue;
-        std::int32_t hp=0;
-        std::uint8_t team=0;
-        if(!readValue(*memory,otherPawn,o_.health,hp)||hp<=0||hp>100||
-           !readValue(*memory,otherPawn,o_.team,team)||(team!=2&&team!=3))continue;
-        ++validPawns;
-        if(team==localTeam)continue;
-        ++enemies;
-        std::uint64_t scene=0;
-        std::array<float,3> feet{};
-        if(!readValue(*memory,otherPawn,o_.scene,scene)||!pointerOkay(*memory,scene)||
-           !readValue(*memory,scene,o_.origin,feet)||!plausibleOrigin(feet))continue;
-        ++origins;
-        auto head=feet;
-        head[2]+=72.0f; // Approximate standing head height; no bone array required.
-        const auto bottom=projectWorld(matrix,feet,static_cast<int>(width),static_cast<int>(height));
-        const auto top=projectWorld(matrix,head,static_cast<int>(width),static_cast<int>(height));
-        if(!bottom||!top||!bottom->onScreen||!top->onScreen)continue;
-        const float bh=static_cast<float>(bottom->y-top->y);
-        if(!std::isfinite(bh)||bh<8||bh>height*0.9f)continue;
-        const float bw=bh*0.45f;
-        const float bx=static_cast<float>((bottom->x+top->x)/2.0)-bw*0.5f;
-        const float by=static_cast<float>(top->y);
-        if(bw<5||bx<0||by<0||bx+bw>width||by+bh>height)continue;
-        outline(cached_,bx,by,bw,bh,kBoxRed);
-        ++projected;
-    }
-    // On-screen counters distinguish player-link failures from projection
-    // failures without changing any approved menu or launcher appearance.
-    status_="boxes="+std::to_string(projected)+" pawns="+std::to_string(validPawns)+
-        " enemy="+std::to_string(enemies)+" origins="+std::to_string(origins)+
-        " controllers="+std::to_string(controllers);
-}
-std::vector<DrawCommand> ExperimentalEsp::draw(std::uint32_t width,std::uint32_t height) noexcept {
-    try{
+std::vector<DrawCommand> ExperimentalEsp::draw(std::uint32_t width,
+                                              std::uint32_t height,int playerFilter) noexcept {
+    try {
         if(width<320||height<240||width>16384||height>16384)return {};
-        const auto now=GetTickCount64();
-        if(!lastSample_||now-lastSample_>=kPeriodMs||lastWidth_!=width||lastHeight_!=height){
-            lastSample_=now;lastWidth_=width;lastHeight_=height;sample(width,height);
+        setEnabled(true);
+        if(offsetReady_&&!worker_.joinable())
+            worker_=std::jthread([this](std::stop_token stop){run(stop);});
+        Snapshot snapshot;
+        {
+            std::lock_guard lock(snapshotMutex_);
+            snapshot=latest_;
         }
-        auto draw=cached_;
+        auto now=GetTickCount64();
+        std::vector<DrawCommand> draw;
+        if(lastFilter_!=playerFilter){smooth_.clear();lastFilter_=playerFilter;}
+        unsigned projected=0;
+        if(snapshot.status=="ready"&&now>=snapshot.whenMs&&
+           now-snapshot.whenMs<=kMaxSnapshotAgeMs){
+            for(const auto& player:snapshot.players){
+                if(!features::espPlayerIncluded(playerFilter,snapshot.localTeam,player.team))continue;
+                auto head=player.feet;
+                head[2]+=72.0f; // Candidate approximation; not a real skeleton/bone anchor.
+                const auto bottom=projectWorld(snapshot.matrix,player.feet,
+                                               static_cast<int>(width),static_cast<int>(height));
+                const auto top=projectWorld(snapshot.matrix,head,
+                                            static_cast<int>(width),static_cast<int>(height));
+                if(!bottom||!top||!bottom->onScreen||!top->onScreen)continue;
+                const float bh=static_cast<float>(bottom->y-top->y);
+                if(!std::isfinite(bh)||bh<8||bh>height*0.9f)continue;
+                const float bw=bh*0.45f;
+                const float bx=static_cast<float>((bottom->x+top->x)/2.0)-bw*0.5f;
+                const float by=static_cast<float>(top->y);
+                if(bw<5||bx<0||by<0||bx+bw>width||by+bh>height)continue;
+                // Mild temporal interpolation to limit the 50ms snapshot jumps.
+                // Reset on teleport/large camera motion; never draw stale boxes.
+                auto& box=smooth_[player.pawn];
+                if(box.whenMs&&now>=box.whenMs&&now-box.whenMs<=200&&
+                   std::abs(box.x-bx)<110&&std::abs(box.y-by)<110){
+                    const auto dt=static_cast<float>(now-box.whenMs);
+                    const float alpha=(std::clamp)(dt/(dt+55.0f),0.25f,1.0f);
+                    box.x+=alpha*(bx-box.x);box.y+=alpha*(by-box.y);
+                    box.w+=alpha*(bw-box.w);box.h+=alpha*(bh-box.h);
+                } else box={bx,by,bw,bh,now};
+                box.whenMs=now;
+                outline(draw,box.x,box.y,box.w,box.h,
+                        player.team==snapshot.localTeam?kBoxBlue:kBoxRed);
+                ++projected;
+            }
+        }
+        for(auto it=smooth_.begin();it!=smooth_.end();){
+            if(now<it->second.whenMs||now-it->second.whenMs>250)it=smooth_.erase(it);
+            else ++it;
+        }
+        std::string status=snapshot.status;
+        if(status=="ready"){
+            if(now<snapshot.whenMs||now-snapshot.whenMs>kMaxSnapshotAgeMs)
+                status="ESP snapshot stale (worker slow)";
+            else status="boxes="+std::to_string(projected)+" pawns="+std::to_string(snapshot.pawns)+
+                        " enemy="+std::to_string(snapshot.enemies)+" origins="+
+                        std::to_string(snapshot.origins)+" controllers="+
+                        std::to_string(snapshot.controllers);
+        }
         const float x=(std::max)(375.0f,static_cast<float>(width)-760.0f);
-        const auto label="ESP TEST / "+shortStatus(status_);
+        const auto label="ESP TEST / "+shortStatus(status);
         rect(draw,x,12.0f,static_cast<float>(label.size()*10+16),25.0f,kPanel);
         draw.push_back({DrawCommand::Kind::Text,x+8,14,0,0,kStatus,label});
         return draw;
-    }catch(...){return {};}
+    } catch (...) {return {};}
 }
 } // namespace flux

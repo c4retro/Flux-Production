@@ -2,6 +2,7 @@
 #include "src/game/OffsetPreflight.h"
 #include "src/game/ProbeEvents.h"
 #include "src/game/EntityProjection.h"
+#include "Flux_DLL/src/features/esp/EspPlayerFilter.h"
 #include "src/game/EntityProbeDiagnostics.h"
 #include "src/game/ProbeBuildGate.h"
 #include <nlohmann/json.hpp>
@@ -53,6 +54,14 @@ std::vector<std::byte> data(std::initializer_list<unsigned> list){std::vector<st
 std::pair<int,int> runGameTests(){
     using namespace flux::game;int passed=0,failed=0;
     auto test=[&](const char* name,const std::function<void()>& work){try{work();++passed;std::cout<<"PASS "<<name<<'\n';}catch(const std::exception& e){++failed;std::cerr<<"FAIL "<<name<<": "<<e.what()<<'\n';}};
+    test("esp_player_filter_all_enemy_team_and_invalid",[]{
+        using flux::features::espPlayerIncluded;
+        require(espPlayerIncluded(0,2,2)&&espPlayerIncluded(0,2,3),"ALL did not include both teams");
+        require(!espPlayerIncluded(1,3,3)&&espPlayerIncluded(1,3,2),"ENEMY filter wrong");
+        require(espPlayerIncluded(2,3,3)&&!espPlayerIncluded(2,3,2),"TEAM filter wrong");
+        require(!espPlayerIncluded(3,3,2)&&!espPlayerIncluded(-1,3,3),"unknown filter not rejected");
+        require(!espPlayerIncluded(0,1,2)&&!espPlayerIncluded(0,2,0),"invalid teams included");
+    });
     test("probe_new_build_and_two_fingerprints_must_match",[]{
         using namespace flux::game::research;
         require(probeFingerprintMatches(kProbeSteamBuild,kProbeClientSha256,kProbeEngineSha256),

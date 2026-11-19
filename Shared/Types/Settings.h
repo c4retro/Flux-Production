@@ -22,12 +22,12 @@ struct Settings {
     bool triggerbot = false;
     int espRange = 1000;
     // 0=ALL, 1=ENEMY, 2=TEAM. Keep these stored values stable for old profiles.
-    // This is currently a persisted menu preference; live player filtering is not wired.
+    // The opt-in experimental Box ESP respects this persisted selection.
     int espPlayers = 1;
     bool health = false;
     bool weapon = false;
     bool walkBot = false; // Legacy config field, no longer shown on menu.
-    bool bunnyHop = false; // Experimental: while Space is held, pulse an opt-in +jump wheel binding when grounded.
+    bool bunnyHop = false; // Experimental: Space scan-code pulse on observed landing; no wheel binding.
     bool resolver = false;
     bool antiAim = false;
     bool radar = false;
