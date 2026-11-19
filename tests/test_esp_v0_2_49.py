@@ -14,7 +14,8 @@ assert 'probeFingerprintMatches' in esp
 # portable helper, while allowing explicitly verified bot ownership transfer.
 assert 'features::chooseControlledPawn' in esp
 assert 'originalBotLinked' in esp
-assert 'controlled pawn dead / team mismatch' in esp
+assert 'selected pawn dead / health unavailable' in esp
+assert 'selected pawn team mismatch' in esp
 assert 'LiveReader mem;' in esp and 'drawLive' in esp
 assert 's.settings.espPlayers' in api
 assert 'WriteProcessMemory' not in esp

@@ -59,10 +59,16 @@ assert set(approved_esp) == {
     'Flux_DLL/src/features/esp/ExperimentalEsp.h'
 }, 'ESP approval must be tightly scoped'
 assert set(approved_esp).issubset(protected)
+# Keep historical v0.2.51 fingerprints unchanged. Only this new ESP source
+# receives a separate v0.2.52 approval; no baseline is overwritten.
+recovery_esp = json.loads((root / 'docs/BASELINE_v0.2.52_ESP_SHA256.json').read_text())
+assert set(recovery_esp) == {'Flux_DLL/src/features/esp/ExperimentalEsp.cpp'}
+assert set(recovery_esp).issubset(protected)
 for rel, expected_hash in protected.items():
     if rel in approved_esp: expected_hash = approved_esp[rel]
+    if rel in recovery_esp: expected_hash = recovery_esp[rel]
     assert hashlib.sha256((root / rel).read_bytes()).hexdigest() == expected_hash, ('protected file changed unexpectedly', rel)
-print('PASS legacy protections and scoped v0.2.51 bot-takeover ESP approval')
+print('PASS legacy protections and scoped v0.2.51/v0.2.52 ESP approvals')
 # Obsolete standalone project and DLL test-only export paths must be gone.
 assert not (root/'StandaloneTest').exists(), 'removed standalone project still exists'
 assert not list(root.rglob('StandaloneTest.vcxproj'))

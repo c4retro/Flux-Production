@@ -360,26 +360,27 @@ std::pair<int,int> runGameTests(){
         require(entryPointerOffset(545)!=espEntryPointerOffset(545),
             "historical and candidate layouts unexpectedly identical");
     });
-    test("bot_takeover_controller_selection_fails_closed_on_ambiguous_transitions",[]{
+    test("bot_takeover_direct_pawn_follows_probed_bot_ownership",[]{
         using namespace flux::features;
         require(kControllingBotFieldCandidate==0x920,"bot flag offset changed");
-        require(kControllerPawnAliveFieldCandidate==0x934,"alive flag offset changed");
+        require(kControllerPawnAliveFieldCandidate==0x934,"controller alive flag changed");
         require(kOriginalBotControllerFieldCandidate==0x950,"bot owner offset changed");
-        const auto own=chooseControlledPawn(0x110000,0x110000,0,1,false);
-        require(own.pawn==0x110000&&own.mode==ControlledPawnMode::OwnPawn,"ordinary player rejected");
-        require(!chooseControlledPawn(0x110000,0x110000,0,0,false).pawn,"dead player accepted");
-        require(!chooseControlledPawn(0x110000,0x220000,0,1,false).pawn,"normal pointer mismatch accepted");
-        require(!chooseControlledPawn(0,0x220000,0,1,false).pawn,"spectator pawn inferred");
-        require(!chooseControlledPawn(0x110000,0,1,1,true).pawn,"missing takeover handle accepted");
-        require(!chooseControlledPawn(0x110000,0x220000,1,1,false).pawn,"unlinked bot takeover accepted");
-        const auto takeover=chooseControlledPawn(0x110000,0x220000,1,0,true);
-        require(takeover.pawn==0x220000&&takeover.mode==ControlledPawnMode::BotTakeover,
-                "taken-over bot must replace dead original pawn");
-        require(!chooseControlledPawn(0x110000,0x220000,2,1,true).pawn,"invalid bot state accepted");
-        require(!chooseControlledPawn(0x110000,0x220000,1,2,true).pawn,"invalid alive state accepted");
-        const auto recovered=chooseControlledPawn(0x330000,0x330000,0,1,false);
-        require(recovered.pawn==0x330000&&recovered.mode==ControlledPawnMode::OwnPawn,
-                "new round must recover regular player");
+        const auto own=chooseControlledPawn(0x110000,0x110000,0,0,1,false);
+        require(own.pawn==0x110000&&own.mode==ControlledPawnMode::OwnPawn,"normal state rejected");
+        require(!chooseControlledPawn(0x110000,0x110000,0,0,0,false).pawn,"dead original accepted");
+        require(!chooseControlledPawn(0x330000,0x110000,0,0,1,false).pawn,"arbitrary pointer mismatch accepted");
+        require(!chooseControlledPawn(0,0x110000,0,1,0,true).pawn,"no direct bot pawn accepted");
+        require(!chooseControlledPawn(0x330000,0x110000,0,1,0,true).pawn,"unresolved bot pawn accepted");
+        require(!chooseControlledPawn(0x330000,0x110000,0x330000,1,0,false).pawn,"missing bot controller accepted");
+        require(!chooseControlledPawn(0x330000,0x110000,0x440000,1,0,true).pawn,"unrelated bot pawn accepted");
+        const auto bot=chooseControlledPawn(0x330000,0x110000,0x330000,1,0,true);
+        require(bot.pawn==0x330000&&bot.mode==ControlledPawnMode::BotTakeover,"live bot pawn not selected");
+        const auto bot2=chooseControlledPawn(0x440000,0x110000,0x440000,1,0,true);
+        require(bot2.pawn==0x440000&&bot2.mode==ControlledPawnMode::BotTakeover,"second bot takeover rejected");
+        require(!chooseControlledPawn(0x330000,0x110000,0x330000,2,0,true).pawn,"invalid bot flag accepted");
+        require(!chooseControlledPawn(0x330000,0x110000,0x330000,1,2,true).pawn,"invalid controller alive flag accepted");
+        const auto next=chooseControlledPawn(0x110000,0x110000,0,0,1,false);
+        require(next.pawn==0x110000&&next.mode==ControlledPawnMode::OwnPawn,"next round did not reset");
     });
     test("candidate_entity_layout_arithmetic_preserves_baseline",[]{
         using namespace flux::game::research;

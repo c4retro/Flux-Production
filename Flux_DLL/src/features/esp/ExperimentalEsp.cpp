@@ -159,18 +159,29 @@ std::vector<DrawCommand> ExperimentalEsp::drawLive(std::uint32_t width,
         statusLabel(draw,width,"controlled pawn not in entity list");return draw;
     }
     bool originalBotLinked=false;
+    std::uint64_t originalBotPawn=0;
     if(controllingBot==1){
         std::uint32_t originalHandle=0;
         if(readValue(mem,controller,features::kOriginalBotControllerFieldCandidate,originalHandle)&&
            validHandleIndex(handleToIndex(originalHandle))){
             const auto originalController=resolve(handleToIndex(originalHandle));
-            originalBotLinked=originalController && originalController!=controller;
+            if(originalController && originalController!=controller){
+                std::uint32_t originalBotHandle=0;
+                if(readValue(mem,originalController,o_.pawnHandle,originalBotHandle)&&
+                   validHandleIndex(handleToIndex(originalBotHandle))){
+                    originalBotPawn=resolve(handleToIndex(originalBotHandle));
+                    originalBotLinked=(originalBotPawn!=0);
+                }
+            }
         }
     }
     const auto active=features::chooseControlledPawn(
-        directReady?directPawn:0,controllerPawn,controllingBot,controllerAlive,originalBotLinked);
+        directReady?directPawn:0,controllerPawn,originalBotPawn,
+        controllingBot,controllerAlive,originalBotLinked);
     if(!active.pawn){
-        const char* reason=controllingBot==1 ? "bot takeover ownership unresolved" :
+        const char* reason=controllingBot==1 ?
+                             (originalBotLinked && directReady ?
+                                 "bot pawn ownership mismatch" : "bot takeover ownership unresolved") :
                            controllerAlive==0 ? "dead / spectating (no controlled pawn)" :
                            !directReady ? "local pawn not ready" :
                            "local pawn not linked in entity list";
@@ -179,10 +190,12 @@ std::vector<DrawCommand> ExperimentalEsp::drawLive(std::uint32_t width,
     const auto pawn=active.pawn;
     std::int32_t hp=0;
     std::uint8_t localTeam=0,controllerTeam=0;
-    if(!readValue(mem,pawn,o_.health,hp)||hp<=0||hp>100||
-       !readValue(mem,pawn,o_.team,localTeam)||(localTeam!=2&&localTeam!=3)||
+    if(!readValue(mem,pawn,o_.health,hp)||hp<=0||hp>100){
+        statusLabel(draw,width,"selected pawn dead / health unavailable");return draw;
+    }
+    if(!readValue(mem,pawn,o_.team,localTeam)||(localTeam!=2&&localTeam!=3)||
        !readValue(mem,controller,o_.team,controllerTeam)||controllerTeam!=localTeam){
-        statusLabel(draw,width,"controlled pawn dead / team mismatch");return draw;
+        statusLabel(draw,width,"selected pawn team mismatch");return draw;
     }
     std::array<float,16> matrix{};
     if(!readValue(mem,moduleBase_,o_.matrix,matrix)||

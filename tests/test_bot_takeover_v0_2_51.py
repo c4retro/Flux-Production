@@ -11,7 +11,10 @@ assert 'kOriginalBotControllerFieldCandidate' in esp
 assert 'originalController!=controller' in esp
 assert 'controllerTeam!=localTeam' in esp
 assert 'mode=BOT' in esp and 'mode=SELF' in esp
-assert 'controlled pawn dead / team mismatch' in esp
+assert 'selected pawn dead / health unavailable' in esp
+assert 'selected pawn team mismatch' in esp
+assert 'originalBotPawn=resolve(' in esp
+assert 'bot pawn ownership mismatch' in esp
 assert 'std::vector<DrawCommand> ExperimentalEsp::drawLive' in esp
 assert 'kReadBudget=std::chrono::microseconds{1800}' in esp
 assert 'std::jthread initWorker_' in (root/'Flux_DLL/src/features/esp/ExperimentalEsp.h').read_text()
