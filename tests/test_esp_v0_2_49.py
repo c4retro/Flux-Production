@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ESP candidate and async-render boundaries (source assertions, not live gameplay)."""
+"""ESP candidate and current-frame render boundaries, source only."""
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
 esp=(root/'Flux_DLL/src/features/esp/ExperimentalEsp.cpp').read_text()
@@ -11,7 +11,7 @@ assert 'kReadOnlyProbeEntryStrideCandidate = 0x70' in layout
 assert 'kEntryStrideCandidate = 0x78' in layout
 assert 'probeFingerprintMatches' in esp
 assert 'resolve(handleToIndex(localHandle))!=pawn' in esp
-assert 'sample(memory)' in esp and 'std::jthread' in esp
-assert 'setEnabled(a.box)' in api and 's.settings.espPlayers' in api
+assert 'LiveReader mem;' in esp and 'drawLive' in esp
+assert 's.settings.espPlayers' in api
 assert 'WriteProcessMemory' not in esp
-print('PASS guarded 0x70 ESP lookup, async sampler and player filtering')
+print('PASS guarded 0x70 ESP linkage and direct current-frame player projection')

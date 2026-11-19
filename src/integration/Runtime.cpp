@@ -15,6 +15,8 @@
 #include <shellapi.h>
 #include <wrl/client.h>
 #include <atomic>
+#include <chrono>
+#include <cstdint>
 #include <array>
 #include <cstring>
 #include <mutex>
@@ -82,6 +84,7 @@ struct Runtime {
     ComPtr<ID3D11Device> device;ComPtr<ID3D11DeviceContext> context;
     ComPtr<ID3D11Device1> device1;ComPtr<ID3D11DeviceContext1> context1;
     ComPtr<ID3DDeviceContextState> cleanState;ComPtr<ID3D11RenderTargetView> target;
+    std::uint32_t targetWidth=0,targetHeight=0;
     flux::KeyGate keys;flux::BunnyHopRuntime bunnyHop;bool hadFocus=false;bool hooksInitialized=false;FluxDxgiMethods methods{};
     unsigned deviceLosses=0;
     static flux::win::UniqueHandle event(const wchar_t* name){if(!*name)return {};flux::win::UniqueHandle e(OpenEventW(EVENT_MODIFY_STATE,FALSE,name));if(!e)throw std::runtime_error(flux::win::win32Error("open integration event",GetLastError()));return e;}
@@ -93,7 +96,7 @@ struct Runtime {
     void signal(HANDLE e){if(e&&!SetEvent(e))throw std::runtime_error(flux::win::win32Error("SetEvent(integration status)",GetLastError()));}
     void check(FluxResult result,const char* operation){if(result==FluxResult::Ok)return;char error[512]{};api.last_error(error,sizeof(error));throw std::runtime_error(std::string(operation)+": "+error);}
     void requestStop() noexcept{if(!stopping.exchange(true))SetEvent(stop.get());}
-    void releaseTarget() noexcept{target.Reset();cleanState.Reset();}
+    void releaseTarget() noexcept{target.Reset();cleanState.Reset();targetWidth=targetHeight=0;}
     void releaseGraphics(){releaseTarget();if(session)check(api.detach_graphics(session),"detach integration graphics");context1.Reset();device1.Reset();context.Reset();device.Reset();chainIdentity=nullptr;}
     void input(){
         const HWND window=reinterpret_cast<HWND>(request.window);const bool focused=GetForegroundWindow()==window;
@@ -160,25 +163,44 @@ struct Runtime {
     }
     bool draw(IDXGISwapChain* chain){
         if(stopping.load())return false;
-        DXGI_SWAP_CHAIN_DESC desc{};flux::win::checkHr(chain->GetDesc(&desc),"game swap-chain description");
-        if(desc.OutputWindow!=reinterpret_cast<HWND>(request.window))return false;
         std::lock_guard lock(renderMutex);if(stopping.load())return false;
-        if(renderThread&&renderThread!=GetCurrentThreadId())throw std::runtime_error("presentation thread changed; stopping adapter without moving live context work");
-        ComPtr<ID3D11Device> actual;flux::win::checkHr(chain->GetDevice(IID_PPV_ARGS(&actual)),"confirm game DX11 device");
-        if(actual->GetCreationFlags()&D3D11_CREATE_DEVICE_SINGLETHREADED)throw std::runtime_error("single-threaded D3D11 device is unsupported by this teardown model");
-        if(chainIdentity!=chain||device.Get()!=actual.Get()){
+        if(renderThread&&renderThread!=GetCurrentThreadId())
+            throw std::runtime_error("presentation thread changed; stopping adapter without moving live context work");
+        // Cache DXGI identity and device on first confirmed attachment.
+        // GetDesc/GetDevice are not needed on every Present callback.
+        if(chainIdentity!=chain){
+            DXGI_SWAP_CHAIN_DESC desc{};
+            flux::win::checkHr(chain->GetDesc(&desc),"game swap-chain description");
+            if(desc.OutputWindow!=reinterpret_cast<HWND>(request.window))return false;
+            ComPtr<ID3D11Device> actual;
+            flux::win::checkHr(chain->GetDevice(IID_PPV_ARGS(&actual)),"confirm game DX11 device");
+            if(actual->GetCreationFlags()&D3D11_CREATE_DEVICE_SINGLETHREADED)
+                throw std::runtime_error("single-threaded D3D11 device is unsupported by this teardown model");
             releaseGraphics();device=actual;device->GetImmediateContext(&context);
-            flux::win::checkHr(device.As(&device1),"D3D11.1 device state isolation");flux::win::checkHr(context.As(&context1),"D3D11.1 context state isolation");
-            if(!session){const FluxInitV1 init{sizeof(init),request.settings_path,nullptr};check(api.initialize(&init,&session),"initialize game menu");renderThread=GetCurrentThreadId();}
-            check(api.attach_graphics(session,device.Get(),context.Get()),"attach game renderer");chainIdentity=chain;
-            log.write("renderer initialized; actual IDXGISwapChain exposes ID3D11Device; isolated D3D11.1 state");signal(rendererEvent.get());
+            flux::win::checkHr(device.As(&device1),"D3D11.1 device state isolation");
+            flux::win::checkHr(context.As(&context1),"D3D11.1 context state isolation");
+            if(!session){
+                const FluxInitV1 init{sizeof(init),request.settings_path,nullptr};
+                check(api.initialize(&init,&session),"initialize game menu");
+                renderThread=GetCurrentThreadId();
+            }
+            check(api.attach_graphics(session,device.Get(),context.Get()),"attach game renderer");
+            chainIdentity=chain;
+            log.write("renderer initialized; cached DXGI device/RTV and isolated D3D11.1 state");
+            signal(rendererEvent.get());
         }
         input();if(stopping.load())return false;
         FluxStateV1 menu{};menu.struct_size=sizeof(menu);check(api.get_state(session,&menu),"menu visibility");
         if(!menu.visible && !menu.settings.box)return false;
-        ComPtr<ID3D11Texture2D> buffer;flux::win::checkHr(chain->GetBuffer(0,IID_PPV_ARGS(&buffer)),"game backbuffer");
-        D3D11_TEXTURE2D_DESC dimensions{};buffer->GetDesc(&dimensions);
-        if(!target)flux::win::checkHr(device->CreateRenderTargetView(buffer.Get(),nullptr,&target),"game backbuffer RTV");
+        // Backbuffer and dimensions remain valid until ResizeBuffers or device
+        // recreation. Resize hooks explicitly release target + cached dimensions.
+        if(!target){
+            ComPtr<ID3D11Texture2D> buffer;
+            flux::win::checkHr(chain->GetBuffer(0,IID_PPV_ARGS(&buffer)),"game backbuffer");
+            D3D11_TEXTURE2D_DESC dimensions{};buffer->GetDesc(&dimensions);
+            flux::win::checkHr(device->CreateRenderTargetView(buffer.Get(),nullptr,&target),"game backbuffer RTV");
+            targetWidth=dimensions.Width;targetHeight=dimensions.Height;
+        }
         if(!cleanState){const auto level=device->GetFeatureLevel();flux::win::checkHr(device1->CreateDeviceContextState(0,&level,1,D3D11_SDK_VERSION,__uuidof(ID3D11Device),nullptr,&cleanState),"CreateDeviceContextState");}
         struct StateScope{
             ID3D11DeviceContext1* context;ComPtr<ID3DDeviceContextState> original;
@@ -186,9 +208,41 @@ struct Runtime {
             ~StateScope(){if(original)context->SwapDeviceContextState(original.Get(),nullptr);}
         } state(context1.Get(),cleanState.Get());
         ID3D11RenderTargetView* view=target.Get();context->OMSetRenderTargets(1,&view,nullptr);
-        check(api.render(session,dimensions.Width,dimensions.Height),"game menu frame");
+        check(api.render(session,targetWidth,targetHeight),"game menu frame");
         // Confirm submission separately from DLL loading and renderer creation.
         return true;
+    }
+    void profileFrame(std::chrono::steady_clock::duration work,
+                      std::chrono::steady_clock::duration present,bool rendered) noexcept {
+        struct Window {
+            std::uint64_t since=0,frames=0,drawn=0,totalWorkUs=0,totalPresentUs=0;
+            std::uint64_t maxWorkUs=0,maxPresentUs=0;
+        };
+        // Each Present thread has its own counters; no cross-thread contention.
+        thread_local Window stats;
+        const auto micros=[](std::chrono::steady_clock::duration duration)->std::uint64_t {
+            const auto us=std::chrono::duration_cast<std::chrono::microseconds>(duration).count();
+            return us>0?static_cast<std::uint64_t>(us):0U;
+        };
+        const auto now=GetTickCount64();
+        if(!stats.since)stats.since=now;
+        ++stats.frames;
+        if(rendered)++stats.drawn;
+        const auto drawUs=micros(work),presentUs=micros(present);
+        stats.totalWorkUs+=drawUs;stats.totalPresentUs+=presentUs;
+        stats.maxWorkUs=(std::max)(stats.maxWorkUs,drawUs);
+        stats.maxPresentUs=(std::max)(stats.maxPresentUs,presentUs);
+        if(now>=stats.since&&now-stats.since>=5000&&stats.frames>=30){
+            // Present time includes game VSync/waiting; not automatically a
+            // FLUX GPU cost. Work time covers FLUX's callback before Present.
+            log.write("PERF DX11 frames="+std::to_string(stats.frames)+
+                      " overlay="+std::to_string(stats.drawn)+
+                      " flux_avg_us="+std::to_string(stats.totalWorkUs/stats.frames)+
+                      " flux_max_us="+std::to_string(stats.maxWorkUs)+
+                      " present_avg_us="+std::to_string(stats.totalPresentUs/stats.frames)+
+                      " present_max_us="+std::to_string(stats.maxPresentUs));
+            stats={};stats.since=now;
+        }
     }
     void presented(IDXGISwapChain* chain,HRESULT result,bool submitted){
         if(stopping.load()||result==DXGI_STATUS_OCCLUDED||result==DXGI_ERROR_WAS_STILL_DRAWING)return;
@@ -244,12 +298,30 @@ struct CallScope{Runtime* r;explicit CallScope(Runtime* value):r(value){if(r)++r
 struct PresentScope{bool outer;PresentScope():outer(!inPresent){if(outer)inPresent=true;}~PresentScope(){if(outer)inPresent=false;}};
 template<class Chain> bool before(Runtime* r,Chain* chain,UINT flags,bool outer){if(r&&outer&&!(flags&DXGI_PRESENT_TEST))try{return r->draw(chain);}catch(const std::exception& e){r->fail(e.what());}catch(...){r->fail("unknown menu callback error");}return false;}
 HRESULT STDMETHODCALLTYPE presentHook(IDXGISwapChain* c,UINT sync,UINT flags){
-    auto* r=current.load();CallScope active(r);PresentScope scope;const bool submitted=before(r,c,flags,scope.outer);const auto result=originalPresent(c,sync,flags);
-    if(r&&scope.outer&&!(flags&DXGI_PRESENT_TEST))try{r->presented(c,result,submitted);}catch(const std::exception& e){r->fail(e.what());}catch(...){r->fail("present confirmation failed");}return result;
+    auto* r=current.load();CallScope active(r);PresentScope scope;
+    const auto start=std::chrono::steady_clock::now();
+    const bool submitted=before(r,c,flags,scope.outer);
+    const auto beforePresent=std::chrono::steady_clock::now();
+    const auto result=originalPresent(c,sync,flags);
+    const auto afterPresent=std::chrono::steady_clock::now();
+    if(r&&scope.outer&&!(flags&DXGI_PRESENT_TEST))try{
+        r->presented(c,result,submitted);
+        r->profileFrame(beforePresent-start,afterPresent-beforePresent,submitted);
+    }catch(const std::exception& e){r->fail(e.what());}catch(...){r->fail("present confirmation failed");}
+    return result;
 }
 HRESULT STDMETHODCALLTYPE present1Hook(IDXGISwapChain1* c,UINT sync,UINT flags,const DXGI_PRESENT_PARAMETERS* p){
-    auto* r=current.load();CallScope active(r);PresentScope scope;const bool submitted=before(r,c,flags,scope.outer);const auto result=originalPresent1(c,sync,flags,p);
-    if(r&&scope.outer&&!(flags&DXGI_PRESENT_TEST))try{r->presented(c,result,submitted);}catch(const std::exception& e){r->fail(e.what());}catch(...){r->fail("Present1 confirmation failed");}return result;
+    auto* r=current.load();CallScope active(r);PresentScope scope;
+    const auto start=std::chrono::steady_clock::now();
+    const bool submitted=before(r,c,flags,scope.outer);
+    const auto beforePresent=std::chrono::steady_clock::now();
+    const auto result=originalPresent1(c,sync,flags,p);
+    const auto afterPresent=std::chrono::steady_clock::now();
+    if(r&&scope.outer&&!(flags&DXGI_PRESENT_TEST))try{
+        r->presented(c,result,submitted);
+        r->profileFrame(beforePresent-start,afterPresent-beforePresent,submitted);
+    }catch(const std::exception& e){r->fail(e.what());}catch(...){r->fail("present confirmation failed");}
+    return result;
 }
 HRESULT STDMETHODCALLTYPE resizeHook(IDXGISwapChain* c,UINT n,UINT w,UINT h,DXGI_FORMAT f,UINT flags){auto* r=current.load();CallScope active(r);if(r)try{r->resize(c);}catch(...){r->fail("resize preparation failed");}return originalResize(c,n,w,h,f,flags);}
 HRESULT STDMETHODCALLTYPE resize1Hook(IDXGISwapChain3* c,UINT n,UINT w,UINT h,DXGI_FORMAT f,UINT flags,const UINT* masks,IUnknown* const* queues){auto* r=current.load();CallScope active(r);if(r)try{r->resize(c);}catch(...){r->fail("ResizeBuffers1 preparation failed");}return originalResize1(c,n,w,h,f,flags,masks,queues);}

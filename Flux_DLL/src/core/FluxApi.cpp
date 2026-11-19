@@ -250,8 +250,6 @@ FluxResult FLUX_CALL getState(FluxHandle handle, FluxStateV1* output) noexcept {
         state.visible = s.menu.visible() ? 1U : 0U; state.shutdown_requested = s.menu.shutdownRequested() ? 1U : 0U;
         state.selected_row = static_cast<std::uint32_t>(s.menu.selected()); state.save_count = s.saves; state.load_count = s.loads;
         const auto& a = s.settings;
-        // Keep the sampler idle when Box is off, even if the menu is hidden.
-        s.experimentalEsp.setEnabled(a.box);
         state.settings = {a.aimbot ? 1U:0U, a.autoAim ? 1U:0U, a.smoothing, a.autoFire ? 1U:0U,
             a.noRecoil ? 1U:0U, a.noSpread ? 1U:0U, a.fov, a.esp ? 1U:0U, a.box ? 1U:0U,
             a.health ? 1U:0U, a.weapon ? 1U:0U, a.walkBot ? 1U:0U};

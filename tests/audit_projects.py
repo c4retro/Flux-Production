@@ -50,7 +50,9 @@ import hashlib, json
 protected = json.loads((root / 'docs/BASELINE_v0.2.46_PROTECTED_SHA256.json').read_text())
 # Historical v0.2.46 source hashes are never rewritten. Scoped v0.2.49
 # changes to the experimental ESP component are explicitly reviewed below.
-approved_esp = json.loads((root / 'docs/BASELINE_v0.2.49_ESP_SHA256.json').read_text())
+previous_esp = json.loads((root / 'docs/BASELINE_v0.2.49_ESP_SHA256.json').read_text())
+approved_esp = json.loads((root / 'docs/BASELINE_v0.2.50_ESP_SHA256.json').read_text())
+assert set(previous_esp) == set(approved_esp), 'historical baseline coverage changed'
 assert set(approved_esp) == {
     'Flux_DLL/src/features/esp/ExperimentalEsp.cpp',
     'Flux_DLL/src/features/esp/ExperimentalEsp.h'
@@ -59,7 +61,7 @@ assert set(approved_esp).issubset(protected)
 for rel, expected_hash in protected.items():
     if rel in approved_esp: expected_hash = approved_esp[rel]
     assert hashlib.sha256((root / rel).read_bytes()).hexdigest() == expected_hash, ('protected file changed unexpectedly', rel)
-print('PASS legacy protections and scoped v0.2.49 ESP stability approval')
+print('PASS legacy protections, unchanged v0.2.49 manifest and scoped v0.2.50 live ESP approval')
 # Obsolete standalone project and DLL test-only export paths must be gone.
 assert not (root/'StandaloneTest').exists(), 'removed standalone project still exists'
 assert not list(root.rglob('StandaloneTest.vcxproj'))
