@@ -236,12 +236,16 @@ struct Runtime {
         if(now>=stats.since&&now-stats.since>=5000&&stats.frames>=30){
             // Present time includes game VSync/waiting; not automatically a
             // FLUX GPU cost. Work time covers FLUX's callback before Present.
-            log.write("PERF DX11 frames="+std::to_string(stats.frames)+
-                      " overlay="+std::to_string(stats.drawn)+
-                      " flux_avg_us="+std::to_string(stats.totalWorkUs/stats.frames)+
-                      " flux_max_us="+std::to_string(stats.maxWorkUs)+
-                      " present_avg_us="+std::to_string(stats.totalPresentUs/stats.frames)+
-                      " present_max_us="+std::to_string(stats.maxPresentUs));
+            try {
+                log.write("PERF DX11 frames="+std::to_string(stats.frames)+
+                          " overlay="+std::to_string(stats.drawn)+
+                          " flux_avg_us="+std::to_string(stats.totalWorkUs/stats.frames)+
+                          " flux_max_us="+std::to_string(stats.maxWorkUs)+
+                          " present_avg_us="+std::to_string(stats.totalPresentUs/stats.frames)+
+                          " present_max_us="+std::to_string(stats.maxPresentUs));
+            } catch (...) {
+                // Profiling must never terminate the game presentation callback.
+            }
             stats={};stats.since=now;
         }
     }
