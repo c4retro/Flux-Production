@@ -138,6 +138,12 @@ void BunnyHopRuntime::sampleLoop(std::stop_token stop, win::Logger& log) noexcep
 
 void BunnyHopRuntime::tick(bool enabled, bool focused, bool menuVisible,
                             bool spaceHeld, std::uint64_t nowMs, win::Logger& log) noexcept {
+    // Warm the ground sampler once the feature is enabled, even before the
+    // physical Space press. Module hashing must not stall the first jump.
+    if (enabled && focused && !menuVisible && !sampler_.joinable()) {
+        try { sampler_=std::jthread([this,&log](std::stop_token stop){sampleLoop(stop,log);}); }
+        catch (...) {log.write("Bunny Hop disabled: cannot start ground sampler");return;}
+    }
     if (!enabled || !focused || menuVisible || !spaceHeld) {
         wantSample_.store(false);
         decision_.reset();
@@ -150,10 +156,6 @@ void BunnyHopRuntime::tick(bool enabled, bool focused, bool menuVisible,
     // that previously worked. Pause until a fresh physical Space press instead.
     if (suspendedUntilSpaceRelease_) return;
     wantSample_.store(true);
-    if (!sampler_.joinable()) {
-        try { sampler_=std::jthread([this,&log](std::stop_token stop){sampleLoop(stop,log);}); }
-        catch (...) {log.write("Bunny Hop disabled: cannot start ground sampler");return;}
-    }
     GroundSample ground;
     {
         std::lock_guard lock(groundMutex_);
