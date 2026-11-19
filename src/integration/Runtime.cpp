@@ -14,6 +14,7 @@
 #include <dxgi1_4.h>
 #include <shellapi.h>
 #include <wrl/client.h>
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdint>
