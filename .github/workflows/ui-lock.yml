@@ -1,0 +1,11 @@
+name: Preserve approved FLUX UI
+on:
+  push:
+  pull_request:
+jobs:
+  appearance-lock:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify menu and launcher source baseline
+        run: python3 tools/check_ui_lock.py

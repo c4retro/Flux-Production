@@ -1,0 +1,21 @@
+{
+  "delivery_date": "2026-11-13",
+  "authoring_platform": "Linux x86_64",
+  "compiler": "GCC 14.2.0",
+  "portable_sanitized": {
+    "groups_passed": 19,
+    "groups_failed": 0,
+    "asan": true,
+    "ubsan": true,
+    "leak_detection": false
+  },
+  "portable_release": {
+    "groups_passed": 19,
+    "groups_failed": 0
+  },
+  "project_structure": "PASS",
+  "msvc_debug_x64": "NOT TESTED",
+  "msvc_release_x64": "NOT TESTED",
+  "windows_runtime_dx11_dll_ipc": "NOT TESTED",
+  "game_integration": "NOT IMPLEMENTED"
+}

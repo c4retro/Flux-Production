@@ -1,0 +1,7 @@
+Imported from the user-provided v0.1.5 archive; NOT a v0.2 build or a build executed in this session.
+  Settings.cpp
+  ConfigStore.cpp
+  MenuModel.cpp
+  MenuLayout.cpp
+  core_tests.cpp
+  FluxCoreTests.vcxproj -> C:\Users\chadh\OneDrive\Desktop\Flux\bin\x64\Debug\flux_core_tests.exe

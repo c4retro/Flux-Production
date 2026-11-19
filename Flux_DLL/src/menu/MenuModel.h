@@ -1,0 +1,66 @@
+#pragma once
+#include "Shared/Types/Settings.h"
+#include "Flux_DLL/src/input/KeyGate.h"
+#include <array>
+#include <cstddef>
+#include <string>
+#include <string_view>
+
+namespace flux {
+enum class RowKind { Boolean, Numeric, Heading, Separator, Save, Load };
+enum class RowCapability { Always, Aimbot, Box, Glow, Health, Weapon, Resolver, AntiAim, Radar, Tools };
+struct MenuRow {
+    std::string_view label;
+    RowKind kind;
+    bool Settings::* boolean = nullptr;
+    int Settings::* integer = nullptr;
+    int minimum = 0;
+    int maximum = 0;
+    int indent = 0;
+    RowCapability capability = RowCapability::Always;
+    bool selectable() const noexcept { return kind != RowKind::Heading && kind != RowKind::Separator; }
+};
+// Capability flags separate interactive menu controls from gameplay behavior.
+// UI-test mode unlocks the options for selection/persistence testing only;
+// it does not implement or activate missing gameplay features.
+struct MenuCapabilities {
+    bool aimbot = false;
+    bool glow = false;
+    bool espHealth = false;
+    bool espWeapon = false;
+    bool resolver = false;
+    bool antiAim = false;
+    bool radar = false;
+    static constexpr MenuCapabilities uiTest() noexcept { return {true,true,true,true,true,true,true}; }
+};
+const std::array<MenuRow, 29>& menuRows();
+std::string formatValue(const MenuRow& row, const Settings& settings);
+enum class MenuAction { None, Changed, Save, Load, Shutdown, Visibility };
+class MenuModel {
+public:
+    explicit MenuModel(MenuCapabilities capabilities = {}) : capabilities_(capabilities) {
+        // Start on the first available interactive row. In UI-test mode,
+        // that is Aimbot > Bone; with Aimbot greyed out it is ESP > Box.
+        const Settings defaults{};
+        for (std::size_t i = 0; i < menuRows().size(); ++i) {
+            if (canSelect(i, defaults)) {
+                selected_ = i;
+                break;
+            }
+        }
+    }
+    MenuAction handle(Key key, Settings& settings);
+    bool visible() const noexcept { return visible_; }
+    bool shutdownRequested() const noexcept { return shutdown_; }
+    std::size_t selected() const noexcept { return selected_; }
+    bool enabled(std::size_t rowIndex, const Settings& settings) const noexcept;
+    bool canSelect(std::size_t rowIndex, const Settings& settings) const noexcept;
+private:
+    // Safe fallback; the constructor chooses the first enabled selectable row.
+    std::size_t selected_ = 11;
+    // Menu starts hidden in CS2; Insert reveals it.
+    bool visible_ = false;
+    bool shutdown_ = false;
+    MenuCapabilities capabilities_;
+};
+}

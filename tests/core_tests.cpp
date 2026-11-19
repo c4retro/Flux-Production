@@ -1,0 +1,1046 @@
+#include "Flux_DLL/src/settings/ConfigStore.h"
+#include "Flux_DLL/src/menu/MenuLayout.h"
+#include "Flux_DLL/src/settings/SaveState.h"
+#include "Flux_DLL/src/settings/ProfileNames.h"
+#include "Flux_DLL/src/settings/ProfileFiles.h"
+#include "Shared/Interfaces/FluxApi.h"
+#include "Flux_DLL/src/features/FeatureInterfaces.h"
+#include "Flux_DLL/src/features/misc/BunnyHopDecision.h"
+#include "src/integration/ShutdownShortcut.h"
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <filesystem>
+#include <fstream>
+#include <functional>
+#include <iostream>
+#include <random>
+#include <set>
+#include <stdexcept>
+#include <thread>
+#include <utility>
+std::pair<int,int> runGameTests();
+
+namespace {
+void require(bool condition, const char* message) {
+    if (!condition) throw std::runtime_error(message);
+}
+struct TestDirectory {
+    std::filesystem::path path;
+    TestDirectory() {
+        path = std::filesystem::temp_directory_path() /
+            ("flux-core-tests-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+        if (!std::filesystem::create_directory(path)) throw std::runtime_error("test directory collision");
+    }
+    ~TestDirectory() { std::error_code ignored; std::filesystem::remove_all(path, ignored); }
+};
+void write(const std::filesystem::path& path, const std::string& text) {
+    std::ofstream out(path, std::ios::binary | std::ios::trunc);
+    out << text;
+    require(static_cast<bool>(out), "fixture write failed");
+}
+void select(flux::MenuModel& menu, flux::Settings& settings, std::size_t row) {
+    for (std::size_t step = 0; step < flux::menuRows().size() * 2 && menu.selected() != row; ++step) menu.handle(flux::Key::Down, settings);
+    require(menu.selected() == row, "row cannot be selected");
+}
+}
+
+int main() {
+    using namespace flux;
+    std::cout << std::unitbuf;
+    int passed = 0, failed = 0;
+    const auto test = [&](const char* name, const std::function<void()>& run) {
+        try { run(); ++passed; std::cout << "PASS " << name << '\n'; }
+        catch (const std::exception& e) { ++failed; std::cerr << "FAIL " << name << ": " << e.what() << '\n'; }
+    };
+    test("default_schema_and_round_trip", [] {
+        const Settings defaults;
+        require(defaults.smoothing == 5 && defaults.fov == 180 && !defaults.aimbot && !defaults.esp, "wrong defaults");
+        Settings restored; restored.fov = 12;
+        std::string error;
+        require(deserialize(serialize(defaults), restored, error) && restored == defaults, "default round trip");
+    });
+    test("all_fields_round_trip_4000_profiles", [] {
+        std::mt19937 random(0xF10);
+        std::string error;
+        for (int i = 0; i < 4000; ++i) {
+            Settings original;
+            for (const auto& row : menuRows()) {
+                if (row.boolean) original.*(row.boolean) = (random() & 1U) != 0;
+            }
+            original.fov = static_cast<int>(random() % 360U) + 1;
+            original.smoothing = static_cast<int>(random() % 30U) + 1;
+            original.accentColor = static_cast<int>(random() % 7U);
+            original.boneTarget = static_cast<int>(random() % 4U);
+            // Only one firing mode may be active in any valid profile.
+            if (original.autoFire) {
+                original.triggerbot = false;
+                original.fireKey = kMinFireKey;
+            } else if (original.triggerbot) {
+                original.fireKey = kMinFireKey;
+            } else {
+                original.fireKey = static_cast<int>(random() % 4U);
+            }
+            Settings restored;
+            require(deserialize(serialize(original), restored, error) && original == restored, "random profile round trip");
+        }
+    });
+    test("partial_document_uses_defaults", [] {
+        Settings restored; restored.fov = 1; restored.esp = true;
+        std::string error;
+        require(deserialize("{\"schema_version\":1,\"auto_aim\":true}", restored, error), "partial document rejected");
+        require(restored.autoAim && !restored.esp && restored.fov == 180 && restored.smoothing == 5, "missing fields were stale");
+    });
+    test("escaped_ascii_property_and_json_whitespace", [] {
+        Settings s; std::string error;
+        require(deserialize(" \r\n{ \"schema_vers\\u0069on\" : 1, \"aimbot\":true }\t", s, error) && s.aimbot, "valid escaped key rejected");
+    });
+    test("invalid_documents_leave_current_settings_unchanged", [] {
+        const std::vector<std::string> bad{
+            "", "[]", "null", "{}", "{\"schema_version\":2}",
+            "{\"schema_version\":true}", "{\"schema_version\":1.0}",
+            "{\"schema_version\":01}", "{\"schema_version\":1,}",
+            "{\"schema_version\":1}garbage", "{\"schema_version\":1}{ }",
+            "{\"schema_version\":1,\"aimbot\":1}", "{\"schema_version\":1,\"esp\":\"true\"}",
+            "{\"schema_version\":1,\"fov\":180.5}", "{\"schema_version\":1,\"smoothing\":1e1}",
+            "{\"schema_version\":1,\"fov\":0}", "{\"schema_version\":1,\"fov\":361}",
+            "{\"schema_version\":1,\"smoothing\":-1}", "{\"schema_version\":1,\"smoothing\":31}",
+            "{\"schema_version\":1,\"fov\":999999999999999999999}",
+            "{\"schema_version\":1,\"schema_version\":1}",
+            "{\"schema_version\":1,\"aimbot\":true,\"a\\u0069mbot\":false}",
+            "{\"schema_version\":1,\"typo\":false}", "{\"schema_version\":1,\"box\":null}",
+            "{\"schema_version\":1,\"weapon\":{}}", "{\"schema_version\":1,\"health\":[1]}",
+            "{\"schema_version\":1,\"x\\q\":0}", "{\"schema_version\":1,\"x\\uD800\":0}",
+            "{\"schema_version\":1,\"x\n\":0}", "{\"schema_version\":1,/*comment*/\"box\":true}"
+        };
+        Settings original; original.fov = 42; original.aimbot = true;
+        for (const auto& json : bad) {
+            Settings output = original; std::string error;
+            require(!deserialize(json, output, error) && output == original && !error.empty(), "invalid document changed settings");
+        }
+    });
+    test("oversized_configuration_rejected", [] {
+        Settings s; std::string error;
+        require(!deserialize(std::string(kMaxConfigBytes + 1, ' '), s, error), "size limit ignored");
+    });
+    test("deterministic_malformed_input_stress_12000_documents", [] {
+        std::mt19937 random(19);
+        for (int i = 0; i < 12000; ++i) {
+            std::string json;
+            const unsigned length = static_cast<unsigned>(random() % 200U);
+            for (unsigned n = 0; n < length; ++n) json.push_back(static_cast<char>(random() & 255U));
+            Settings s; s.fov = 42; const Settings before = s; std::string error;
+            const bool ok = deserialize(json, s, error);
+            require(ok || s == before, "parser partially committed malformed data");
+        }
+    });
+    test("menu_preserves_approved_rows_and_adds_bunny_hop_in_misc", [] {
+        const auto& rows = menuRows();
+        const std::array<std::string_view, 29> names{{
+            "Aimbot", "Bone", "Fire Key", "Auto Fire", "Triggerbot", "No Spread", "No Recoil", "FOV", "Smoothing", "",
+            "ESP", "Box", "X-Ray", "Glow", "Health", "Weapon", "Range", "Players", "", "Tools", "Radar", "Anti-Aim", "Resolver", "",
+            "Misc", "Bunny Hop", "Theme", "Save", "Load"
+        }};
+        require(rows.size() == names.size(), "unexpected menu size");
+        for (std::size_t i = 0; i < names.size(); ++i) require(rows[i].label == names[i], "menu order or label changed");
+        for (auto index : {0U, 10U, 19U, 24U}) require(rows[index].kind == RowKind::Heading && !rows[index].selectable(), "heading selectable");
+        for (auto index : {9U, 18U, 23U}) require(rows[index].kind == RowKind::Separator && !rows[index].selectable(), "blank row missing");
+        const Settings defaults;
+        require(formatValue(rows[2], defaults) == "NONE", "default Fire Key wrong");
+        require(formatValue(rows[1], defaults) == "Head", "default Bone wrong");
+        require(formatValue(rows[8], defaults) == "05" && formatValue(rows[7], defaults) == "180", "numeric formatting changed");
+        require(formatValue(rows[26], defaults) == "WHITE", "theme default changed");
+        Settings selected = defaults;
+        for (int n = 0; n < 4; ++n) {
+            selected.fireKey = n;
+            require(formatValue(rows[2], selected) == std::array<std::string_view, 4>{"NONE","LMOUSE","MIDMOUSE","SHIFT"}[static_cast<std::size_t>(n)], "Fire Key labels wrong");
+            selected.boneTarget = n;
+            require(formatValue(rows[1], selected) == std::array<std::string_view, 4>{"Head","Body","Dick","Feet"}[static_cast<std::size_t>(n)], "Bone labels wrong");
+        }
+        selected.fov = 3;
+        require(formatValue(rows[7], selected) == "003", "FOV should be three digits");
+    });
+    test("esp_labels_values_have_separate_aligned_columns", [] {
+        MenuModel menu; Settings settings;
+        menu.handle(Key::Insert, settings);
+        const auto commands=buildMenuLayout(menu,settings,false);
+        auto findText=[&](std::string_view text)->const DrawCommand& {
+            for (const auto& command:commands)
+                if (command.kind==DrawCommand::Kind::Text && command.text==text) return command;
+            throw std::runtime_error("missing menu text");
+        };
+        const auto& players=findText("Players");
+        const auto& range=findText("Range");
+        const auto& enemy=findText("ENEMY");
+        const auto& distance=findText("1000");
+        require(players.x==range.x,"ESP labels not aligned");
+        require(players.y-range.y==24.0f,"ESP row spacing changed");
+        require(enemy.x+5*kGlyphWidth==distance.x+4*kGlyphWidth,"ESP value column not right aligned");
+        require(enemy.x>players.x+100.0f,"ESP value overlaps label column");
+        for (const auto& command : commands)
+            require(command.kind!=DrawCommand::Kind::Text || command.text!="Visibility",
+                    "removed Visibility row still rendered");
+    });
+    test("players_filter_is_explicit_and_persists_without_visibility", [] {
+        const auto& rows=menuRows();
+        require(rows[17].label=="Players", "Players row unexpectedly moved");
+        Settings s; std::string error;
+        for (auto [stored,label] : {std::pair{0,"ALL"}, std::pair{2,"TEAM"}, std::pair{1,"ENEMY"}}) {
+            s.espPlayers=stored;
+            require(formatValue(rows[17],s)==label,"Players setting meaning changed");
+            Settings restored;
+            require(deserialize(serialize(s),restored,error) && restored==s,
+                    "Players selection not preserved across profiles");
+        }
+        require(serialize(s).find("esp_visibility")==std::string::npos,
+                "retired Visibility setting was serialized");
+    });
+    test("legacy_visibility_is_accepted_but_not_applied", [] {
+        std::string error;
+        for (int legacy : {0,1,2}) {
+            Settings s; s.espPlayers=0;
+            const auto json="{\"schema_version\":1,\"esp_players\":2,\"esp_visibility\":"
+                +std::to_string(legacy)+"}";
+            require(deserialize(json,s,error) && s.espPlayers==2,
+                    "old profile with Visibility was rejected or changed Players");
+            require(serialize(s).find("esp_visibility")==std::string::npos,
+                    "Visibility persisted after legacy profile import");
+        }
+        Settings original; original.espPlayers=1;
+        for (const auto& bad : {"{\"schema_version\":1,\"esp_visibility\":3}",
+                                "{\"schema_version\":1,\"esp_visibility\":false}",
+                                "{\"schema_version\":1,\"esp_visibility\":1,\"esp_visibility\":1}"}) {
+            Settings target=original;
+            require(!deserialize(bad,target,error) && target==original,
+                    "invalid legacy Visibility field should fail transactionally");
+        }
+    });
+    test("initial_selector_uses_first_available_option", [] {
+        Settings settings;
+        MenuModel normal;
+        require(normal.selected() == 11 && normal.canSelect(normal.selected(), settings),
+                "greyed Aimbot should start at ESP > Box");
+        MenuModel uiTest(MenuCapabilities::uiTest());
+        require(uiTest.selected() == 1 && uiTest.canSelect(uiTest.selected(), settings),
+                "ungreyed Aimbot should start at Bone (first Aimbot option)");
+        uiTest.handle(Key::Insert, settings);
+        require(uiTest.selected() == 1, "opening menu changed first selection");
+        require(uiTest.handle(Key::Down, settings) == MenuAction::Changed && uiTest.selected() == 2,
+                "Aimbot navigation did not begin at Bone");
+        MenuCapabilities onlyAimbot{};
+        onlyAimbot.aimbot = true;
+        MenuModel partial(onlyAimbot);
+        require(partial.selected() == 1, "first enabled row not selected for partial capabilities");
+    });
+    test("disabled_rows_are_unselectable_and_inert", [] {
+        MenuModel menu; Settings s;
+        require(!menu.visible() && menu.selected() == 11, "Box must be first enabled row");
+        menu.handle(Key::Insert, s);
+        std::set<std::size_t> visited;
+        for (int i = 0; i < 15; ++i) {
+            visited.insert(menu.selected());
+            require(menu.canSelect(menu.selected(), s), "selected a disabled row");
+            menu.handle(Key::Down, s);
+        }
+        require(visited == std::set<std::size_t>{11,25,26,27,28}, "only Box, Bunny Hop, Theme, Save and Load should be active");
+        require(menu.selected() == 11, "navigation did not wrap to Box");
+        for (std::size_t index : {1U,2U,3U,4U,5U,6U,7U,8U,12U,13U,14U,15U,16U,17U,20U,21U,22U}) {
+            require(!menu.canSelect(index, s), "unimplemented feature unexpectedly enabled");
+        }
+        const Settings before = s;
+        menu.handle(Key::Up, s); // Wrap Box -> Load
+        menu.handle(Key::Left, s);
+        require(s == before, "left on Load mutated settings");
+    });
+    test("box_and_bunny_hop_toggle_in_shipping_menu", [] {
+        Settings s; MenuModel menu;
+        menu.handle(Key::Insert, s);
+        require(menu.selected() == 11, "wrong initial selection");
+        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.box, "Box did not toggle on");
+        require(menu.handle(Key::Left, s) == MenuAction::Changed && !s.box, "Box did not toggle off");
+        require(!s.autoFire && !s.glow && !s.health && !s.weapon && !s.resolver && !s.antiAim && !s.radar,
+            "disabled feature was unexpectedly activated");
+    });
+    test("bunny_hop_menu_toggle_and_legacy_profile_default", [] {
+        MenuModel menu; Settings s;
+        require(!s.bunnyHop, "Bunny Hop should be off by default");
+        menu.handle(Key::Insert,s);
+        select(menu,s,25);
+        require(menuRows()[25].label=="Bunny Hop" && menu.canSelect(25,s), "Bunny Hop not available in Misc");
+        require(menu.handle(Key::Right,s)==MenuAction::Changed && s.bunnyHop, "Bunny Hop did not enable");
+        require(formatValue(menuRows()[25],s)=="1", "Bunny Hop ON value wrong");
+        Settings restored;std::string error;
+        require(deserialize(serialize(s),restored,error) && restored==s, "Bunny Hop persistence failed");
+        require(menu.handle(Key::Left,s)==MenuAction::Changed && !s.bunnyHop, "Bunny Hop did not disable");
+        Settings legacy;legacy.bunnyHop=true;
+        require(deserialize("{\"schema_version\":1,\"box\":true}",legacy,error) && !legacy.bunnyHop,
+                "legacy profile unexpectedly enables Bunny Hop");
+    });
+    test("bunny_hop_decision_ground_transition_and_focus", [] {
+        features::BunnyHopDecision decision;
+        features::BunnyHopSample s{true,true,false,true,true,true,0x12345,1000};
+        require(!decision.step(s), "Space's first press is physical, not synthetic");
+        require(!decision.step(s), "continuous ground cannot generate a jump");
+        s.onGround=false;s.nowMs=1100;
+        require(!decision.step(s), "airborne must not trigger a jump");
+        s.onGround=true;s.nowMs=1120;
+        require(decision.step(s), "landing after airborne should trigger");
+        require(!decision.step(s), "continuous ground must not retrigger");
+        s.menuVisible=true;s.nowMs=1220;
+        require(!decision.step(s), "menu must suppress jump requests");
+        s.menuVisible=false;
+        require(!decision.step(s), "closing menu must await a real airborne state");
+        s.onGround=false;s.nowMs=1250;
+        require(!decision.step(s), "airborne re-arms after menu transition");
+        s.onGround=true;s.nowMs=1300;
+        require(decision.step(s), "landing after menu transition can trigger");
+        s.spaceHeld=false;s.nowMs=1400;
+        require(!decision.step(s), "Space released should suppress");
+        s.spaceHeld=true;s.nowMs=1500;
+        require(!decision.step(s), "new Space hold needs a jump first");
+        s.pawn=0x67890;s.nowMs=1600;
+        require(!decision.step(s), "pawn replacement must not produce a phantom jump");
+        s.onGround=false;s.nowMs=1700;
+        require(!decision.step(s), "pawn replacement airborne observation arms");
+        s.onGround=true;s.nowMs=1800;
+        require(decision.step(s), "new pawn stable landing triggers");
+        s.validLocalPlayer=false;s.nowMs=1900;
+        require(!decision.step(s), "invalid local-player data must suppress input");
+        s.validLocalPlayer=true;s.focused=false;
+        require(!decision.step(s), "focus loss must suppress input");
+    });
+    test("theme_cycles_both_directions", [] {
+        MenuModel menu; Settings s;
+        menu.handle(Key::Insert, s);
+        select(menu, s, 26);
+        for (int n=1;n<=kMaxAccent;++n) {
+            require(menu.handle(Key::Right, s)==MenuAction::Changed && s.accentColor==n,
+                    "Theme did not advance through the palette");
+        }
+        require(menu.handle(Key::Right, s)==MenuAction::Changed && s.accentColor==kMinAccent,
+                "Theme did not wrap CYAN to WHITE");
+        require(menu.handle(Key::Left, s)==MenuAction::Changed && s.accentColor==kMaxAccent,
+                "Theme did not wrap WHITE to CYAN");
+        for (int n=kMaxAccent-1;n>=kMinAccent;--n)
+            require(menu.handle(Key::Left, s)==MenuAction::Changed && s.accentColor==n,
+                    "Theme did not reverse through the palette");
+    });
+    test("fire_key_and_players_cycle_both_directions", [] {
+        MenuModel menu(MenuCapabilities::uiTest());
+        Settings s;
+        menu.handle(Key::Insert, s);
+        struct Choice { std::size_t row; int Settings::*field; int min; int max; };
+        constexpr std::array<Choice,1> choices{{
+            {2, &Settings::fireKey, kMinFireKey, kMaxFireKey}
+        }};
+        for (const auto& choice : choices) {
+            select(menu, s, choice.row);
+            s.*(choice.field) = choice.min;
+            require(menu.handle(Key::Left, s) == MenuAction::Changed && s.*(choice.field) == choice.max,
+                    "left arrow did not wrap minimum to maximum");
+            require(menu.handle(Key::Right, s) == MenuAction::Changed && s.*(choice.field) == choice.min,
+                    "right arrow did not wrap maximum to minimum");
+            for (int value = choice.min + 1; value <= choice.max; ++value) {
+                require(menu.handle(Key::Right, s) == MenuAction::Changed && s.*(choice.field) == value,
+                        "right arrow did not advance the choice list");
+            }
+            require(menu.handle(Key::Right, s) == MenuAction::Changed && s.*(choice.field) == choice.min,
+                    "right arrow did not cycle back to first item");
+            for (int value = choice.max; value >= choice.min; --value) {
+                require(menu.handle(Key::Left, s) == MenuAction::Changed && s.*(choice.field) == value,
+                        "left arrow did not reverse through the choice list");
+            }
+        }
+        require(formatValue(menuRows()[2], s) == "NONE", "Fire Key label after wrap incorrect");
+        select(menu, s, 17);
+        s.espPlayers=0;
+        for (int next : {2, 1, 0, 2}) {
+            require(menu.handle(Key::Right, s)==MenuAction::Changed && s.espPlayers==next,
+                    "Players RIGHT must cycle ALL, TEAM, ENEMY, ALL");
+        }
+        for (int next : {0, 1, 2, 0}) {
+            require(menu.handle(Key::Left, s)==MenuAction::Changed && s.espPlayers==next,
+                    "Players LEFT must reverse ALL, ENEMY, TEAM, ALL");
+        }
+        require(formatValue(menuRows()[17], s) == "ALL", "Players label after wrap incorrect");
+        std::string error;
+        require(validate(s, error), "wrapped choices produced invalid settings");
+    });
+    test("fire_key_wrap_preserves_three_way_exclusivity", [] {
+        MenuModel menu(MenuCapabilities::uiTest());
+        Settings s;
+        menu.handle(Key::Insert, s);
+        select(menu, s, 4); // Triggerbot ON
+        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.triggerbot,
+                "Triggerbot setup failed");
+        select(menu, s, 2); // Fire Key NONE -> SHIFT via Left
+        require(menu.handle(Key::Left, s) == MenuAction::Changed && s.fireKey == kMaxFireKey && !s.triggerbot && !s.autoFire,
+                "left-wrap to Fire Key SHIFT did not clear Triggerbot");
+        select(menu, s, 3); // Auto Fire ON clears Fire Key
+        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.autoFire && s.fireKey == kMinFireKey,
+                "Auto Fire setup failed");
+        select(menu, s, 2);
+        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.fireKey == 1 && !s.autoFire && !s.triggerbot,
+                "Fire Key RIGHT did not clear Auto Fire");
+        s.fireKey = kMaxFireKey;
+        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.fireKey == kMinFireKey,
+                "Fire Key RIGHT wrap to NONE failed");
+        std::string error;
+        require(validate(s, error), "Fire Key wrapping left invalid settings");
+    });
+    test("fire_key_auto_fire_exclusion_and_bone_navigation_when_available", [] {
+        MenuCapabilities hypothetical{};
+        hypothetical.aimbot = true; // Rule testing only. Runtime default is disabled.
+        MenuModel menu(hypothetical); Settings s;
+        menu.handle(Key::Insert, s);
+        select(menu, s, 2);
+        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.fireKey == 1, "Fire Key did not cycle");
+        require(menu.canSelect(3, s), "Auto Fire should be available in UI test mode");
+        select(menu, s, 3);
+        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.autoFire && s.fireKey==0,
+                "Auto Fire did not clear Fire Key");
+        require(menu.canSelect(2, s), "Fire Key should remain selectable in UI test mode");
+        select(menu, s, 2);
+        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.fireKey == 1 && !s.autoFire,
+                "Fire Key did not clear Auto Fire");
+        select(menu, s, 3);
+        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.autoFire && s.fireKey==0,
+                "Auto Fire did not restore valid settings");
+        require(menu.handle(Key::Left, s) == MenuAction::Changed && !s.autoFire, "Auto Fire did not disable");
+        select(menu, s, 1);
+        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.boneTarget == 1, "Bone did not cycle");
+        // Bone is a choice list and must wrap, unlike bounded FOV/Smoothing/Range.
+        for (int n=0;n<10;++n) menu.handle(Key::Right, s);
+        require(s.boneTarget == 3 && formatValue(menuRows()[1], s)=="Feet", "Bone right cycling failed");
+        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.boneTarget == 0 &&
+                formatValue(menuRows()[1], s) == "Head", "Bone right wrap Feet -> Head failed");
+        require(menu.handle(Key::Left, s) == MenuAction::Changed && s.boneTarget == 3 &&
+                formatValue(menuRows()[1], s) == "Feet", "Bone left wrap Head -> Feet failed");
+    });
+    test("bone_choice_wraps_in_both_directions", [] {
+        MenuModel menu(MenuCapabilities::uiTest()); Settings s;
+        menu.handle(Key::Insert, s);
+        select(menu, s, 1);
+        static constexpr std::array<std::string_view, 4> names{"Head", "Body", "Dick", "Feet"};
+        for (int i = 0; i < 12; ++i) {
+            require(s.boneTarget == i % 4 && formatValue(menuRows()[1], s) == names[static_cast<std::size_t>(i%4)],
+                    "Bone right choice cycling label mismatch");
+            require(menu.handle(Key::Right, s) == MenuAction::Changed, "Bone right should always cycle");
+        }
+        require(s.boneTarget == 0, "Bone right cycle did not return to Head");
+        for (int i = 0; i < 12; ++i) {
+            require(menu.handle(Key::Left, s) == MenuAction::Changed, "Bone left should always cycle");
+            const int expected = (3 - i % 4 + 4) % 4;
+            require(s.boneTarget == expected && formatValue(menuRows()[1], s) == names[static_cast<std::size_t>(expected)],
+                    "Bone left choice cycling label mismatch");
+        }
+        require(s.boneTarget == 0, "Bone left cycle did not return to Head");
+        std::string error;
+        require(validate(s, error), "Bone circular choices broke settings validation");
+    });
+    test("triggerbot_auto_fire_are_mutually_exclusive_in_ui_test", [] {
+        MenuModel menu(MenuCapabilities::uiTest()); Settings s;
+        menu.handle(Key::Insert, s);
+        select(menu, s, 4); // Triggerbot
+        require(menu.canSelect(4, s), "Triggerbot is greyed out in UI test");
+        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.triggerbot && !s.autoFire,
+                "Triggerbot did not enable cleanly");
+        select(menu, s, 3); // Auto Fire
+        require(menu.canSelect(3, s), "Auto Fire is greyed out in UI test");
+        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.autoFire && !s.triggerbot && s.fireKey == 0,
+                "Auto Fire did not turn Triggerbot OFF");
+        select(menu, s, 4);
+        require(menu.handle(Key::Left, s) == MenuAction::Changed && s.triggerbot && !s.autoFire,
+                "Triggerbot did not turn Auto Fire OFF");
+        require(menu.handle(Key::Left, s) == MenuAction::Changed && !s.triggerbot && !s.autoFire,
+                "both OFF must be allowed");
+        select(menu, s, 3);
+        require(menu.handle(Key::Left, s) == MenuAction::Changed && s.autoFire && !s.triggerbot,
+                "Auto Fire should toggle from OFF on either arrow key");
+        require(menu.handle(Key::Right, s) == MenuAction::Changed && !s.autoFire && !s.triggerbot,
+                "Auto Fire should toggle back OFF");
+        select(menu, s, 2); // Fire Key
+        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.fireKey == 1,
+                "Fire Key setup failed");
+        select(menu, s, 4);
+        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.triggerbot && s.fireKey == 0,
+                "Triggerbot must turn a selected Fire Key to NONE");
+        select(menu, s, 2);
+        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.fireKey == 1 && !s.triggerbot && !s.autoFire,
+                "selecting Fire Key did not turn Triggerbot OFF");
+        select(menu, s, 4);
+        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.triggerbot && s.fireKey == 0,
+                "Triggerbot did not clear Fire Key when enabled again");
+        select(menu, s, 3);
+        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.autoFire && !s.triggerbot && s.fireKey == 0,
+                "Auto Fire must clear Triggerbot and Fire Key together");
+        std::string error;
+        require(validate(s, error), "UI menu generated an invalid setting combination");
+        Settings loaded;
+        require(deserialize(serialize(s), loaded, error) && loaded == s,
+                "exclusive settings did not survive valid profile round-trip");
+    });
+    test("fire_key_triggerbot_conflict_rejected_in_profiles", [] {
+        Settings invalid;
+        invalid.fireKey = 1;
+        invalid.triggerbot = true;
+        std::string error;
+        require(!validate(invalid, error) && error.find("triggerbot") != std::string::npos,
+                "Fire Key and Triggerbot conflict not validated");
+        Settings current;
+        current.smoothing = 18;
+        current.fireKey = 2;
+        const Settings original = current;
+        require(!deserialize(serialize(invalid), current, error) && current == original,
+                "invalid Fire Key/Triggerbot profile modified current settings");
+        require(!deserialize("{\"schema_version\":1,\"triggerbot\":true,\"fire_key\":1}", current, error)
+                    && current == original,
+                "legacy Fire Key/Triggerbot conflict accepted");
+        TestDirectory dir;
+        ConfigStore store(dir.path / "fire-key-triggerbot.json");
+        require(!store.save(invalid, error) && !std::filesystem::exists(store.path()),
+                "invalid Fire Key/Triggerbot configuration saved");
+        Settings valid;
+        valid.triggerbot = true;
+        require(store.save(valid, error), "valid Triggerbot profile did not save");
+        Settings loaded;
+        require(store.load(loaded, error) == LoadResult::Loaded && loaded == valid,
+                "valid Triggerbot profile did not load");
+    });
+    test("triggerbot_fire_key_three_way_ui_toggle", [] {
+        MenuModel menu(MenuCapabilities::uiTest());
+        Settings s;
+        menu.handle(Key::Insert, s);
+        select(menu, s, 4);
+        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.triggerbot && s.fireKey == 0,
+                "could not turn Triggerbot on");
+        select(menu, s, 2);
+        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.fireKey == 1 && !s.triggerbot,
+                "Fire Key does not clear Triggerbot");
+        select(menu, s, 4);
+        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.triggerbot && s.fireKey == 0,
+                "Triggerbot does not clear Fire Key");
+        select(menu, s, 3);
+        require(menu.handle(Key::Left, s) == MenuAction::Changed && s.autoFire && !s.triggerbot && s.fireKey == 0,
+                "Auto Fire does not clear both alternatives");
+        require(menu.handle(Key::Right, s) == MenuAction::Changed && !s.autoFire,
+                "could not turn Auto Fire off");
+        select(menu, s, 2);
+        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.fireKey == 1 && !s.autoFire && !s.triggerbot,
+                "Fire Key did not work after turning Auto Fire off");
+        require(menu.handle(Key::Left, s) == MenuAction::Changed && s.fireKey == 0 && !s.autoFire && !s.triggerbot,
+                "Fire Key NONE should keep both toggles off");
+        std::string error;
+        require(validate(s, error), "three-way toggles produced an invalid profile");
+    });
+    test("conflicting_triggerbot_autofire_profiles_reject_transactionally", [] {
+        Settings s; s.autoFire = true; s.triggerbot = true;
+        std::string error;
+        require(!validate(s, error) && error.find("triggerbot") != std::string::npos,
+                "simultaneous Triggerbot and Auto Fire were not rejected");
+        Settings current; current.fov = 77; current.triggerbot = true;
+        const Settings original = current;
+        require(!deserialize(serialize(s), current, error) && current == original,
+                "invalid loaded profile changed active settings");
+        require(!deserialize("{\"schema_version\":1,\"triggerbot\":true,\"auto_fire\":true}", current, error)
+                    && current == original, "legacy conflicting profile was accepted");
+        TestDirectory dir;
+        ConfigStore store(dir.path / "conflict.json");
+        require(!store.save(s, error), "invalid configuration was saved");
+        require(!std::filesystem::exists(store.path()), "invalid configuration left a file");
+        const Settings valid = original;
+        require(store.save(valid, error), "valid profile could not be saved");
+        Settings restored;
+        require(store.load(restored, error) == LoadResult::Loaded && restored == valid,
+                "valid profile could not be loaded");
+    });
+    test("aimbot_options_remain_visible_and_conflict_free_in_ui_test", [] {
+        MenuModel menu(MenuCapabilities::uiTest()); Settings settings;
+        menu.handle(Key::Insert, settings);
+        select(menu, settings, 2);
+        menu.handle(Key::Right, settings); // LMOUSE
+        auto first=buildMenuLayout(menu, settings);
+        bool autoFireWhite=false;
+        for (const auto& c : first)
+            if(c.kind==DrawCommand::Kind::Text && c.text=="Auto Fire")
+                autoFireWhite|=c.color==kWhite;
+        require(autoFireWhite && menu.canSelect(3,settings), "Auto Fire still grey in UI test");
+        select(menu, settings, 3);
+        menu.handle(Key::Right, settings);
+        require(settings.autoFire && settings.fireKey==0, "conflict not cleared by Auto Fire");
+        const auto second=buildMenuLayout(menu, settings);
+        bool fireKeyWhite=false;
+        for (const auto& c : second)
+            if(c.kind==DrawCommand::Kind::Text && c.text=="Fire Key")
+                fireKeyWhite|=c.color==kWhite;
+        require(fireKeyWhite && menu.canSelect(2,settings), "Fire Key still grey in UI test");
+        std::string error;
+        require(validate(settings,error), "menu produced invalid profile after mutually exclusive toggle");
+    });
+    test("ui_test_unlocks_all_settings_rows_and_persists_values", [] {
+        MenuModel menu(MenuCapabilities::uiTest()); Settings settings;
+        menu.handle(Key::Insert,settings);
+        for(std::size_t i=0;i<menuRows().size();++i){
+            const auto& row=menuRows()[i];
+            if (!row.selectable()) continue;
+            require(menu.canSelect(i,settings), "UI test failed to unlock a settings row");
+            select(menu,settings,i);
+            if (row.boolean) {
+                require(menu.handle(Key::Right,settings)==MenuAction::Changed,
+                        "UI test Boolean row cannot be toggled");
+            } else if(row.integer) {
+                require(menu.handle(Key::Right,settings)==MenuAction::Changed,
+                        "UI test numeric row cannot be adjusted");
+            } else if(row.kind==RowKind::Save) {
+                require(menu.handle(Key::Enter,settings)==MenuAction::Save,"Save not reachable");
+            } else if(row.kind==RowKind::Load) {
+                require(menu.handle(Key::Enter,settings)==MenuAction::Load,"Load not reachable");
+            }
+        }
+        std::string why;
+        require(validate(settings,why), "UI test produced invalid settings");
+        Settings restored;
+        require(deserialize(serialize(settings),restored,why) && restored==settings,
+                "UI test settings did not round-trip through profiles");
+        auto layout=buildMenuLayout(menu,settings);
+        for(const auto& cmd:layout)
+            if(cmd.kind==DrawCommand::Kind::Text && cmd.text=="Range")
+                require(cmd.color==kWhite,"Range still grey in UI test");
+    });
+    test("enter_triggers_save_and_load_only", [] {
+        MenuModel menu; Settings s;
+        menu.handle(Key::Insert, s);
+        require(menu.handle(Key::Enter, s) == MenuAction::None, "Enter triggered a Boolean toggle");
+        select(menu, s, 27);
+        require(menu.handle(Key::Enter, s) == MenuAction::Save, "Save action missing");
+        select(menu, s, 28);
+        require(menu.handle(Key::Enter, s) == MenuAction::Load, "Load action missing");
+        require(menu.handle(Key::Down, s) == MenuAction::Changed && menu.selected()==11, "Load did not wrap to Box");
+    });
+    test("hidden_menu_passes_navigation_and_end_still_shuts_down", [] {
+        MenuModel menu; Settings s;
+        require(!menu.visible(), "startup menu unexpectedly visible");
+        require(buildMenuLayout(menu, s).empty(), "startup menu drew before Insert");
+        const Settings before = s;
+        for (Key k : {Key::Up,Key::Down,Key::Left,Key::Right,Key::Enter}) require(menu.handle(k, s) == MenuAction::None, "hidden input consumed");
+        require(s == before && menu.selected() == 11 && buildMenuLayout(menu, s).empty(), "hidden menu mutated or drew");
+        require(menu.handle(Key::End, s) == MenuAction::Shutdown && menu.shutdownRequested(), "hidden End failed");
+        require(menu.handle(Key::Insert, s) == MenuAction::None, "shutdown state not terminal");
+    });
+    test("key_edges_repeat_focus_reset_and_prime", [] {
+        KeyGate gate;
+        require(gate.press(Key::Insert), "first edge rejected");
+        for (int i = 0; i < 100; ++i) require(!gate.press(Key::Insert, true), "OS repeat accepted");
+        require(!gate.press(Key::Insert), "duplicate keydown accepted");
+        gate.release(Key::Insert); require(gate.press(Key::Insert), "new press rejected");
+        gate.reset(); gate.prime(Key::Insert); require(!gate.press(Key::Insert), "held focus key retriggered");
+        gate.release(Key::Insert); require(gate.press(Key::Insert), "focus release did not rearm");
+        require(!gate.press(Key::Count), "invalid key accepted");
+    });
+    test("shutdown_only_on_explicit_ctrl_shift_f12_chord", [] {
+        for(int ctrl=0;ctrl<2;++ctrl)for(int shift=0;shift<2;++shift)for(int f12=0;f12<2;++f12){
+            const bool active=shutdownShortcutActive(ctrl!=0,shift!=0,f12!=0);
+            require(active==(ctrl==1&&shift==1&&f12==1), "shortcut accepted an incomplete chord");
+        }
+        // VK_END and VK_NUMPAD1 are intentionally not mapped to this shortcut.
+        KeyGate gate;
+        require(gate.press(Key::End), "internal shutdown edge missing");
+        require(!gate.press(Key::End), "held shutdown shortcut repeated");
+        gate.release(Key::End);
+        gate.prime(Key::End);
+        require(!gate.press(Key::End), "focus-primed shutdown shortcut triggered");
+        gate.release(Key::End);
+        require(gate.press(Key::End), "released shutdown shortcut did not re-arm");
+    });
+    test("held_arrow_repeat_delay_interval_and_release", [] {
+        using namespace std::chrono_literals;
+        KeyGate gate;
+        const KeyGate::TimePoint start{};
+        require(gate.press(Key::Down, false, start), "initial arrow press failed");
+        require(!gate.press(Key::Down, true, start + 10ms), "OS repeat accepted");
+        require(!gate.repeat(Key::Down, start + 319ms), "arrow repeated before initial delay");
+        require(gate.repeat(Key::Down, start + 320ms), "arrow did not repeat after delay");
+        require(!gate.repeat(Key::Down, start + 379ms), "arrow repeated too fast");
+        require(gate.repeat(Key::Down, start + 380ms), "arrow interval not honored");
+        gate.release(Key::Down);
+        require(!gate.repeat(Key::Down, start + 500ms), "released key kept repeating");
+        require(gate.press(Key::Up, false, start), "up press failed");
+        require(gate.repeat(Key::Up, start + 320ms), "up did not repeat");
+        require(gate.press(Key::Left, false, start), "left press failed");
+        require(gate.press(Key::Right, false, start), "right press failed");
+        require(gate.repeat(Key::Left, start + 320ms) && gate.repeat(Key::Right, start + 320ms), "horizontal keys did not repeat");
+    });
+    test("held_backspace_repeats_safely_for_profile_editing", [] {
+        using namespace std::chrono_literals;
+        KeyGate gate; const KeyGate::TimePoint start{};
+        require(gate.press(Key::Backspace,false,start),"Backspace initial press missing");
+        require(!gate.press(Key::Backspace,true,start+10ms),"OS repeat should not create duplicate deletion");
+        require(!gate.repeat(Key::Backspace,start+319ms),"Backspace repeated too early");
+        require(gate.repeat(Key::Backspace,start+320ms),"Backspace did not repeat after hold");
+        require(!gate.repeat(Key::Backspace,start+350ms),"Backspace repeated too rapidly");
+        require(gate.repeat(Key::Backspace,start+380ms),"Backspace repeat interval wrong");
+        gate.release(Key::Backspace);
+        require(!gate.repeat(Key::Backspace,start+500ms),"Backspace kept repeating after release");
+        gate.prime(Key::Backspace);
+        require(!gate.repeat(Key::Backspace,start+2s),"focus-primed Backspace deleted text");
+        gate.release(Key::Backspace);
+        require(gate.press(Key::Backspace,false,start+3s),"Backspace not rearmed after release");
+    });
+    test("held_action_keys_and_focus_prime_never_repeat", [] {
+        using namespace std::chrono_literals;
+        KeyGate gate;
+        const KeyGate::TimePoint start{};
+        for (Key action : {Key::Insert, Key::Enter, Key::End}) {
+            require(gate.press(action, false, start), "action press failed");
+            require(!gate.repeat(action, start + 10s), "held action key repeated");
+            gate.release(action);
+        }
+        gate.prime(Key::Right);
+        require(!gate.repeat(Key::Right, start + 10s), "focus-primed key repeated");
+        gate.release(Key::Right);
+        require(gate.press(Key::Right, false, start), "release did not re-arm key");
+        require(gate.repeat(Key::Right, start + 320ms), "re-armed key did not repeat");
+        gate.reset();
+        require(!gate.repeat(Key::Right, start + 10s), "reset allowed repeat");
+        require(!gate.repeat(Key::Count, start + 10s), "invalid key repeated");
+    });
+    test("rounded_panel_palette_and_disabled_text_colors", [] {
+        MenuModel menu; Settings settings;
+        require(buildMenuLayout(menu, settings).empty(), "hidden startup rendered graphics");
+        menu.handle(Key::Insert, settings);
+        const auto layout = buildMenuLayout(menu, settings);
+        require(layout.front().kind == DrawCommand::Kind::RoundedFill && layout.front().color == kBackground &&
+            layout.front().radius == 16, "rounded translucent background changed");
+        require(layout[1].kind == DrawCommand::Kind::RoundedOutline && layout[1].color == themeFor(0).border &&
+            layout[1].radius == 16 && layout[1].strokeWidth == 3, "rounded border changed");
+        int selected = 0; bool title = false, disabled = false, activeBox = false, activeTheme = false;
+        for (const auto& command : layout) {
+            if (command.kind == DrawCommand::Kind::RoundedFill && command.color == themeFor(0).selection) ++selected;
+            if (command.kind != DrawCommand::Kind::Text) continue;
+            title |= command.text == "FLUX" && command.color == kWhite;
+            disabled |= command.text == "Fire Key" && command.color == kDisabledText;
+            activeBox |= command.text == "Box" && command.color == kWhite;
+            activeTheme |= command.text == "Theme" && command.color == kWhite;
+            if (command.text == "180") require(command.x+3*kGlyphWidth==392, "value alignment changed");
+        }
+        require(selected == 1 && title && disabled && activeBox && activeTheme,
+            "selection or availability rendering incorrect");
+        for (int color=0; color<=kMaxAccent; ++color) {
+            settings.accentColor = color;
+            const auto themed = buildMenuLayout(menu, settings);
+            require(themed[1].color == themeFor(color).border && themed.front().color == kBackground,
+                "theme changed rounded background or border incorrectly");
+        }
+    });
+    test("current_header_without_branding", [] {
+        MenuModel menu; Settings s; menu.handle(Key::Insert,s);
+        for(int accent=0;accent<=kMaxAccent;++accent) {
+            s.accentColor=accent;
+            const auto layout=buildMenuLayout(menu,s);
+            bool version=false,brand=false;
+            for(const auto& command:layout) {
+                version |= command.kind==DrawCommand::Kind::Text && command.text==std::string(kMenuVersion);
+                brand |= command.text=="c4retro.com";
+            }
+            require(version && !brand,"version or removed branding regression");
+        }
+        for(const auto& row:menuRows())require(row.label!="Branding","branding row reappeared");
+        std::string error;Settings restored;
+        require(deserialize("{\"schema_version\":1,\"branding\":false}",restored,error),"legacy config rejected");
+    });
+    test("new_aimbot_appearance_only_does_not_activate_gameplay", [] {
+        MenuModel menu; Settings settings;
+        menu.handle(Key::Insert, settings);
+        const auto& rows = menuRows();
+        for (const auto index : {5U,6U}) {
+            require(rows[index].kind == RowKind::Boolean, "No Spread / No Recoil not Boolean rows");
+            require(!menu.canSelect(index, settings), "unfinished Aimbot function became selectable");
+        }
+        for (int i=0;i<30;++i) menu.handle(Key::Down, settings);
+        require(!settings.noSpread && !settings.noRecoil, "menu navigation changed inert Aimbot values");
+    });
+    test("accent_configuration_backwards_compatible_and_validated", [] {
+        Settings legacy; std::string error;
+        require(deserialize("{\"schema_version\":1,\"fov\":200}",legacy,error),"existing settings file rejected");
+        require(legacy.accentColor==0,"legacy profile must use white theme");
+        legacy.accentColor=4;
+        Settings roundtrip;
+        require(deserialize(serialize(legacy),roundtrip,error) && roundtrip==legacy,"accent not persisted");
+        require(formatValue(menuRows()[26],roundtrip)=="PURPLE","color setting not labeled");
+        Settings unchanged=roundtrip;
+        require(!deserialize("{\"schema_version\":1,\"accent_color\":7}",roundtrip,error),"invalid accent accepted");
+        require(roundtrip==unchanged,"invalid accent modified existing settings");
+        SaveState saved;saved.markPersisted(unchanged);
+        roundtrip.accentColor=0;
+        require(!saved.isSaved(roundtrip),"accent change must make Save red");
+        roundtrip.accentColor=4;
+        require(saved.isSaved(roundtrip),"reverted accent should make Save green");
+    });
+    test("save_dialog_starts_blank_and_uses_lowercase_profile_names", [] {
+        std::string name = "My Configuration";
+        beginProfileNameEdit(name);
+        require(name.empty(), "save dialog should start with empty name");
+        appendProfileLetter(name, 0);  // A
+        appendProfileLetter(name, 25); // Z
+        require(name == "az", "profile letter entry must always be lowercase");
+        appendProfileLetter(name, 26);
+        require(name == "az", "invalid letter index must not append");
+        require(lowercaseProfileName("My Configuration_12") == "my configuration_12",
+                "existing mixed-case profile display should be lowercase");
+        const std::string originalPathName = "My Configuration";
+        require(originalPathName == "My Configuration", "legacy disk name should be preserved for lookup");
+        name = std::string(kMaxProfileNameLength, 'x');
+        appendProfileLetter(name, 0);
+        require(name.size() == kMaxProfileNameLength, "profile name length limit changed");
+        beginProfileNameEdit(name);
+        require(name.empty(), "reopening save dialog should clear prior typed name");
+    });
+    test("saved_dot_tracks_exact_profile_and_reversion", [] {
+        SaveState state; Settings settings;
+        require(!state.isSaved(settings), "new profile should be unsaved");
+        state.markPersisted(settings);
+        require(state.isSaved(settings), "successful save should set saved state");
+        settings.fov++;
+        require(!state.isSaved(settings), "edited number should be unsaved");
+        settings.fov--;
+        require(state.isSaved(settings), "restoring saved number should be green");
+        settings.box = true;
+        require(!state.isSaved(settings), "toggled setting should be unsaved");
+        state.markPersisted(settings);
+        require(state.isSaved(settings), "second save should be green");
+        settings.box = false;
+        require(!state.isSaved(settings), "unsaved toggle change should be red");
+        const auto navMenu = MenuModel{};
+        (void)navMenu;
+    });
+    test("compact_section_gaps_and_save_dot_keep_correct_geometry", [] {
+        MenuModel menu; Settings settings;
+        menu.handle(Key::Insert, settings);
+        const auto& rows = menuRows();
+        for (auto separator : {9U,18U,23U})
+            require(rows[separator].kind == RowKind::Separator && rows[separator+1].kind == RowKind::Heading,
+                "missing section separator");
+        for (auto heading : {0U,10U,19U,24U})
+            require(rows[heading].kind == RowKind::Heading && rows[heading+1].kind != RowKind::Separator,
+                "unexpected blank after heading");
+        constexpr float menuX=40.0f, menuY=34.0f, header=68.0f, rowH=24.0f, gapH=12.0f, footer=26.0f;
+        constexpr float menuHeight=header+26.0f*rowH+3.0f*gapH+footer;
+        auto textAt=[&](const std::vector<DrawCommand>& layout, std::string_view value)->float {
+            for (const auto& cmd : layout)
+                if (cmd.kind==DrawCommand::Kind::Text && cmd.text==value) return cmd.y;
+            throw std::runtime_error("missing text command");
+        };
+        const auto checkDot = [&](bool saved, Color expected, Color forbidden) {
+            const auto layout = buildMenuLayout(menu, settings, saved);
+            const float saveTop = menuY+header+24.0f*rowH+3.0f*gapH;
+            int dots=0;
+            for (const auto& cmd : layout) {
+                require(cmd.color != forbidden, "wrong save-dot state rendered");
+                if (cmd.color == expected) {
+                    ++dots;
+                    require(cmd.kind == DrawCommand::Kind::RoundedFill && cmd.radius == 5.0f,
+                        "save indicator must render as a circle");
+                    require(cmd.x==menuX+376.0f-24.0f && cmd.width==10.0f,
+                        "save dot horizontal placement changed");
+                    require(cmd.y==saveTop+7.0f && cmd.height==10.0f,
+                        "save dot vertical placement changed");
+                }
+            }
+            require(dots==1, "save dot geometry changed");
+            require(textAt(layout,"Aimbot")==menuY+header+2.0f, "Aimbot position changed");
+            require(textAt(layout,"Load")==menuY+header+25.0f*rowH+3.0f*gapH+2.0f,
+                "Load must follow compact section gaps");
+            require(textAt(layout,"ESP")-textAt(layout,"Smoothing")==rowH+gapH,
+                "Aimbot / ESP gap is not compact");
+            require(textAt(layout,"Tools")-textAt(layout,"Players")==rowH+gapH,
+                "ESP / Tools gap is not compact");
+            require(textAt(layout,"Misc")-textAt(layout,"Resolver")==rowH+gapH,
+                "Tools / Misc gap is not compact");
+            bool foundPanel=false;
+            for (const auto& cmd : layout)
+                if (cmd.kind==DrawCommand::Kind::RoundedOutline && cmd.x==menuX && cmd.y==menuY
+                    && cmd.height==menuHeight && cmd.width==376.0f) foundPanel=true;
+            require(foundPanel,"menu height does not match compact spacing");
+        };
+        checkDot(false, kUnsavedDot, kSavedDot);
+        checkDot(true, kSavedDot, kUnsavedDot);
+    });
+    test("load_profile_hint_has_requested_text_and_fits_dialog", [] {
+        require(kLoadProfileHint == "Enter: load  Esc: go back  Del: remove",
+                "Load Profile footer wording changed");
+        require(kLoadProfileHintScale < 1.0f && kLoadProfileHintScale >= 0.80f,
+                "Load Profile footer not readable small print");
+        constexpr float dialogWidth = 350.0f;
+        constexpr float horizontalInset = 18.0f;
+        const float renderedWidth = static_cast<float>(kLoadProfileHint.size())
+            * kGlyphWidth * kLoadProfileHintScale;
+        require(renderedWidth <= dialogWidth - 2.0f * horizontalInset,
+                "Load Profile footer clips dialog");
+        const float centeredStart = (dialogWidth-renderedWidth)*0.5f;
+        require(centeredStart >= horizontalInset,
+                "Load Profile footer not centered within content bounds");
+    });
+    test("delete_key_edge_only_and_public_key_enum_keeps_existing_values", [] {
+        require(static_cast<int>(Key::Delete)==static_cast<int>(Key::Digit9)+1,
+                "delete is not appended after old key values");
+        require(static_cast<unsigned>(FluxKey::Delete)==static_cast<unsigned>(Key::Delete),
+                "DLL and input Delete mappings differ");
+        KeyGate gate; const KeyGate::TimePoint start{};
+        require(gate.press(Key::Delete,false,start), "first Delete press missing");
+        require(!gate.press(Key::Delete,false,start+std::chrono::milliseconds(10)),
+                "held Delete repeated without key release");
+        require(!gate.repeat(Key::Delete,start+std::chrono::seconds(2)),
+                "held Delete should never repeat across profiles");
+        gate.release(Key::Delete);
+        require(gate.press(Key::Delete,false,start+std::chrono::seconds(3)),
+                "Delete not rearmed after key release");
+    });
+    test("deleting_active_profile_resets_save_dot_without_changing_settings", [] {
+        SaveState state; Settings settings;
+        settings.fov=240;
+        state.markPersisted(settings);
+        require(state.isSaved(settings), "pre-delete state is not saved");
+        state.clear();
+        require(!state.isSaved(settings), "deleted active profile remains marked as saved");
+        require(settings.fov==240, "clearing save status changed settings");
+    });
+    test("delete_profile_removes_only_selected_file", [] {
+        TestDirectory dir;
+        Settings current; std::string error;
+        auto first=dir.path / "first.json";
+        auto second=dir.path / "second.json";
+        auto third=dir.path / "Third Old.json";
+        ConfigStore(first).save(current,error);
+        ConfigStore(second).save(current,error);
+        ConfigStore(third).save(current,error);
+        write(dir.path/"settings.json","important settings");
+        const auto before = current;
+        require(removeNamedProfile(dir.path,"second",error),"selected profile removal failed");
+        require(!std::filesystem::exists(second),"selected profile still exists");
+        require(std::filesystem::exists(first)&&std::filesystem::exists(third),
+                "another profile was removed");
+        require(std::filesystem::exists(dir.path/"settings.json"),
+                "main settings file was removed");
+        require(current==before,"removing a profile changed live settings");
+        require(removeNamedProfile(dir.path,"Third Old",error),
+                "legacy mixed-case profile was not removable");
+        require(!std::filesystem::exists(third),"mixed-case profile survived delete");
+        require(!removeNamedProfile(dir.path,"second",error),"missing profile delete succeeded");
+        require(!removeNamedProfile(dir.path,"../first",error),"path traversal was accepted");
+        require(!removeNamedProfile(dir.path,"settings.json",error),"filename extension was accepted");
+        require(!removeNamedProfile(dir.path,"",error),"empty profile name was accepted");
+        require(std::filesystem::exists(first),"invalid deletion changed the remaining profile");
+    });
+    test("slimmer_menu_keeps_all_labels_and_values_inside", [] {
+        MenuModel menu(MenuCapabilities::uiTest()); Settings settings;
+        menu.handle(Key::Insert, settings);
+        settings.fireKey = 2; // MIDMOUSE is the longest Fire Key value.
+        const auto layout=buildMenuLayout(menu, settings);
+        constexpr float rightEdge = 40.0f + 376.0f;
+        bool sawPanel = false, sawValue = false;
+        for (const auto& command : layout) {
+            if (command.kind == DrawCommand::Kind::RoundedOutline && command.x == 40.0f && command.y == 34.0f)
+                sawPanel |= command.width == 376.0f;
+            if (command.kind != DrawCommand::Kind::Text) continue;
+            if (command.text == "MIDMOUSE") sawValue = true;
+            const float textRight = command.x + static_cast<float>(command.text.size()) * kGlyphWidth * command.textScale;
+            require(textRight <= rightEdge - 8.0f, "menu text extends beyond slimmed panel");
+        }
+        require(sawPanel && sawValue, "slim menu or Fire Key value missing");
+    });
+    test("range_label_is_present_legible_and_aligned_with_value", [] {
+        MenuModel menu; Settings settings;
+        menu.handle(Key::Insert,settings);
+        const auto layout=buildMenuLayout(menu,settings);
+        const DrawCommand* label=nullptr;
+        const DrawCommand* value=nullptr;
+        for (const auto& cmd : layout) {
+            if (cmd.kind!=DrawCommand::Kind::Text) continue;
+            if (cmd.text=="Range") label=&cmd;
+            if (cmd.text=="1000") value=&cmd;
+        }
+        require(label && value,"Range label or value is missing");
+        require(label->y==value->y,"Range label and value have different baselines");
+        require(menuRows()[16].indent==1,"Range indentation must match the other ESP options");
+        require(label->x < value->x - 100.0f,"Range label overlaps value column");
+        require(label->color==kDisabledText,"Range must remain visibly disabled");
+        require(std::string(kMenuVersion)=="v0.2.32","DLL menu release label stale");
+    });
+    test("new_menu_settings_preserve_old_schema_and_reject_conflicts", [] {
+        Settings s; std::string error;
+        require(deserialize("{\"schema_version\":1,\"box\":true,\"accent_color\":4}", s, error), "old profile rejected");
+        require(s.box && s.accentColor==4 && s.fireKey==0 && s.boneTarget==0, "old profile defaults incorrect");
+        Settings added = s;
+        added.fireKey = 3; added.boneTarget = 2; added.glow = true; added.radar = true;
+        added.resolver = true; added.antiAim = true;
+        Settings roundtrip;
+        require(deserialize(serialize(added), roundtrip, error) && roundtrip==added, "new keys not persisted");
+        Settings invalid = added; invalid.autoFire = true;
+        require(!validate(invalid, error), "Fire Key plus Auto Fire conflict accepted");
+        Settings unchanged = added;
+        require(!deserialize(serialize(invalid), added, error) && added==unchanged,
+            "conflicting profile modified output");
+        for (int bad : {-1,4}) {
+            Settings input = s; input.fireKey = bad;
+            require(!validate(input, error), "out-of-range Fire Key accepted");
+            input = s; input.boneTarget = bad;
+            require(!validate(input, error), "out-of-range Bone accepted");
+        }
+    });
+    test("filesystem_save_replace_and_load_unicode_path", [] {
+        TestDirectory dir;
+        ConfigStore store(dir.path / std::filesystem::path(u8"profile_Ω") / "settings.json");
+        Settings s; s.autoFire = true; s.fov = 360; std::string error;
+        require(store.save(s, error), "initial save failed");
+        s.smoothing = 30; s.walkBot = true;
+        require(store.save(s, error), "atomic replacement failed");
+        Settings output;
+        require(store.load(output, error) == LoadResult::Loaded && output == s, "disk round trip failed");
+        for (const auto& item : std::filesystem::directory_iterator(store.path().parent_path())) require(item.path() == store.path(), "temporary file leaked");
+    });
+    test("missing_malformed_oversized_and_directory_load_keep_state", [] {
+        TestDirectory dir; ConfigStore store(dir.path / "settings.json");
+        Settings s; s.fov = 21; const auto original = s; std::string error;
+        require(store.load(s, error) == LoadResult::Missing && s == original, "missing file changed state");
+        write(store.path(), "{\"schema_version\":1,\"fov\":999}");
+        require(store.load(s, error) == LoadResult::Rejected && s == original, "invalid load changed state");
+        write(store.path(), std::string(kMaxConfigBytes + 1, ' '));
+        require(store.load(s, error) == LoadResult::Rejected && s == original, "oversized disk load accepted");
+        ConfigStore directory(dir.path);
+        require(directory.load(s, error) == LoadResult::Rejected && s == original, "directory load accepted");
+    });
+    test("invalid_save_and_io_failure_preserve_previous_file", [] {
+        TestDirectory dir; ConfigStore store(dir.path / "settings.json");
+        Settings s; s.esp = true; std::string error;
+        require(store.save(s, error), "initial save failed");
+        Settings invalid = s; invalid.fov = 0;
+        require(!store.save(invalid, error), "invalid settings saved");
+        Settings output;
+        require(store.load(output, error) == LoadResult::Loaded && output == s, "failed save destroyed previous profile");
+        write(dir.path / "blocked", "a file");
+        ConfigStore blocked(dir.path / "blocked" / "settings.json");
+        require(!blocked.save(s, error) && !error.empty(), "I/O error not reported");
+        ConfigStore directory(dir.path);
+        require(!directory.save(s, error), "replace directory unexpectedly succeeded");
+        for (const auto& item : std::filesystem::directory_iterator(dir.path)) require(item.path().filename().string().find(".tmp.") == std::string::npos, "failed-save temporary file leaked");
+    });
+    test("atomic_readers_never_observe_partial_write_100_replacements", [] {
+        TestDirectory dir; ConfigStore store(dir.path / "settings.json");
+        Settings one; one.fov = 1; Settings two; two.fov = 360; two.esp = true;
+        std::string error; require(store.save(one, error), "initial profile write failed");
+        std::atomic<bool> stop{false}; std::atomic<int> readerErrors{0};
+        std::thread reader([&] {
+            while (!stop.load()) {
+                Settings out; std::string why;
+                if (store.load(out, why) != LoadResult::Loaded || (out != one && out != two)) ++readerErrors;
+            }
+        });
+        bool writeOk = true;
+        for (int i = 0; i < 100; ++i) if (!store.save((i & 1) ? one : two, error)) { writeOk = false; break; }
+        stop = true; reader.join();
+        require(writeOk && readerErrors == 0, "reader saw partial data or replacement failed");
+    });
+    const auto [gamePassed, gameFailed] = runGameTests(); passed += gamePassed; failed += gameFailed;
+    std::cout << "RESULT " << passed << " passed, " << failed << " failed\n";
+    return failed == 0 ? 0 : 1;
+}

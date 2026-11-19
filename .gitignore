@@ -1,0 +1,46 @@
+# Visual Studio / MSBuild outputs
+.vs/
+**/.vs/
+/bin/
+**/bin/
+/obj/
+**/obj/
+/out/
+**/out/
+/build/
+**/build/
+*.obj
+*.pdb
+*.ilk
+*.idb
+*.ipch
+*.tlog
+*.lastbuildstate
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.VC.db
+*.VC.opendb
+
+# Generated diagnostic data, not source
+/reports/
+**/reports/
+probe-*.jsonl
+cs2-*.json
+*.log
+
+# Local configs, secrets, packages and platform files
+.env
+.env.*
+*.key
+*.pfx
+*.p12
+*.pem
+*.secret
+*.secrets
+*.zip
+*.7z
+*.rar
+Thumbs.db
+.DS_Store

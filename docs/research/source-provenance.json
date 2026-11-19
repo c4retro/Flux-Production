@@ -1,0 +1,48 @@
+{
+  "repository": "https://github.com/a2x/cs2-dumper",
+  "commit": "cb01076744f3554324d76b7a4830f0fcdfde95fb",
+  "commit_date": "2026-11-13T03:40:21Z",
+  "retrieved_date": "2026-11-13",
+  "files": {
+    "output/offsets.json": {
+      "url": "https://raw.githubusercontent.com/a2x/cs2-dumper/cb01076744f3554324d76b7a4830f0fcdfde95fb/output/offsets.json",
+      "sha256": "da280920bca60a65de7592662b0f106a51d7f21231e16de1d3b73ddbbe17a402",
+      "bytes": 1264
+    },
+    "output/client_dll.json": {
+      "url": "https://raw.githubusercontent.com/a2x/cs2-dumper/cb01076744f3554324d76b7a4830f0fcdfde95fb/output/client_dll.json",
+      "sha256": "3f85886ef3809ac841cb7880bd997c9182e6d38e94b085a95ed190037f0f525f",
+      "bytes": 211671
+    },
+    "output/engine2_dll.json": {
+      "url": "https://raw.githubusercontent.com/a2x/cs2-dumper/cb01076744f3554324d76b7a4830f0fcdfde95fb/output/engine2_dll.json",
+      "sha256": "87448f2161944455fa3267891d3fef63409cd3dee4a18d1105a31fb2a13eedb8",
+      "bytes": 11257
+    },
+    "output/info.json": {
+      "url": "https://raw.githubusercontent.com/a2x/cs2-dumper/cb01076744f3554324d76b7a4830f0fcdfde95fb/output/info.json",
+      "sha256": "d55f3eb90a3a7f8ec18884c4612c21c06174e24479b97be74604e1b4e868bc4a",
+      "bytes": 81
+    },
+    "src/analysis/offsets.rs": {
+      "url": "https://raw.githubusercontent.com/a2x/cs2-dumper/cb01076744f3554324d76b7a4830f0fcdfde95fb/src/analysis/offsets.rs",
+      "sha256": "815ea94f55eab30af7e132b7295c3eb4e143914d97fa4a7010e05a66c8f4f2f3",
+      "bytes": 10984
+    },
+    "src/analysis/schemas.rs": {
+      "url": "https://raw.githubusercontent.com/a2x/cs2-dumper/cb01076744f3554324d76b7a4830f0fcdfde95fb/src/analysis/schemas.rs",
+      "sha256": "baed92945cd5c5a8a735586f5490e9faaf34588b13694b1f285bdc0d60c8bfe0",
+      "bytes": 8508
+    },
+    "LICENSE": {
+      "url": "https://raw.githubusercontent.com/a2x/cs2-dumper/cb01076744f3554324d76b7a4830f0fcdfde95fb/LICENSE",
+      "sha256": "ce276d442961751506475495087a5266b4b76275cb3403ce75640b9c100e49cf",
+      "bytes": 1060
+    },
+    "output/client_dll.hpp": {
+      "url": "https://raw.githubusercontent.com/a2x/cs2-dumper/cb01076744f3554324d76b7a4830f0fcdfde95fb/output/client_dll.hpp",
+      "sha256": "b27bccc7f8d7c8a77c327005243502fe517a02de8110e07e61839858e69dbb96",
+      "bytes": 358982
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "version": "0.1.5",
+  "portable_release_groups": {
+    "passed": 24,
+    "failed": 0
+  },
+  "portable_sanitized_groups": {
+    "passed": 24,
+    "failed": 0,
+    "leak_check": "disabled (tool environment)"
+  },
+  "project_structure_audit": "PASS",
+  "windows_build": "NOT TESTED",
+  "game_integration": "NOT IMPLEMENTED",
+  "startup_config_loading": "preserved from v0.1.4",
+  "menu_load_row": "removed"
+}

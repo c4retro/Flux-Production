@@ -1,0 +1,36 @@
+{
+  "version": "0.2",
+  "baseline": "user-provided v0.1.5",
+  "portable_baseline": {
+    "release": 24,
+    "asan_ubsan": 24
+  },
+  "portable_updated": {
+    "release": 42,
+    "asan_ubsan": 42,
+    "failures": 0,
+    "leak_detection": "unavailable/disabled under ptrace"
+  },
+  "windows_cross_compile_link": {
+    "toolchain": "LLVM/MinGW 20261104 / Clang 23.1.5",
+    "Debug": "PASS (4 targets)",
+    "Release": "PASS (4 targets)",
+    "final_warnings": 0
+  },
+  "project_audit": "PASS",
+  "research_provenance": "PASS",
+  "native_MSVC_MSBuild": "NOT TESTED",
+  "native_Windows_runtime": "NOT TESTED",
+  "CS2_runtime": "NOT TESTED",
+  "in_game_milestone": "INCOMPLETE",
+  "offsets": {
+    "available_unverified": 40,
+    "missing": 2,
+    "verified_in_CS2": 0
+  },
+  "signatures": {
+    "candidates": 3,
+    "verified_in_CS2": 0
+  },
+  "intentional_retention": "integration DLL code, four trampolines and small runtime metadata until target exit; no forced unload"
+}

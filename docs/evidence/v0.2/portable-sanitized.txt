@@ -1,0 +1,46 @@
+ASAN_OPTIONS=detect_leaks=0; LeakSanitizer unavailable under ptrace
+COMMAND: g++ -std=c++20 -pthread -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Werror -I /workspace/scratch/58223b7bc6cf/v0.2/Flux -isystem /workspace/scratch/58223b7bc6cf/v0.2/Flux/third_party/json/single_include -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer /workspace/scratch/58223b7bc6cf/v0.2/Flux/tests/core_tests.cpp /workspace/scratch/58223b7bc6cf/v0.2/Flux/Flux_DLL/src/settings/Settings.cpp /workspace/scratch/58223b7bc6cf/v0.2/Flux/Flux_DLL/src/settings/ConfigStore.cpp /workspace/scratch/58223b7bc6cf/v0.2/Flux/Flux_DLL/src/menu/MenuModel.cpp /workspace/scratch/58223b7bc6cf/v0.2/Flux/Flux_DLL/src/menu/MenuLayout.cpp /workspace/scratch/58223b7bc6cf/v0.2/Flux/tests/game_tests.cpp /workspace/scratch/58223b7bc6cf/v0.2/Flux/src/game/GameVersion.cpp /workspace/scratch/58223b7bc6cf/v0.2/Flux/src/game/GameContext.cpp /workspace/scratch/58223b7bc6cf/v0.2/Flux/src/game/Offsets.cpp /workspace/scratch/58223b7bc6cf/v0.2/Flux/src/game/OffsetManager.cpp /workspace/scratch/58223b7bc6cf/v0.2/Flux/src/game/SignatureScanner.cpp -o /workspace/scratch/58223b7bc6cf/v0.2/Flux/out/portable/core_tests_sanitized
+PASS default_schema_and_round_trip
+PASS all_fields_round_trip_4000_profiles
+PASS partial_document_uses_defaults
+PASS escaped_ascii_property_and_json_whitespace
+PASS invalid_documents_leave_current_settings_unchanged
+PASS oversized_configuration_rejected
+PASS deterministic_malformed_input_stress_12000_documents
+PASS menu_complete_unique_and_default_formatting
+PASS navigation_skips_headings_separators_and_wraps
+PASS every_boolean_toggles_both_directions
+PASS numeric_step_one_and_both_clamp_boundaries
+PASS enter_triggers_only_save
+PASS hidden_menu_passes_navigation_and_end_still_shuts_down
+PASS key_edges_repeat_focus_reset_and_prime
+PASS held_arrow_repeat_delay_interval_and_release
+PASS held_action_keys_and_focus_prime_never_repeat
+PASS layout_alpha_border_text_selection_and_alignment
+PASS saved_dot_tracks_exact_profile_and_reversion
+PASS save_dot_and_section_gaps_have_stable_layout
+PASS extra_title_and_bottom_gaps_preserve_menu_bounds
+PASS filesystem_save_replace_and_load_unicode_path
+PASS missing_malformed_oversized_and_directory_load_keep_state
+PASS invalid_save_and_io_failure_preserve_previous_file
+PASS atomic_readers_never_observe_partial_write_100_replacements
+PASS research_inventory_is_pinned_and_never_auto_verified
+PASS offset_config_round_trip_and_schema_transaction
+PASS offset_config_rejects_deep_and_random_malformed_documents
+PASS offset_missing_and_unsupported_version_states
+PASS offset_build_and_fingerprint_mismatches_are_stale
+PASS offset_requires_all_expected_module_fingerprints
+PASS offset_module_bounds_and_read_protection
+PASS public_verified_claim_cannot_promote_an_offset
+PASS local_semantic_proof_required_and_rechecked
+PASS proof_is_scoped_to_process_module_base_and_profile_generation
+PASS field_offsets_require_an_explicit_instance_and_checked_addition
+PASS read_and_verifier_failures_do_not_publish_addresses
+PASS canonical_user_range_and_overflow_guards
+PASS signature_pattern_and_mask_validation
+PASS signature_unique_notfound_and_ambiguous_results
+PASS signature_rip_relative_positive_and_negative
+PASS signature_resolution_rejects_truncation_and_wrong_module
+PASS signature_addend_underflow_overflow_and_missing
+GAME_RESULT 18 passed, 0 failed
+RESULT 42 passed, 0 failed

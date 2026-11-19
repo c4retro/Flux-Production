@@ -1,0 +1,10 @@
+Initial invocation: python3 tests/run_portable.py sanitized
+Observed exit code: 1
+Observed diagnostic (process-specific prefixes omitted):
+
+LeakSanitizer has encountered a fatal error.
+HINT: For debugging, try setting environment variable LSAN_OPTIONS=verbosity=1:log_threads=1
+HINT: LeakSanitizer does not work under ptrace (strace, gdb, etc)
+
+The follow-up ASan/UBSan runs used ASAN_OPTIONS=detect_leaks=0.
+This does not establish a leak-test pass.

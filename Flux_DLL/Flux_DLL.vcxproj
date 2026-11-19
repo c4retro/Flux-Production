@@ -1,0 +1,119 @@
+<?xml version='1.0' encoding='utf-8'?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003" DefaultTargets="Build">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>18.0</VCProjectVersion>
+    <ProjectGuid>{AC9D8095-78F3-46FA-BC99-E7B23868AAC1}</ProjectGuid>
+    <Keyword>Win32Proj</Keyword>
+    <RootNamespace>flux</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <PlatformToolset>v145</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v145</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <Import Project="..\Flux.Common.props" />
+  <PropertyGroup>
+    <TargetName>flux</TargetName>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <Link>
+      <AdditionalDependencies>bcrypt.lib;d3d11.lib;dxgi.lib;d3dcompiler.lib;gdi32.lib;user32.lib;shell32.lib;ole32.lib;uuid.lib;kernel32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <SubSystem>Console</SubSystem>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="src\settings\Settings.cpp" />
+    <ClCompile Include="src\settings\ConfigStore.cpp" />
+    <ClCompile Include="src\menu\MenuModel.cpp" />
+    <ClCompile Include="src\menu\MenuLayout.cpp" />
+    <ClCompile Include="..\Shared\Windows\Support.cpp" />
+    <ClCompile Include="src\core\FluxApi.cpp" />
+    <ClCompile Include="src\core\DllMain.cpp" />
+    <ClCompile Include="src\renderer\Dx11Renderer.cpp" />
+    <ClCompile Include="src\features\esp\ExperimentalEsp.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\features\FeatureInterfaces.h" />
+    <ClInclude Include="src\input\KeyGate.h" />
+    <ClInclude Include="..\src\integration\ShutdownShortcut.h" />
+    <ClInclude Include="src\menu\MenuLayout.h" />
+    <ClInclude Include="src\menu\MenuModel.h" />
+    <ClInclude Include="src\renderer\Dx11Renderer.h" />
+    <ClInclude Include="src\features\esp\ExperimentalEsp.h" />
+    <ClInclude Include="src\settings\ConfigStore.h" />
+    <ClInclude Include="src\settings\SaveState.h" />
+    <ClInclude Include="..\Shared\Interfaces\FluxApi.h" />
+    <ClInclude Include="..\Shared\Types\Settings.h" />
+    <ClInclude Include="..\Shared\Windows\Support.h" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ItemGroup>
+    <ClCompile Include="..\src\game\GameVersion.cpp" />
+    <ClCompile Include="..\src\game\GameContext.cpp" />
+    <ClCompile Include="..\src\game\SignatureScanner.cpp" />
+    <ClCompile Include="..\src\game\Offsets.cpp" />
+    <ClCompile Include="..\src\game\OffsetManager.cpp" />
+    <ClCompile Include="..\src\game\OffsetPreflight.cpp" />
+    <ClCompile Include="..\src\game\WindowsGameContext.cpp" />
+    <ClCompile Include="..\src\integration\Runtime.cpp" />
+    <ClCompile Include="..\src\integration\BunnyHopRuntime.cpp" />
+    <ClCompile Include="..\src\integration\DxgiMethods.cpp" />
+    <ClCompile Include="..\third_party\minhook\src\buffer.c">
+      <LanguageStandard>Default</LanguageStandard>
+      <WarningLevel>Level3</WarningLevel>
+      <SDLCheck>false</SDLCheck>
+    </ClCompile>
+    <ClCompile Include="..\third_party\minhook\src\hook.c">
+      <LanguageStandard>Default</LanguageStandard>
+      <WarningLevel>Level3</WarningLevel>
+      <SDLCheck>false</SDLCheck>
+    </ClCompile>
+    <ClCompile Include="..\third_party\minhook\src\trampoline.c">
+      <LanguageStandard>Default</LanguageStandard>
+      <WarningLevel>Level3</WarningLevel>
+      <SDLCheck>false</SDLCheck>
+    </ClCompile>
+    <ClCompile Include="..\third_party\minhook\src\hde\hde64.c">
+      <LanguageStandard>Default</LanguageStandard>
+      <WarningLevel>Level3</WarningLevel>
+      <SDLCheck>false</SDLCheck>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="..\src\game\GameContext.h" />
+    <ClInclude Include="..\src\game\GameVersion.h" />
+    <ClInclude Include="..\src\game\OffsetManager.h" />
+    <ClInclude Include="..\src\game\OffsetPreflight.h" />
+    <ClInclude Include="..\src\game\Offsets.h" />
+    <ClInclude Include="..\src\game\SignatureScanner.h" />
+    <ClInclude Include="..\src\game\WindowsGameContext.h" />
+    <ClInclude Include="..\src\integration\DxgiMethods.h" />
+    <ClInclude Include="..\src\integration\BunnyHopRuntime.h" />
+    <ClInclude Include="src\features\misc\BunnyHopDecision.h" />
+    <ClInclude Include="..\src\integration\SessionRelease.h" />
+    <ClInclude Include="..\Shared\Interfaces\IntegrationApi.h" />
+  </ItemGroup>
+  <Target Name="CopyInitialOffsetProfile" AfterTargets="Build">
+    <Copy SourceFiles="$(FluxRoot)offsets.json" DestinationFiles="$(OutDir)offsets.json" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

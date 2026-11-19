@@ -1,0 +1,102 @@
+#!/usr/bin/env python3
+"""Structural checks, never a substitute for loading/building with MSBuild."""
+from pathlib import Path
+import re
+import xml.etree.ElementTree as ET
+
+root = Path(__file__).resolve().parents[1]
+ns = {"m": "http://schemas.microsoft.com/developer/msbuild/2003"}
+solutions = sorted(root.rglob("*.sln"))
+assert len(solutions) == 3
+assert {p.name for p in solutions} == {"Flux_DLL.sln", "Injector_EXE.sln", "Flux_Launcher_GUI.sln"}
+projects = sorted(root.rglob("*.vcxproj"))
+assert len(projects) == 4
+for project in projects:
+    tree = ET.parse(project)
+    configurations = {e.attrib["Include"] for e in tree.findall(".//m:ProjectConfiguration", ns)}
+    assert configurations == {"Debug|x64", "Release|x64"}, project
+    assert {e.text for e in tree.findall(".//m:PlatformToolset", ns)} == {"v145"}, project
+    for kind in ("ClCompile", "ClInclude", "ProjectReference"):
+        for item in tree.findall(f".//m:{kind}[@Include]", ns):
+            path = project.parent / item.attrib["Include"].replace("\\", "/")
+            assert path.is_file(), (project, path)
+    print("PASS project XML, source/reference paths, Debug/Release x64, v145:", project.relative_to(root))
+# Ensure all game modules using OffsetManager link the offset preflight implementation.
+for project in projects:
+    tree = ET.parse(project)
+    compiled = {node.attrib["Include"].replace("\\", "/").lower()
+                for node in tree.findall(".//m:ClCompile[@Include]", ns)}
+    if any(name.endswith("/offsetmanager.cpp") for name in compiled):
+        assert any(name.endswith("/offsetpreflight.cpp") for name in compiled), (
+            "OffsetPreflight.cpp missing from project that links OffsetManager.cpp", project)
+        print("PASS OffsetManager/OffsetPreflight linkage:", project.relative_to(root))
+for solution in solutions:
+    text = solution.read_text()
+    references = re.findall(r'^Project\([^\n]+? = "[^"]+", "([^"]+\.vcxproj)", "(\{[^}]+\})"', text, re.M)
+    assert references, solution
+    for path, guid in references:
+        assert (solution.parent / path.replace("\\", "/")).is_file(), path
+        for configuration in ("Debug", "Release"):
+            assert f"{guid}.{configuration}|x64.Build.0 = {configuration}|x64" in text
+    print("PASS solution reference/configuration mappings:", solution.relative_to(root))
+assert not list(root.rglob("*.bat"))
+always_banned = re.compile(r"\b(?:NtCreateThreadEx|SetWindowsHookEx[AW]?)\s*\(")
+write_calls = re.compile(r"\b(?:WriteProcessMemory|VirtualAllocEx|VirtualFreeEx|CreateRemoteThread)\s*\(")
+for source in list(root.rglob("*.cpp")) + list(root.rglob("*.h")):
+    assert not always_banned.search(source.read_text()), source
+    if write_calls.search(source.read_text()):
+        assert source.relative_to(root).as_posix() == 'Injector_EXE/src/process/ModuleLoader.cpp', source
+import hashlib, json
+protected = json.loads((root / 'docs/BASELINE_v0.2.46_PROTECTED_SHA256.json').read_text())
+for rel, expected_hash in protected.items():
+    assert hashlib.sha256((root / rel).read_bytes()).hexdigest() == expected_hash, ('protected v0.2.46 file changed', rel)
+print('PASS protected v0.2.46 files remain unchanged')
+# Obsolete standalone project and DLL test-only export paths must be gone.
+assert not (root/'StandaloneTest').exists(), 'removed standalone project still exists'
+assert not list(root.rglob('StandaloneTest.vcxproj'))
+assert not list(root.rglob('flux_test_host.exe'))
+assert not list(root.rglob('*.bat'))
+dll_runtime=(root/'src/integration/Runtime.cpp').read_text()
+main=(root/'Injector_EXE/src/main.cpp').read_text()
+assert 'FluxOwnedKeyV2' not in dll_runtime and 'FluxOwnedSnapshotV2' not in dll_runtime
+assert 'request.owned_host' not in dll_runtime and 'flux_test_host.exe' not in dll_runtime
+assert '--test-host' not in main and '--smoke' not in main and '--fullscreen' not in main
+assert 'StandaloneTest' not in (root/'Flux_DLL/Flux_DLL.sln').read_text()
+print('PASS removed standalone project, CLI, runtime branch, and test exports')
+# Auto-start launcher contract: the CS2 path must never spawn the owned smoke host.
+main = (root / 'Injector_EXE/src/main.cpp').read_text()
+cs2 = (root / 'Injector_EXE/src/Cs2Development.cpp').read_text()
+assert 'if (!observer && !diagnose && !probe) cs2 = true;' in main
+assert 'if (probe) return launcher::probeCs2(log, cancel);' in main
+probe_file=(root / 'Injector_EXE/src/ProbeCs2.cpp').read_text()
+assert 'int probeCs2(' in probe_file and 'WindowsReadOnlyMemory memory(pid)' in probe_file
+assert 'loadFlux(' not in probe_file and 'WriteProcessMemory(' not in probe_file, 'read-only probe must not load or write'
+assert 'src\\ProbeCs2.cpp' in (root/'Injector_EXE/Injector_EXE.vcxproj').read_text(), 'ProbeCs2.cpp missing from launcher project'
+assert 'return launcher::cs2Development(cs2, scan, log, cancel);' in main
+assert 'ownedCheck(' not in cs2 and '--integration-smoke' not in cs2 and '--smoke' not in cs2
+assert 'Press L' not in cs2 and 'cancel.requested()' in cs2
+assert 'if(!IsWindow(window)||gameWindow(pid)!=window)' in cs2
+assert 'loadFlux(pid,directory/L"flux.dll"' in cs2
+print('PASS automatic game wait/load path; no second-stage owned host or L prompt')
+# Menu remains hidden until Insert and no DX11/renderer or menu edits were required.
+model=(root/'Flux_DLL/src/menu/MenuModel.h').read_text()
+assert 'bool visible_ = false;' in model
+assert 'Menu starts hidden; press Insert in CS2' in cs2
+for rel in ['Flux_DLL/src/menu/MenuLayout.cpp','Flux_DLL/src/renderer/Dx11Renderer.cpp',
+            'Flux_DLL/src/settings/ConfigStore.cpp']:
+    assert (root/rel).is_file()
+probe=(root/'Injector_EXE/src/ProbeCs2.cpp').read_text()
+assert 'moduleDirectory()/L"reports"' in probe and 'moduleDirectory()/L"reports"' in cs2
+# Always propagate updated source offset definitions after a rebuild.
+for project in [root/'Flux_DLL/Flux_DLL.vcxproj',root/'Injector_EXE/Injector_EXE.vcxproj']:
+    tree = ET.parse(project)
+    copies = tree.findall('.//m:Target[@Name="CopyInitialOffsetProfile"]/m:Copy',ns)
+    assert len(copies)==1 and copies[0].attrib.get('SkipUnchangedFiles')=='true' and not copies[0].attrib.get('Condition'), project
+print('PASS updated offsets.json copied on rebuild rather than only if absent')
+assert 'entity_candidates' in probe and 'projectWorld(' in probe
+assert 'entity_first_failure_counts' in probe and 'local_cross_check' in probe and 'rejection_counts' in probe
+assert 'EntityProbeDiagnostics.h' in probe
+assert 'no offset receives VERIFIED' in probe
+assert '"type","event"' in probe
+print('PASS hidden menu, dedicated local reports directory, read-only entity/projection research')
+print('RESULT structural audit passed; Windows compilation and runtime NOT TESTED by this audit')

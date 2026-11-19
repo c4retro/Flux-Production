@@ -1,0 +1,85 @@
+<?xml version='1.0' encoding='utf-8'?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003" DefaultTargets="Build">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>18.0</VCProjectVersion>
+    <ProjectGuid>{FD8A765C-818E-4726-91B1-55D04E59B21F}</ProjectGuid>
+    <Keyword>Win32Proj</Keyword>
+    <RootNamespace>injector</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseDebugLibraries>true</UseDebugLibraries>
+    <PlatformToolset>v145</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v145</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <Import Project="..\Flux.Common.props" />
+  <PropertyGroup>
+    <TargetName>injector</TargetName>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <Link>
+      <AdditionalDependencies>bcrypt.lib;user32.lib;shell32.lib;ole32.lib;uuid.lib;kernel32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <SubSystem>Console</SubSystem>
+    </Link>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="..\Shared\Windows\Support.cpp" />
+    <ClCompile Include="src\main.cpp" />
+    <ClCompile Include="src\process\ProcessObserver.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="src\diagnostics\Console.h" />
+    <ClInclude Include="src\process\ProcessObserver.h" />
+    <ClInclude Include="..\Shared\Windows\Support.h" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ItemGroup>
+    <ClCompile Include="..\src\game\GameVersion.cpp" />
+    <ClCompile Include="..\src\game\GameContext.cpp" />
+    <ClCompile Include="..\src\game\SignatureScanner.cpp" />
+    <ClCompile Include="..\src\game\Offsets.cpp" />
+    <ClCompile Include="..\src\game\OffsetManager.cpp" />
+    <ClCompile Include="..\src\game\OffsetPreflight.cpp" />
+    <ClCompile Include="..\src\game\WindowsGameContext.cpp" />
+    <ClCompile Include="src\Cs2Development.cpp" />
+    <ClCompile Include="src\ProbeCs2.cpp" />
+    <ClCompile Include="src\process\ModuleLoader.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="..\src\game\GameContext.h" />
+    <ClInclude Include="..\src\game\GameVersion.h" />
+    <ClInclude Include="..\src\game\OffsetManager.h" />
+    <ClInclude Include="..\src\game\OffsetPreflight.h" />
+    <ClInclude Include="..\src\game\ProbeEvents.h" />
+    <ClInclude Include="..\src\game\EntityProjection.h" />
+    <ClInclude Include="..\src\game\EntityProbeDiagnostics.h" />
+    <ClInclude Include="..\src\game\Offsets.h" />
+    <ClInclude Include="..\src\game\SignatureScanner.h" />
+    <ClInclude Include="..\src\game\WindowsGameContext.h" />
+    <ClInclude Include="..\src\integration\DxgiMethods.h" />
+    <ClInclude Include="..\src\integration\SessionRelease.h" />
+    <ClInclude Include="..\Shared\Interfaces\IntegrationApi.h" />
+  </ItemGroup>
+  <Target Name="CopyInitialOffsetProfile" AfterTargets="Build">
+    <Copy SourceFiles="$(FluxRoot)offsets.json" DestinationFiles="$(OutDir)offsets.json" SkipUnchangedFiles="true" />
+  </Target>
+</Project>

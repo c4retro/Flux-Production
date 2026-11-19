@@ -1,0 +1,27 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 18
+VisualStudioVersion = 18.0.0.0
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{BC8A1FFA-BEE3-4634-8014-F334798102B3}") = "Flux_DLL", "Flux_DLL.vcxproj", "{AC9D8095-78F3-46FA-BC99-E7B23868AAC1}"
+EndProject
+Project("{BC8A1FFA-BEE3-4634-8014-F334798102B3}") = "FluxCoreTests", "..\tests\FluxCoreTests.vcxproj", "{7F269481-10FB-4D78-86F7-C652DF6B2C13}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|x64 = Debug|x64
+		Release|x64 = Release|x64
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{AC9D8095-78F3-46FA-BC99-E7B23868AAC1}.Debug|x64.ActiveCfg = Debug|x64
+		{AC9D8095-78F3-46FA-BC99-E7B23868AAC1}.Debug|x64.Build.0 = Debug|x64
+		{AC9D8095-78F3-46FA-BC99-E7B23868AAC1}.Release|x64.ActiveCfg = Release|x64
+		{AC9D8095-78F3-46FA-BC99-E7B23868AAC1}.Release|x64.Build.0 = Release|x64
+		{7F269481-10FB-4D78-86F7-C652DF6B2C13}.Debug|x64.ActiveCfg = Debug|x64
+		{7F269481-10FB-4D78-86F7-C652DF6B2C13}.Debug|x64.Build.0 = Debug|x64
+		{7F269481-10FB-4D78-86F7-C652DF6B2C13}.Release|x64.ActiveCfg = Release|x64
+		{7F269481-10FB-4D78-86F7-C652DF6B2C13}.Release|x64.Build.0 = Release|x64
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal
