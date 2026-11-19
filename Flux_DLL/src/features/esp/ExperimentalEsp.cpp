@@ -1,5 +1,6 @@
 #include "ExperimentalEsp.h"
 #include "Flux_DLL/src/features/esp/EspPlayerFilter.h"
+#include "Flux_DLL/src/features/esp/EspControlledPawn.h"
 #include "src/game/WindowsGameContext.h"
 #include "src/game/EntityProjection.h"
 #include "src/game/Offsets.h"
@@ -122,20 +123,16 @@ std::vector<DrawCommand> ExperimentalEsp::drawLive(std::uint32_t width,
     std::vector<DrawCommand> draw;
     draw.reserve(48);
     const auto start=std::chrono::steady_clock::now();
-    std::uint64_t pawn=0,controller=0,list=0;
-    if(!readValue(mem,moduleBase_,o_.localPawn,pawn)||!pointerOkay(mem,pawn)){
-        statusLabel(draw,width,"local pawn not ready");return draw;
-    }
+    // The direct local pawn may still name the dead original pawn after a
+    // human takes over a bot. Never assume it is the actively controlled one.
+    std::uint64_t directPawn=0,controller=0,list=0;
+    const bool directReady=readValue(mem,moduleBase_,o_.localPawn,directPawn)&&
+                           pointerOkay(mem,directPawn);
     if(!readValue(mem,moduleBase_,o_.localController,controller)||!pointerOkay(mem,controller)){
         statusLabel(draw,width,"local controller not ready");return draw;
     }
     if(!readValue(mem,moduleBase_,o_.list,list)||!pointerOkay(mem,list)){
         statusLabel(draw,width,"entity list unavailable");return draw;
-    }
-    std::uint32_t localHandle=0;
-    if(!readValue(mem,controller,o_.pawnHandle,localHandle)||
-       !validHandleIndex(handleToIndex(localHandle))){
-        statusLabel(draw,width,"local pawn handle invalid");return draw;
     }
     const auto resolve=[&](std::uint32_t idx)->std::uint64_t {
         if(!validHandleIndex(idx))return 0;
@@ -144,14 +141,48 @@ std::vector<DrawCommand> ExperimentalEsp::drawLive(std::uint32_t width,
         if(!readValue(mem,chunk,espEntryPointerOffset(idx),result)||!pointerOkay(mem,result))return 0;
         return result;
     };
-    if(resolve(handleToIndex(localHandle))!=pawn){
-        statusLabel(draw,width,"local pawn not linked in entity list");return draw;
+    // Offsets below are build-specific client-schema candidates. The existing
+    // SHA/build gate above is mandatory; never use them on a new game build.
+    std::uint8_t controllingBot=0,controllerAlive=0;
+    if(!readValue(mem,controller,features::kControllingBotFieldCandidate,controllingBot)||
+       !readValue(mem,controller,features::kControllerPawnAliveFieldCandidate,controllerAlive)||
+       controllingBot>1||controllerAlive>1){
+        statusLabel(draw,width,"player control state unavailable");return draw;
     }
+    std::uint32_t localHandle=0;
+    if(!readValue(mem,controller,o_.pawnHandle,localHandle)||
+       !validHandleIndex(handleToIndex(localHandle))){
+        statusLabel(draw,width,"controlled pawn handle invalid");return draw;
+    }
+    const auto controllerPawn=resolve(handleToIndex(localHandle));
+    if(!controllerPawn){
+        statusLabel(draw,width,"controlled pawn not in entity list");return draw;
+    }
+    bool originalBotLinked=false;
+    if(controllingBot==1){
+        std::uint32_t originalHandle=0;
+        if(readValue(mem,controller,features::kOriginalBotControllerFieldCandidate,originalHandle)&&
+           validHandleIndex(handleToIndex(originalHandle))){
+            const auto originalController=resolve(handleToIndex(originalHandle));
+            originalBotLinked=originalController && originalController!=controller;
+        }
+    }
+    const auto active=features::chooseControlledPawn(
+        directReady?directPawn:0,controllerPawn,controllingBot,controllerAlive,originalBotLinked);
+    if(!active.pawn){
+        const char* reason=controllingBot==1 ? "bot takeover ownership unresolved" :
+                           controllerAlive==0 ? "dead / spectating (no controlled pawn)" :
+                           !directReady ? "local pawn not ready" :
+                           "local pawn not linked in entity list";
+        statusLabel(draw,width,reason);return draw;
+    }
+    const auto pawn=active.pawn;
     std::int32_t hp=0;
-    std::uint8_t localTeam=0;
+    std::uint8_t localTeam=0,controllerTeam=0;
     if(!readValue(mem,pawn,o_.health,hp)||hp<=0||hp>100||
-       !readValue(mem,pawn,o_.team,localTeam)||(localTeam!=2&&localTeam!=3)){
-        statusLabel(draw,width,"local player in transition/dead");return draw;
+       !readValue(mem,pawn,o_.team,localTeam)||(localTeam!=2&&localTeam!=3)||
+       !readValue(mem,controller,o_.team,controllerTeam)||controllerTeam!=localTeam){
+        statusLabel(draw,width,"controlled pawn dead / team mismatch");return draw;
     }
     std::array<float,16> matrix{};
     if(!readValue(mem,moduleBase_,o_.matrix,matrix)||
@@ -198,7 +229,9 @@ std::vector<DrawCommand> ExperimentalEsp::drawLive(std::uint32_t width,
         outline(draw,x,y,w,h,team==localTeam?kBoxBlue:kBoxRed);
         ++projected;
     }
-    std::string status="boxes="+std::to_string(projected)+" pawns="+std::to_string(pawns)+
+    std::string status=std::string(active.mode==features::ControlledPawnMode::BotTakeover ?
+                                   "mode=BOT " : "mode=SELF ")+
+                       "boxes="+std::to_string(projected)+" pawns="+std::to_string(pawns)+
                        " enemy="+std::to_string(enemies)+" origins="+std::to_string(origins)+
                        " controllers="+std::to_string(controllers);
     if(budgetHit)status+=" budget-limited";

@@ -2,6 +2,7 @@
 #include "src/game/OffsetPreflight.h"
 #include "src/game/ProbeEvents.h"
 #include "src/game/EntityProjection.h"
+#include "Flux_DLL/src/features/esp/EspControlledPawn.h"
 #include "Flux_DLL/src/features/esp/EspPlayerFilter.h"
 #include "src/game/EntityProbeDiagnostics.h"
 #include "src/game/ProbeBuildGate.h"
@@ -358,6 +359,27 @@ std::pair<int,int> runGameTests(){
         require(espEntryPointerOffset(32767)==511U*0x70U,"ESP final index arithmetic incorrect");
         require(entryPointerOffset(545)!=espEntryPointerOffset(545),
             "historical and candidate layouts unexpectedly identical");
+    });
+    test("bot_takeover_controller_selection_fails_closed_on_ambiguous_transitions",[]{
+        using namespace flux::features;
+        require(kControllingBotFieldCandidate==0x920,"bot flag offset changed");
+        require(kControllerPawnAliveFieldCandidate==0x934,"alive flag offset changed");
+        require(kOriginalBotControllerFieldCandidate==0x950,"bot owner offset changed");
+        const auto own=chooseControlledPawn(0x110000,0x110000,0,1,false);
+        require(own.pawn==0x110000&&own.mode==ControlledPawnMode::OwnPawn,"ordinary player rejected");
+        require(!chooseControlledPawn(0x110000,0x110000,0,0,false).pawn,"dead player accepted");
+        require(!chooseControlledPawn(0x110000,0x220000,0,1,false).pawn,"normal pointer mismatch accepted");
+        require(!chooseControlledPawn(0,0x220000,0,1,false).pawn,"spectator pawn inferred");
+        require(!chooseControlledPawn(0x110000,0,1,1,true).pawn,"missing takeover handle accepted");
+        require(!chooseControlledPawn(0x110000,0x220000,1,1,false).pawn,"unlinked bot takeover accepted");
+        const auto takeover=chooseControlledPawn(0x110000,0x220000,1,0,true);
+        require(takeover.pawn==0x220000&&takeover.mode==ControlledPawnMode::BotTakeover,
+                "taken-over bot must replace dead original pawn");
+        require(!chooseControlledPawn(0x110000,0x220000,2,1,true).pawn,"invalid bot state accepted");
+        require(!chooseControlledPawn(0x110000,0x220000,1,2,true).pawn,"invalid alive state accepted");
+        const auto recovered=chooseControlledPawn(0x330000,0x330000,0,1,false);
+        require(recovered.pawn==0x330000&&recovered.mode==ControlledPawnMode::OwnPawn,
+                "new round must recover regular player");
     });
     test("candidate_entity_layout_arithmetic_preserves_baseline",[]{
         using namespace flux::game::research;

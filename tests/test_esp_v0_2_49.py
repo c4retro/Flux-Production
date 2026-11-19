@@ -10,7 +10,11 @@ assert 'return probeEntryPointerOffset(idx);' in layout
 assert 'kReadOnlyProbeEntryStrideCandidate = 0x70' in layout
 assert 'kEntryStrideCandidate = 0x78' in layout
 assert 'probeFingerprintMatches' in esp
-assert 'resolve(handleToIndex(localHandle))!=pawn' in esp
+# v0.2.51 intentionally retains normal direct/indexed equality through the
+# portable helper, while allowing explicitly verified bot ownership transfer.
+assert 'features::chooseControlledPawn' in esp
+assert 'originalBotLinked' in esp
+assert 'controlled pawn dead / team mismatch' in esp
 assert 'LiveReader mem;' in esp and 'drawLive' in esp
 assert 's.settings.espPlayers' in api
 assert 'WriteProcessMemory' not in esp
