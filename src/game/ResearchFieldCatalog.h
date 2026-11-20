@@ -1,0 +1,122 @@
+#pragma once
+// Read-only research catalogue. "found" means extracted, not runtime-verified.
+#include <array>
+#include <string_view>
+#include <cstdint>
+#include <utility>
+namespace flux::game::research {
+struct ResearchTarget {
+    std::string_view feature;
+    std::string_view name;
+    std::string_view module;
+    bool required;
+    bool schemaField;
+};
+inline constexpr std::array<ResearchTarget,99> kResearchTargets{{
+    {"build_and_modules","dwBuildNumber","engine2.dll",true,false},
+    {"build_and_modules","dwGlobalVars","client.dll",false,false},
+    {"build_and_modules","dwNetworkGameClient","engine2.dll",false,false},
+    {"build_and_modules","dwGameEntitySystem","client.dll",false,false},
+    {"player_and_entities","dwEntityList","client.dll",true,false},
+    {"player_and_entities","dwLocalPlayerPawn","client.dll",true,false},
+    {"player_and_entities","dwLocalPlayerController","client.dll",true,false},
+    {"player_and_entities","CCSPlayerController.m_hPlayerPawn","client.dll",true,true},
+    {"player_and_entities","CBasePlayerController.m_hPawn","client.dll",false,true},
+    {"player_and_entities","CBasePlayerController.m_bIsLocalPlayerController","client.dll",false,true},
+    {"player_and_entities","C_BasePlayerPawn.m_hController","client.dll",true,true},
+    {"player_and_entities","C_BaseEntity.m_iHealth","client.dll",true,true},
+    {"player_and_entities","C_BaseEntity.m_iMaxHealth","client.dll",false,true},
+    {"player_and_entities","C_BaseEntity.m_iTeamNum","client.dll",true,true},
+    {"player_and_entities","C_BaseEntity.m_lifeState","client.dll",false,true},
+    {"player_and_entities","C_BaseEntity.m_pGameSceneNode","client.dll",true,true},
+    {"player_and_entities","CGameSceneNode.m_vecAbsOrigin","client.dll",true,true},
+    {"player_and_entities","C_BasePlayerPawn.m_vOldOrigin","client.dll",false,true},
+    {"esp","dwEntityList","client.dll",true,false},
+    {"esp","dwLocalPlayerPawn","client.dll",true,false},
+    {"esp","dwLocalPlayerController","client.dll",true,false},
+    {"esp","dwViewMatrix","client.dll",true,false},
+    {"esp","C_BaseEntity.m_iHealth","client.dll",true,true},
+    {"esp","C_BaseEntity.m_iTeamNum","client.dll",true,true},
+    {"esp","C_BaseEntity.m_pGameSceneNode","client.dll",true,true},
+    {"esp","CGameSceneNode.m_vecAbsOrigin","client.dll",true,true},
+    {"esp","CCSPlayerController.m_hPlayerPawn","client.dll",true,true},
+    {"esp","C_CSPlayerPawn.m_entitySpottedState","client.dll",false,true},
+    {"esp","C_BaseModelEntity.m_CHitboxComponent","client.dll",false,true},
+    {"esp","C_BaseEntity.m_lifeState","client.dll",false,true},
+    {"bunny_hop","dwLocalPlayerPawn","client.dll",true,false},
+    {"bunny_hop","C_BaseEntity.m_fFlags","client.dll",true,true},
+    {"bunny_hop","C_BasePlayerPawn.m_pMovementServices","client.dll",false,true},
+    {"bunny_hop","C_BaseEntity.m_vecVelocity","client.dll",false,true},
+    {"bunny_hop","CCSPlayer_MovementServices.m_nLastJumpTick","client.dll",false,true},
+    {"bunny_hop","C_CSPlayerPawn.m_bOnGroundLastTick","client.dll",false,true},
+    {"movement_and_stance","C_BaseEntity.m_fFlags","client.dll",true,true},
+    {"movement_and_stance","C_BaseEntity.m_hGroundEntity","client.dll",false,true},
+    {"movement_and_stance","C_BaseEntity.m_vecVelocity","client.dll",true,true},
+    {"movement_and_stance","C_BaseEntity.m_vecAbsVelocity","client.dll",false,true},
+    {"movement_and_stance","C_BaseEntity.m_vecBaseVelocity","client.dll",false,true},
+    {"movement_and_stance","C_BasePlayerPawn.m_pMovementServices","client.dll",true,true},
+    {"movement_and_stance","CPlayer_MovementServices.m_flForwardMove","client.dll",false,true},
+    {"movement_and_stance","CCSPlayer_MovementServices.m_bDucked","client.dll",false,true},
+    {"movement_and_stance","CCSPlayer_MovementServices.m_bDucking","client.dll",false,true},
+    {"movement_and_stance","CCSPlayer_MovementServices.m_flDuckAmount","client.dll",false,true},
+    {"movement_and_stance","CCSPlayer_MovementServices.m_nLastJumpTick","client.dll",false,true},
+    {"movement_and_stance","CCSPlayer_MovementServices.m_flLastJumpVelocityZ","client.dll",false,true},
+    {"view_and_target_geometry","dwViewAngles","client.dll",true,false},
+    {"view_and_target_geometry","dwViewMatrix","client.dll",true,false},
+    {"view_and_target_geometry","CGameSceneNode.m_vecAbsOrigin","client.dll",true,true},
+    {"view_and_target_geometry","C_BasePlayerPawn.v_angle","client.dll",false,true},
+    {"view_and_target_geometry","C_CSPlayerPawn.m_angEyeAngles","client.dll",false,true},
+    {"view_and_target_geometry","C_BaseModelEntity.m_vecViewOffset","client.dll",false,true},
+    {"view_and_target_geometry","C_BasePlayerPawn.m_pCameraServices","client.dll",false,true},
+    {"view_and_target_geometry","CPlayer_CameraServices.m_vecCsViewPunchAngle","client.dll",false,true},
+    {"skeleton","C_BaseEntity.m_pGameSceneNode","client.dll",true,true},
+    {"skeleton","CSkeletonInstance.m_modelState","client.dll",true,true},
+    {"skeleton","CModelState.bone_array","client.dll",true,true},
+    {"skeleton","CModelState.m_hModel","client.dll",false,true},
+    {"skeleton","CSkeletonInstance.m_nHitboxSet","client.dll",false,true},
+    {"skeleton","C_BaseModelEntity.m_CHitboxComponent","client.dll",false,true},
+    {"skeleton","CBodyComponentSkeletonInstance.m_skeletonInstance","client.dll",false,true},
+    {"skeleton","CModelState.m_flRootBoneOffset_x","client.dll",false,true},
+    {"skeleton","CModelState.m_flRootBoneOffset_y","client.dll",false,true},
+    {"skeleton","CModelState.m_flRootBoneOffset_z","client.dll",false,true},
+    {"aim_recoil_and_weapon","dwViewAngles","client.dll",true,false},
+    {"aim_recoil_and_weapon","dwLocalPlayerPawn","client.dll",true,false},
+    {"aim_recoil_and_weapon","C_CSPlayerPawn.m_pAimPunchServices","client.dll",false,true},
+    {"aim_recoil_and_weapon","CCSPlayer_AimPunchServices.m_predictableBaseAngle","client.dll",false,true},
+    {"aim_recoil_and_weapon","CCSPlayer_AimPunchServices.m_unpredictableBaseAngle","client.dll",false,true},
+    {"aim_recoil_and_weapon","C_BasePlayerPawn.m_pWeaponServices","client.dll",false,true},
+    {"aim_recoil_and_weapon","CPlayer_WeaponServices.m_hActiveWeapon","client.dll",false,true},
+    {"aim_recoil_and_weapon","C_BasePlayerWeapon.m_iClip1","client.dll",false,true},
+    {"aim_recoil_and_weapon","C_CSWeaponBase.m_flRecoilIndex","client.dll",false,true},
+    {"aim_recoil_and_weapon","CCSWeaponBaseVData.m_flSpread","client.dll",false,true},
+    {"aim_recoil_and_weapon","CCSWeaponBaseVData.m_flRecoilMagnitude","client.dll",false,true},
+    {"bot_takeover","dwLocalPlayerController","client.dll",true,false},
+    {"bot_takeover","dwLocalPlayerPawn","client.dll",true,false},
+    {"bot_takeover","CCSPlayerController.m_hPlayerPawn","client.dll",true,true},
+    {"bot_takeover","C_BasePlayerPawn.m_hController","client.dll",true,true},
+    {"bot_takeover","CCSPlayerController.m_hOriginalControllerOfCurrentPawn","client.dll",false,true},
+    {"bot_takeover","C_CSPlayerPawnBase.m_hOriginalController","client.dll",false,true},
+    {"bot_takeover","CCSPlayerController.m_bPawnIsAlive","client.dll",false,true},
+    {"spectator_and_camera","C_BasePlayerPawn.m_pObserverServices","client.dll",true,true},
+    {"spectator_and_camera","CPlayer_ObserverServices.m_iObserverMode","client.dll",true,true},
+    {"spectator_and_camera","CPlayer_ObserverServices.m_hObserverTarget","client.dll",false,true},
+    {"spectator_and_camera","CCSPlayerController.m_hObserverPawn","client.dll",false,true},
+    {"spectator_and_camera","CPlayer_ObserverServices.m_bForcedObserverMode","client.dll",false,true},
+    {"inputs_and_options","dwCSGOInput","client.dll",false,false},
+    {"inputs_and_options","dwInputSystem","inputsystem.dll",false,false},
+    {"inputs_and_options","dwSensitivity","client.dll",false,false},
+    {"inputs_and_options","dwSensitivity_sensitivity","client.dll",false,false},
+    {"radar_and_navigation","C_CSPlayerPawn.m_entitySpottedState","client.dll",false,true},
+    {"radar_and_navigation","Navigation.navmesh","client.dll",true,true},
+    {"world_and_objectives","dwGameRules","client.dll",false,false},
+    {"world_and_objectives","dwPlantedC4","client.dll",false,false},
+    {"world_and_objectives","dwWeaponC4","client.dll",false,false},
+    {"world_and_objectives","dwGameEntitySystem","client.dll",false,false},
+}};
+inline constexpr std::uint32_t kBonePointerScanMaxOffset = 0x180;
+inline constexpr std::uint32_t kBonePointerScanStep = 8;
+inline constexpr std::array<std::uint32_t,2> kBoneTransformStrideHypotheses{{0x20,0x30}};
+inline constexpr std::uint32_t kBoneTransformTranslationOffsetHypothesis = 0x10;
+inline constexpr std::uint32_t kBonePointerScanPeriodSamples = 20;
+inline constexpr std::uint32_t kBoneTransformPreviewLimit = 16;
+} // namespace flux::game::research

@@ -8,7 +8,7 @@ namespace launcher {
 struct CandidateLiveSummary {
     std::string status="not_started";
     std::filesystem::path jsonl;
-    std::size_t samples=0, pawnSamples=0, groundSamples=0, geometrySamples=0, skeletonCandidates=0;
+    std::size_t samples=0, pawnSamples=0, groundSamples=0, geometrySamples=0, skeletonCandidates=0, bonePointerCandidates=0, boneSearchSnapshots=0;
 };
 // Read-only, narrowly bounded hypothesis sampling; never certifies or activates offsets.
 CandidateLiveSummary captureCandidateResearch(DWORD pid,

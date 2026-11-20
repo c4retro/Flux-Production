@@ -1,14 +1,32 @@
-# FLUX Research — v0.2.59
+# FLUX Research - v0.2.59.2
 
-A separate native Windows GUI for update detection, offset scanning, read-only schema
-research, gameplay probing, bone/model research candidates and diagnostic reports.
+A dedicated, read-only research application in the same Visual Studio solution as
+`Injector` and `Flux_DLL`. It does not load the DLL or modify CS2 memory.
 
-The GUI opens directly into Scan & Probe / Stop / Clear / Copy. It never loads `flux.dll`.
-The embedded native Dumper's license and attribution are in `src/backend/dumper/`.
+## One Scan & Probe action
 
-Build the root `FLUX.sln` (Debug x64 or Release x64), run `FluxResearch.exe`, then
-click Scan & Probe. Play in a private/offline `-insecure` CS2 session and click Stop
-to flush `reports/auto-recovery/build-.../recovery.json`. An out-of-date CS2 build
-produces new **unverified** offset candidates, not automatic gameplay changes.
+Run `FluxResearch.exe` beside the compiled output in a private/offline `-insecure`
+practice session. Click **Scan & Probe** and play normally; click **Stop** to
+finalize the report. The Research app performs the version/fingerprint check,
+unique signature matching, all supported Source 2 schema exports, full feature
+coverage inventory (99 target dependencies / 13 groups), and bounded gameplay
+observations. It reuses fingerprint-matched discovery output when possible.
 
-The DLL Injector is in the separate `Injector` project in the same solution.
+The live sampler records player/entity ownership, team, health, life state,
+movement/ground/duck state, eye/view angles, weapons, observer and bot-control
+candidates, and projected geometry. Every ten seconds while it has a plausible
+local scene/model-state pointer it also tests at most 49 pointer slots and two
+candidate transform layouts for skeleton arrays. Bone candidates have unknown
+index names and coordinate space and **are not usable aim targets** without
+visual validation. Unreadable pointers and other unsupported layouts are
+reported as missing rather than guessed.
+
+Full Dumper output remains in `reports/auto-recovery/build-.../`. The single
+`recovery.json` embeds signature/schema results, the expanded feature matrix,
+all-schema coverage counts, and selected early/late live evidence, including
+bone-search snapshots. Never paste these research values into the live DLL by
+hand. New candidates are not automatically activated as gameplay offsets.
+
+**No direct game writes, mouse movement, injection or anti-cheat bypassing.**
+`Injector` remains the minimal automatic loader and `Flux_DLL` remains the
+v0.2.59.1 gameplay baseline, derived from the live-tested v0.2.58 recovery.

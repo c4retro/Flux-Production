@@ -1,5 +1,7 @@
 #include "CandidateLiveResearch.h"
 #include "src/game/ProbeAimDiagnostics.h"
+#include "src/game/ResearchFieldCatalog.h"
+#include "src/game/BoneResearchMath.h"
 #include "src/game/GameContext.h"
 #include "process/ProcessObserver.h"
 #include <nlohmann/json.hpp>
@@ -8,6 +10,7 @@
 #include <cmath>
 #include <cstdint>
 #include <fstream>
+#include <limits>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -59,6 +62,61 @@ template<class T> bool boundedRead(flux::game::WindowsReadOnlyMemory& memory,
 bool plausible(const std::array<float,3>& xyz,float maxAbs) {
     return std::all_of(xyz.begin(),xyz.end(),[maxAbs](float v){return std::isfinite(v)&&std::abs(v)<maxAbs;});
 }
+// Hypothesis search is bounded to 49 pointer-sized slots in the embedded
+// model state. We do NOT scan arbitrary process ranges or guess bone names.
+json findBonePointerHypotheses(flux::game::WindowsReadOnlyMemory& memory,
+                              std::uint64_t modelState,
+                              const std::array<float,3>& pawnOrigin) {
+    using namespace flux::game::research;
+    json candidates=json::array();
+    std::size_t tested=0,pointerReadable=0;
+    for(std::uint64_t slot=0;slot<=kBonePointerScanMaxOffset;
+        slot+=kBonePointerScanStep){
+        ++tested;
+        std::uint64_t pointer=0;
+        if(!boundedRead(memory,modelState,slot,pointer)||
+           !flux::game::userAddress(pointer,8*32)||!memory.readable(pointer,8*32))continue;
+        ++pointerReadable;
+        for(const auto stride:kBoneTransformStrideHypotheses){
+            std::array<std::array<float,3>,8> positions{};
+            bool allRead=true;
+            for(std::uint64_t index=0;index<positions.size();++index){
+                if(!boundedRead(memory,pointer,index*stride+
+                   kBoneTransformTranslationOffsetHypothesis,positions[index])){
+                    allRead=false;break;
+                }
+            }
+            if(!allRead)continue;
+            const auto score=scoreBoneTranslations(positions,pawnOrigin);
+            if(!score.plausible)continue;
+            json preview=json::array();
+            // Capture up to 16 transforms for later visualization, not an aim target.
+            for(std::uint64_t index=0;index<kBoneTransformPreviewLimit;++index){
+                std::array<float,3> point{};
+                if(!boundedRead(memory,pointer,index*stride+
+                    kBoneTransformTranslationOffsetHypothesis,point) || !plausible(point,100000.f))break;
+                preview.push_back({{"index_candidate",index},{"translation",point}});
+            }
+            candidates.push_back({{"pointer_field_offset_candidate",slot},
+                {"transform_stride_candidate",stride},
+                {"translation_offset_candidate",kBoneTransformTranslationOffsetHypothesis},
+                {"plausible_transform_count",score.finite},
+                {"distinct_transform_count",score.distinct},
+                {"near_world_origin_count",score.nearWorldOrigin},
+                {"near_local_origin_count",score.nearLocalOrigin},
+                {"translations",preview},{"verified",false},
+                {"coordinate_space","unknown"},{"bone_names","unknown"}});
+            if(candidates.size()>=3)break; // Strict result budget.
+        }
+        if(candidates.size()>=3)break;
+    }
+    return json{{"status",candidates.empty()?"no_plausible_pointer_found":"unverified_pointer_hypotheses"},
+        {"search_type","bounded_model_state_pointer_slots"},
+        {"pointer_slots_tested",tested},{"readable_pointer_slots",pointerReadable},
+        {"schema_bone_array_field_required",false},
+        {"automatic_offset_promotion",false},
+        {"candidates",std::move(candidates)}};
+}
 }
 CandidateLiveSummary captureCandidateResearch(DWORD pid,
     const flux::game::InstalledGame& installed,const std::filesystem::path& directory,
@@ -89,7 +147,18 @@ CandidateLiveSummary captureCandidateResearch(DWORD pid,
     const auto boneArrayField=findField(schema,"CModelState","bone_array");
     const auto pawnHandleField=findField(schema,"CCSPlayerController","m_hPlayerPawn");
     const auto velocityField=findField(schema,"C_BaseEntity","m_vecVelocity");
-    output<<json{{"type","session"},{"flux_version","0.2.57"},
+    const auto lifeField=findField(schema,"C_BaseEntity","m_lifeState");
+    const auto groundLastField=findField(schema,"C_CSPlayerPawn","m_bOnGroundLastTick");
+    const auto duckField=findField(schema,"CCSPlayer_MovementServices","m_flDuckAmount");
+    const auto duckedField=findField(schema,"CCSPlayer_MovementServices","m_bDucked");
+    const auto observerServicesField=findField(schema,"C_BasePlayerPawn","m_pObserverServices");
+    const auto observerModeField=findField(schema,"CPlayer_ObserverServices","m_iObserverMode");
+    const auto originalControllerField=findField(schema,"C_CSPlayerPawnBase","m_hOriginalController");
+    const auto eyeAnglesField=findField(schema,"C_CSPlayerPawn","m_angEyeAngles");
+    const auto isScopedField=findField(schema,"C_CSPlayerPawn","m_bIsScoped");
+    const auto weaponServicesField=findField(schema,"C_BasePlayerPawn","m_pWeaponServices");
+    const auto activeWeaponField=findField(schema,"CPlayer_WeaponServices","m_hActiveWeapon");
+    output<<json{{"type","session"},{"flux_version","0.2.59.2"},
         {"steam_build_id",installed.version.steamBuildId},
         {"client_sha256",module->sha256},{"read_only",true},
         {"offsets_auto_enabled",false},{"evidence","UNVERIFIED unique signature and schema candidates"},
@@ -97,7 +166,9 @@ CandidateLiveSummary captureCandidateResearch(DWORD pid,
         {"sample_count_limit",interactiveProbe?json(nullptr):json(6)},
         {"mode",interactiveProbe?"interactive_until_stopped":"quick_diagnosis"},
         {"sample_interval_ms",500},
-        {"target_coordinates","pawn origin plus 72 units, NOT a bone"}}.dump()<<'\n';
+        {"target_coordinates","pawn origin plus 72 units, NOT a bone"},
+        {"research_catalog_version","v1-99-targets"},
+        {"bone_pointer_search","model-state bounded pointer hypotheses every ten seconds"}}.dump()<<'\n';
     auto readGlobal=[&](std::optional<std::uint64_t> rva,auto& value)->bool {
         return rva && boundedRead(memory,module->base,*rva,value);
     };
@@ -113,7 +184,7 @@ CandidateLiveSummary captureCandidateResearch(DWORD pid,
     }
     if(interactiveProbe) {
         status(log,"[+] Scan ready. Join a private game; sampling continues until you click Stop.",Tone::Success);
-        status(log,"[i] Move, jump, crouch and test bot takeover. Stop from the FLUX Console when finished.",Tone::Muted);
+        status(log,"[i] Move, jump, crouch and test bot takeover. Stop from FLUX Research when finished.",Tone::Muted);
     } else status(log,"[i] Capturing six quick read-only candidate snapshots...",Tone::Muted);
     bool sawPawn=false,gameExited=false,waitFailed=false;
     for(std::uint64_t tick=0;!cancel.requested() && (interactiveProbe || tick<6);++tick) {
@@ -139,7 +210,11 @@ CandidateLiveSummary captureCandidateResearch(DWORD pid,
             {"forward_move",nullptr},{"view_angles",nullptr},
             {"matrix_candidate_finite",false},{"local_controller",nullptr},
             {"controller_pawn_handle",nullptr},{"skeleton_model_state_readable",false},
-            {"skeleton_bone_array","not_in_schema"},
+            {"skeleton_bone_array","schema_field_missing_bounded_hypothesis_search_available"},
+            {"bone_pointer_search",nullptr},{"life_state",nullptr},
+            {"on_ground_last_tick",nullptr},{"duck_amount",nullptr},{"ducked",nullptr},
+            {"observer_mode",nullptr},{"original_controller_handle",nullptr},
+            {"eye_angles",nullptr},{"is_scoped",nullptr},{"active_weapon_handle",nullptr},
             {"target_geometry",nullptr},{"evidence","UNVERIFIED candidate, read-only"}};
         std::uint64_t pawn=0,controller=0,list=0;
         const bool gotPawn=readGlobal(pawnGlobal,pawn)&&flux::game::userAddress(pawn,8)&&memory.readable(pawn,8);
@@ -150,6 +225,34 @@ CandidateLiveSummary captureCandidateResearch(DWORD pid,
                 status(log,"[+] Live pawn detected. Keep playing; click Stop when you have enough evidence.",Tone::Success);
             }
             sample["pawn"]=hexValue(pawn);
+            std::uint8_t life=0;
+            if(readField(pawn,lifeField,life) && life<=3)sample["life_state"]=life;
+            std::uint8_t lastGround=0;
+            if(readField(pawn,groundLastField,lastGround) && lastGround<=1)
+                sample["on_ground_last_tick"]=(lastGround!=0);
+            std::uint8_t scoped=0;
+            if(readField(pawn,isScopedField,scoped) && scoped<=1)
+                sample["is_scoped"]=(scoped!=0);
+            std::uint32_t originalController=0;
+            if(readField(pawn,originalControllerField,originalController))
+                sample["original_controller_handle"]=hexValue(originalController);
+            std::array<float,3> eyeAngles{};
+            if(readField(pawn,eyeAnglesField,eyeAngles)&&plausible(eyeAngles,1000.f))
+                sample["eye_angles"]=eyeAngles;
+            std::uint64_t observer=0;
+            if(readField(pawn,observerServicesField,observer) &&
+               flux::game::userAddress(observer,8)){
+                std::int32_t mode=0;
+                if(readField(observer,observerModeField,mode)&&mode>=0&&mode<=16)
+                    sample["observer_mode"]=mode;
+            }
+            std::uint64_t weaponServices=0;
+            if(readField(pawn,weaponServicesField,weaponServices) &&
+               flux::game::userAddress(weaponServices,8)){
+                std::uint32_t weaponHandle=0;
+                if(readField(weaponServices,activeWeaponField,weaponHandle))
+                    sample["active_weapon_handle"]=hexValue(weaponHandle);
+            }
             std::int32_t hp=0;
             if(readField(pawn,health,hp)&&hp>=0&&hp<=1000)sample["health"]=hp;
             std::uint8_t team=0;
@@ -168,6 +271,13 @@ CandidateLiveSummary captureCandidateResearch(DWORD pid,
                 float forward=0;
                 if(readField(services,forwardField,forward)&&std::isfinite(forward)&&
                     std::abs(forward)<10000.f)sample["forward_move"]=forward;
+                float duckAmount=0;
+                if(readField(services,duckField,duckAmount)&&
+                   std::isfinite(duckAmount)&&duckAmount>=0.f&&duckAmount<=1.f)
+                    sample["duck_amount"]=duckAmount;
+                std::uint8_t ducked=0;
+                if(readField(services,duckedField,ducked) && ducked<=1)
+                    sample["ducked"]=(ducked!=0);
             }
             std::uint64_t scene=0;
             std::array<float,3> xyz{};
@@ -178,6 +288,15 @@ CandidateLiveSummary captureCandidateResearch(DWORD pid,
                     if(flux::game::checkedAdd(scene,*boneModelState,modelState)&&
                         flux::game::userAddress(modelState,32)&&memory.readable(modelState,32)) {
                         sample["skeleton_model_state_readable"]=true;
+                        // This search is deliberately sparse: 0.5s sampling,
+                        // but a maximum of one bounded skeleton search every 10s.
+                        if((tick % flux::game::research::kBonePointerScanPeriodSamples)==0 &&
+                           sample["origin"].is_array()) {
+                            auto hypotheses=findBonePointerHypotheses(memory,modelState,xyz);
+                            ++summary.boneSearchSnapshots;
+                            summary.bonePointerCandidates+=hypotheses["candidates"].size();
+                            sample["bone_pointer_search"]=std::move(hypotheses);
+                        }
                         if(boneArrayField){
                             std::uint64_t ptr=0;
                             if(readField(modelState,boneArrayField,ptr)&&
@@ -267,6 +386,8 @@ CandidateLiveSummary captureCandidateResearch(DWORD pid,
         {"samples",summary.samples},{"pawn_samples",summary.pawnSamples},
         {"ground_samples",summary.groundSamples},{"target_geometry_samples",summary.geometrySamples},
         {"skeleton_transform_hypotheses",summary.skeletonCandidates},
+        {"bone_pointer_hypotheses",summary.bonePointerCandidates},
+        {"bone_search_snapshots",summary.boneSearchSnapshots},
         {"gameplay_changes",false},{"verified_offsets",0}}.dump()<<'\n';
     output.flush();
     if(!output)summary.status="report_write_failed";

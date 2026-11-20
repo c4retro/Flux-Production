@@ -1,5 +1,6 @@
 #include "AutoDiscovery.h"
 #include "CandidateLiveResearch.h"
+#include "src/game/ResearchFieldCatalog.h"
 #include "dumper/dumper.hpp"
 #include "dumper/win_memory.hpp"
 #include <nlohmann/json.hpp>
@@ -95,37 +96,93 @@ json compareOffsetEvidence(const flux::game::OffsetProfile* profile,
     }
     return results;
 }
+// Report every documented FLUX feature dependency, not just the handful
+// needed by today's active features. The native Dumper already exports all
+// available schemas, so adding a feature no longer requires a new scan stage.
 json featureInventory(const json& offsets,const json& schema) {
-    using Group=std::pair<std::string,std::vector<std::string>>;
-    const std::vector<Group> groups={
-        {"esp",{"dwEntityList","dwLocalPlayerPawn","dwLocalPlayerController","dwViewMatrix",
-                "C_BaseEntity.m_iHealth","C_BaseEntity.m_iTeamNum",
-                "C_BaseEntity.m_pGameSceneNode","CGameSceneNode.m_vecAbsOrigin",
-                "CCSPlayerController.m_hPlayerPawn"}},
-        {"bunny_hop",{"dwLocalPlayerPawn","C_BaseEntity.m_fFlags",
-                      "C_BasePlayerPawn.m_pMovementServices","C_BaseEntity.m_vecVelocity"}},
-        {"skeleton",{"C_BaseEntity.m_pGameSceneNode","CSkeletonInstance.m_modelState",
-                     "CModelState.bone_array","CModelState.m_hModel"}},
-        {"view_and_target_geometry",{"dwViewAngles","dwLocalPlayerPawn",
-                     "CGameSceneNode.m_vecAbsOrigin","dwViewMatrix"}},
-        {"bot_takeover",{"dwLocalPlayerController","dwLocalPlayerPawn",
-                         "CCSPlayerController.m_hPlayerPawn","C_BasePlayerPawn.m_hController"}}
-    };
+    using namespace flux::game::research;
     json out=json::object();
-    for(const auto& [name,fields]:groups) {
-        json records=json::array();
-        std::size_t found=0;
-        for(const auto& field:fields) {
-            const bool schemaFieldName=field.find('.')!=std::string::npos;
-            const auto value=lookup(offsets,schema,"client.dll",field,schemaFieldName);
-            if(value)++found;
-            records.push_back({{"name",field},{"candidate",value?json(*value):json(nullptr)},
-                {"extracted",value.has_value()},{"verified",false}});
+    for(const auto& target:kResearchTargets) {
+        const auto value=lookup(offsets,schema,std::string(target.module),
+                                std::string(target.name),target.schemaField);
+        const std::string group(target.feature);
+        if(!out.contains(group))out[group]={{"requested_fields",0},
+            {"candidate_fields_found",0},{"required_fields",0},
+            {"required_fields_found",0},{"runtime_verified",false},
+            {"fields",json::array()}};
+        auto& entry=out[group];
+        entry["requested_fields"]=entry["requested_fields"].get<std::size_t>()+1;
+        if(target.required)
+            entry["required_fields"]=entry["required_fields"].get<std::size_t>()+1;
+        if(value) {
+            entry["candidate_fields_found"]=entry["candidate_fields_found"].get<std::size_t>()+1;
+            if(target.required)
+                entry["required_fields_found"]=entry["required_fields_found"].get<std::size_t>()+1;
         }
-        out[name]={{"candidate_fields_found",found},{"requested_fields",fields.size()},
-                   {"runtime_verified",false},{"fields",records}};
+        entry["fields"].push_back({{"name",std::string(target.name)},
+            {"module",std::string(target.module)},
+            {"source",target.schemaField?"schema":"unique_signature"},
+            {"required",target.required},
+            {"candidate",value?json(*value):json(nullptr)},
+            {"status",value?"candidate_extracted_unverified":"not_extracted"},
+            {"verified",false}});
+    }
+    for(auto it=out.begin();it!=out.end();++it){
+        auto& entry=it.value();
+        const auto requested=entry["required_fields"].get<std::size_t>();
+        const auto found=entry["required_fields_found"].get<std::size_t>();
+        entry["discovery_status"]=found==requested?"all_required_candidates_extracted":
+            found==0?"required_candidates_missing":"partial_candidates_extracted";
     }
     return out;
+}
+// The Dumper scans all schema classes in every supported module and saves
+// raw schemas separately. Inventory their coverage in the ONE-file handoff.
+json allSchemaInventory(const fs::path& directory) {
+    json modules=json::object();
+    if(!fs::exists(directory))return modules;
+    for(const auto& entry:fs::directory_iterator(directory)){
+        if(!entry.is_regular_file())continue;
+        const auto filename=entry.path().filename().string();
+        if(!filename.ends_with("_dll.json") || entry.file_size()>16*1024*1024)continue;
+        const auto schema=readJson(entry.path());
+        std::size_t classes=0,fields=0;
+        if(schema.is_object())for(auto mod=schema.begin();mod!=schema.end();++mod){
+            const auto& object=mod.value();
+            if(!object.is_object()||!object.contains("classes")||!object["classes"].is_object())continue;
+            for(auto cl=object["classes"].begin();cl!=object["classes"].end();++cl){
+                ++classes;
+                const auto& body=cl.value();
+                if(body.is_object()&&body.contains("fields")&&body["fields"].is_object())
+                    fields+=body["fields"].size();
+            }
+        }
+        modules[filename]={{"class_count",classes},{"field_count",fields},
+            {"raw_dump_file",filename},{"fields_are_candidates",true}};
+    }
+    return modules;
+}
+// Automatically surface relevant NEW schema names even if the field catalogue
+// hasn't been updated. A keyword match is discovery evidence, never an offset.
+json relatedSchemaFields(const json& schema){
+    json findings=json::array();
+    if(!schema.is_object()||!schema.contains("client.dll"))return findings;
+    const auto& module=schema["client.dll"];
+    if(!module.is_object()||!module.contains("classes")||!module["classes"].is_object())return findings;
+    constexpr std::array<std::string_view,15> terms{{"bone","hitbox","skeleton","aim","recoil",
+        "view","eye","velocity","ground","duck","observer","weapon","movement","spotted","camera"}};
+    for(const auto& [klass,obj]:module["classes"].items()){
+        if(!obj.is_object()||!obj.contains("fields")||!obj["fields"].is_object())continue;
+        for(const auto& [field,value]:obj["fields"].items()){
+            std::string lower=field;
+            std::transform(lower.begin(),lower.end(),lower.begin(),[](unsigned char c){return static_cast<char>(std::tolower(c));});
+            const bool relevant=std::any_of(terms.begin(),terms.end(),[&](std::string_view term){return lower.find(term)!=std::string::npos;});
+            if(relevant && value.is_number_integer() && findings.size()<160)
+                findings.push_back({{"symbol",klass+"."+field},{"candidate",value},
+                    {"source","schema_keyword_match"},{"verified",false}});
+        }
+    }
+    return findings;
 }
 // For long sessions preserve the first observations, first live pawns,
 // on-ground state transitions, and last 64 samples. Never keep *only* the
@@ -136,7 +193,7 @@ json readJsonLines(const fs::path& path) {
     std::deque<json> latest;
     std::ifstream input(path,std::ios::binary);
     std::string line;
-    std::size_t early=0,firstPawns=0,groundTransitions=0;
+    std::size_t early=0,firstPawns=0,groundTransitions=0,boneResearchFrames=0;
     std::optional<bool> previousGround;
     while(std::getline(input,line)) {
         json item;
@@ -158,6 +215,8 @@ json readJsonLines(const fs::path& path) {
                 previousGround=onGround;
             }
         }
+        if(item.contains("bone_pointer_search") && item["bone_pointer_search"].is_object() &&
+           boneResearchFrames++<24)selected.emplace(sequence,item);
         latest.push_back(std::move(item));
         if(latest.size()>64)latest.pop_front();
     }
@@ -197,6 +256,8 @@ AutoDiscoveryResult autoDiscoverCandidateData(
         // the single recovery.json so the user uploads exactly one report.
         const json diagnosisSnapshot=readJson(flux::win::moduleDirectory()/L"reports"/
             (L"cs2-"+std::to_wstring(pid)+L".json"));
+        status(log,"[i] Full Research catalog: "+std::to_string(flux::game::research::kResearchTargets.size())+
+            " dependencies across ESP, movement, skeleton, camera, weapons and other feature groups.",Tone::Muted);
         json existingReport=readJson(result.summaryPath);
         if(existingReport.value("status",std::string{})=="candidate_capture_complete" &&
            existingReport.value("steam_build_id",std::string{})==build &&
@@ -213,12 +274,23 @@ AutoDiscoveryResult autoDiscoverCandidateData(
             existingReport["latest_read_only_live_research"]={{"status","sampling_in_progress"},
                 {"mode",interactiveProbe?"interactive_probe":"quick_diagnosis"}};
             writeJson(result.summaryPath,existingReport);
+            existingReport["bone_pointer_search_policy"]={{"status","bounded_read_only_hypotheses"},
+                {"field_offsets_tested_max",49},{"transform_strides",{32,48}},
+                {"translation_component_offset",16},{"scan_period_samples",20},
+                {"automatic_feature_enable",false}};
+            existingReport["feature_research"]=featureInventory(
+                readJson(result.directory/L"offsets.json"),readJson(result.directory/L"client_dll.json"));
+            existingReport["all_schema_inventory"]=allSchemaInventory(result.directory);
+            existingReport["additional_schema_field_candidates"]=relatedSchemaFields(
+                readJson(result.directory/L"client_dll.json"));
             const auto live=captureCandidateResearch(pid,installed,result.directory,cancel,log,interactiveProbe);
             existingReport["latest_read_only_live_research"]={{"status",live.status},
                 {"file",live.jsonl.filename().string()},{"samples",live.samples},
                 {"pawn_samples",live.pawnSamples},{"ground_samples",live.groundSamples},
                 {"target_geometry_samples",live.geometrySamples},
-                {"skeleton_transform_hypotheses",live.skeletonCandidates}};
+                {"skeleton_transform_hypotheses",live.skeletonCandidates},
+                {"bone_pointer_hypotheses",live.bonePointerCandidates},
+                {"bone_search_snapshots",live.boneSearchSnapshots}};
             existingReport["latest_live_samples"]=readJsonLines(live.jsonl);
             writeJson(result.summaryPath,existingReport);
             status(log,"[i] Auto-recovery report: "+flux::win::utf8(result.summaryPath.wstring()),Tone::Muted);
@@ -226,7 +298,7 @@ AutoDiscoveryResult autoDiscoverCandidateData(
         }
         if(cancel.requested()) {result.status="cancelled";return result;}
         status(log,"[i] CS2 update detected. Running integrated native candidate discovery (read-only)...",Tone::Warning);
-        status(log,"[i] Signatures, schema, interfaces, buttons and ESP/movement/bone field inventory.",Tone::Muted);
+        status(log,"[i] Scanning all supported schemas and signatures; mapping ESP, movement, bones, camera and weapons.",Tone::Muted);
         flux::ProcessReader proc;
         if(!proc.attach(pid))throw std::runtime_error("native dumper cannot attach with read-only process permissions");
         auto modules=proc.modules();
@@ -246,7 +318,7 @@ AutoDiscoveryResult autoDiscoverCandidateData(
         const json scan=readJson(result.directory/L"scan_report.json");
         const json modulesJson=readJson(result.directory/L"modules.json");
         result.offsetCandidateCount=countCandidateOffsets(offsets);
-        json report={{"type","flux_auto_discovery"},{"flux_version","0.2.57"},
+        json report={{"type","flux_auto_discovery"},{"flux_version","0.2.59.2"},
             {"status","candidate_capture_complete"},{"read_only",true},
             {"steam_build_id",build},{"client_sha256",client->sha256},
             {"engine2_sha256",engine->sha256},
@@ -256,6 +328,12 @@ AutoDiscoveryResult autoDiscoverCandidateData(
             {"prior_steam_build_id",existing?json(existing->expectedVersion.steamBuildId):json(nullptr)},
             {"offset_comparison",compareOffsetEvidence(existing,offsets,schema)},
             {"feature_research",featureInventory(offsets,schema)},
+            {"all_schema_inventory",allSchemaInventory(result.directory)},
+            {"additional_schema_field_candidates",relatedSchemaFields(schema)},
+            {"bone_pointer_search_policy",{{"status","bounded_read_only_hypotheses"},
+                {"field_offsets_tested_max",49},{"transform_strides",{32,48}},
+                {"translation_component_offset",16},{"scan_period_samples",20},
+                {"automatic_feature_enable",false}}},
             {"native_scan_stages",scan.value("stages",json::object())},
             {"module_count",modulesJson.is_object()?modulesJson.size():0},
             // Embedded evidence makes recovery.json the ONLY file a user needs
@@ -267,7 +345,7 @@ AutoDiscoveryResult autoDiscoverCandidateData(
             {"output_files",{{"offsets","offsets.json"},{"schema","client_dll.json"},
                 {"modules","modules.json"},{"signature_report","scan_report.json"},
                 {"interfaces","interfaces.json"},{"buttons","buttons.json"}}},
-            {"warning","New values are read-only discovery candidates, not validated feature offsets. Skeleton bone array and bone indices require independent verification."}};
+            {"warning","All extracted offsets and bone-pointer hypotheses are unverified research evidence; no automatic gameplay activation. Bone indices require visual verification."}};
         report["diagnostic_snapshot"]=diagnosisSnapshot;
         report["latest_read_only_live_research"]={{"status","sampling_in_progress"},
             {"mode",interactiveProbe?"interactive_probe":"quick_diagnosis"}};
@@ -277,7 +355,9 @@ AutoDiscoveryResult autoDiscoverCandidateData(
             {"file",live.jsonl.filename().string()},{"samples",live.samples},
             {"pawn_samples",live.pawnSamples},{"ground_samples",live.groundSamples},
             {"target_geometry_samples",live.geometrySamples},
-            {"skeleton_transform_hypotheses",live.skeletonCandidates}};
+            {"skeleton_transform_hypotheses",live.skeletonCandidates},
+            {"bone_pointer_hypotheses",live.bonePointerCandidates},
+            {"bone_search_snapshots",live.boneSearchSnapshots}};
         report["latest_live_samples"]=readJsonLines(live.jsonl);
         writeJson(result.summaryPath,report);
         result.status="candidate_capture_complete";result.candidatesWritten=result.offsetCandidateCount>0;
