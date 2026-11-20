@@ -64,6 +64,7 @@
     <ClInclude Include="..\src\game\OffsetPreflight.h" />
     <ClInclude Include="..\src\game\WindowsGameContext.h" />
     <ClInclude Include="..\src\game\ProbeBuildGate.h" />
+    <ClInclude Include="..\src\game\ProbeAimDiagnostics.h" />
     <ClInclude Include="..\src\game\ProbeEvents.h" />
     <ClInclude Include="..\src\game\EntityProjection.h" />
     <ClInclude Include="..\src\game\EntityProbeDiagnostics.h" />

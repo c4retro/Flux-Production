@@ -6,6 +6,7 @@
 #include "Flux_DLL/src/features/esp/EspPlayerFilter.h"
 #include "src/game/EntityProbeDiagnostics.h"
 #include "src/game/ProbeBuildGate.h"
+#include "src/game/ProbeAimDiagnostics.h"
 #include <nlohmann/json.hpp>
 #include <array>
 #include <cstring>
@@ -55,6 +56,28 @@ std::vector<std::byte> data(std::initializer_list<unsigned> list){std::vector<st
 std::pair<int,int> runGameTests(){
     using namespace flux::game;int passed=0,failed=0;
     auto test=[&](const char* name,const std::function<void()>& work){try{work();++passed;std::cout<<"PASS "<<name<<'\n';}catch(const std::exception& e){++failed;std::cerr<<"FAIL "<<name<<": "<<e.what()<<'\n';}};
+    test("v055_probe_geometry_is_read_only_bounded_and_angle_wrapped",[]{
+        using namespace flux::game::research;
+        const std::array<float,3> origin{0,0,0}, east{100,0,0}, north{0,100,0};
+        auto forward=probeAimGeometry(origin,east,{0,0,0});
+        require(forward && std::abs(forward->distanceUnits-100.0)<0.001 &&
+            forward->withinDiagnosticFov && forward->angularErrorDegrees<0.001,
+            "forward reference geometry incorrect");
+        auto side=probeAimGeometry(origin,north,{0,0,0});
+        require(side && std::abs(side->deltaYawDegrees-90.0)<0.001 &&
+            !side->withinDiagnosticFov,"lateral FOV reference incorrect");
+        auto wrap=probeAimGeometry(origin,{-100,0,0},{0,-179,0});
+        require(wrap && std::abs(wrap->deltaYawDegrees+1.0)<0.001 &&
+            wrap->withinDiagnosticFov,"yaw seam incorrectly wraps");
+        auto up=probeAimGeometry(origin,{100,0,100},{0,0,0});
+        require(up && std::abs(up->pitchDegrees+45.0)<0.001,
+            "diagnostic pitch convention incorrect");
+        require(!probeAimGeometry(origin,origin,{0,0,0}),"zero distance accepted");
+        require(!probeAimGeometry(origin,east,{0,0,0},0),"invalid diagnostic FOV accepted");
+        require(!probeAimGeometry(origin,east,{1000,0,0}),"out-of-range camera pitch accepted");
+        require(plausibleBoneCandidate({5,6,7}) &&
+            !plausibleBoneCandidate({200001,0,0}),"bone plausibility guard incorrect");
+    });
     test("esp_player_filter_all_enemy_team_and_invalid",[]{
         using flux::features::espPlayerIncluded;
         require(espPlayerIncluded(0,2,2)&&espPlayerIncluded(0,2,3),"ALL did not include both teams");

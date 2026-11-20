@@ -8,6 +8,8 @@
 #include "src/game/EntityProjection.h"
 #include "src/game/EntityProbeDiagnostics.h"
 #include "src/game/ProbeBuildGate.h"
+#include "src/game/ProbeAimDiagnostics.h"
+#include "Flux_DLL/src/features/esp/EspControlledPawn.h"
 #include <nlohmann/json.hpp>
 #include <algorithm>
 #include <array>
@@ -80,36 +82,89 @@ int probeCs2(flux::win::Logger& log, Cancellation& cancel) {
     if (cancel.requested()) return 0;
     if (!ready) {status(log,"[!] CS2 did not become probe-ready within 90 seconds.",Tone::Error);return 3;}
     status(log,"[i] Steam build: "+installed.version.steamBuildId,Tone::Muted);
-    if (installed.version.steamBuildId!=research::kProbeSteamBuild) {
-        status(log,"[!] Build mismatch. Expected "+std::string(research::kProbeSteamBuild)+"; NO offsets read.",Tone::Error);
-        return 3;
-    }
     const auto* module=installed.version.module("client.dll");
     const auto* engineModule=installed.version.module("engine2.dll");
-    if (!module || !module->base || !module->imageSize || !engineModule ||
-        !engineModule->base || !engineModule->imageSize || engineModule->sha256.empty()) {
-        status(log,"[!] Required client.dll/engine2.dll module data unavailable; NO offsets read.",Tone::Error);
-        return 3;
-    }
-    // SHA256 values were observed by v0.2.44 Diagnosis for the new
-    // Steam build and corroborated by the local native dumper. They allow only read-only data collection, not feature enablement.
-    if (!research::probeFingerprintMatches(installed.version.steamBuildId,
-                                          module->sha256,engineModule->sha256)) {
-        status(log,"[!] client.dll or engine2.dll fingerprint differs from captured diagnostic baseline; NO offsets read.",Tone::Error);
-        return 3;
-    }
+    // v0.2.55: A CS2 update MUST still produce a useful fingerprint report.
+    // Create the JSONL before any build gate; the mismatch path performs ZERO
+    // offset-based reads or target memory scans.
+    const auto reportDir=flux::win::moduleDirectory()/L"reports";
+    std::filesystem::create_directories(reportDir);
+    const std::string fileName="probe-"+std::to_string(pid)+"-"+std::to_string(GetTickCount64())+".jsonl";
+    const auto reportPath=reportDir/fileName;
+    std::ofstream out(reportPath,std::ios::binary|std::ios::trunc);
+    if (!out) throw std::runtime_error("unable to create read-only probe JSONL report");
+    const auto profilePath=flux::win::moduleDirectory()/L"offsets.json";
     OffsetProfile profile;std::string why;
-    if (!loadOffsets(flux::win::moduleDirectory()/L"offsets.json",profile,why)) {
-        status(log,"[!] Could not load offsets.json: "+why,Tone::Error);return 3;
+    const bool profileLoaded=loadOffsets(profilePath,profile,why);
+    const bool fingerprintsMatch=module && engineModule &&
+        research::probeFingerprintMatches(installed.version.steamBuildId,
+            module->sha256,engineModule->sha256);
+    const bool profileMatches=profileLoaded &&
+        profile.expectedVersion.steamBuildId==research::kProbeSteamBuild &&
+        profile.profileId=="flux-native-user-dump-20261119-build26772654-unbound";
+    const bool offsetReadsAllowed=fingerprintsMatch && profileMatches;
+    nlohmann::json moduleInventory=nlohmann::json::array();
+    for(const auto& m:installed.version.modules)
+        moduleInventory.push_back({{"name",m.name},{"sha256",m.sha256},
+            {"image_size",m.imageSize},{"pe_timestamp",m.peTimestamp},
+            {"module_base",m.base? nlohmann::json(hexValue(m.base)):nlohmann::json(nullptr)}});
+    nlohmann::json featureOffsetInventory=nlohmann::json::array();
+    constexpr std::array<const char*,11> researchFields{{
+        "dwLocalPlayerPawn","dwLocalPlayerController","dwViewAngles","dwViewMatrix",
+        "dwEntityList","C_BaseEntity.m_fFlags","C_BaseEntity.m_vecVelocity",
+        "C_BaseEntity.m_pGameSceneNode","CSkeletonInstance.m_modelState",
+        "CModelState.bone_array","C_BasePlayerPawn.m_pMovementServices"}};
+    for(const char* key:researchFields) {
+        const OffsetDefinition* found=nullptr;
+        if(profileLoaded)for(const auto& definition:profile.offsets)
+            if(definition.name==key){found=&definition;break;}
+        featureOffsetInventory.push_back({{"name",key},
+            {"value",found&&found->value?nlohmann::json(hexValue(*found->value)):nlohmann::json(nullptr)},
+            {"profile_status",found?nlohmann::json(found->claimedStatus):nlohmann::json("not_in_profile")}});
     }
-    // Keep the published research candidates tied to the installed build. A
-    // stale offsets.json copied beside the new injector must never be probed.
-    if (profile.expectedVersion.steamBuildId!=research::kProbeSteamBuild ||
-        profile.profileId!="flux-native-user-dump-20261119-build26772654-unbound") {
-        status(log,"[!] Offsets research profile does not match the guarded build/snapshot; NO offsets read.",Tone::Error);
-        return 3;
+    nlohmann::json session={{"type","session"},{"flux_version","0.2.55"},
+        {"schema","probe-v0.2.55"},{"utc",utcStamp()},
+        {"steam_build_id",installed.version.steamBuildId},
+        {"client_sha256",module?nlohmann::json(module->sha256):nlohmann::json(nullptr)},
+        {"engine2_sha256",engineModule?nlohmann::json(engineModule->sha256):nlohmann::json(nullptr)},
+        {"module_inventory",moduleInventory},
+        {"offset_profile_id",profileLoaded?nlohmann::json(profile.profileId):nlohmann::json(nullptr)},
+        {"offset_profile_error",profileLoaded?nlohmann::json(nullptr):nlohmann::json(why)},
+        {"offset_profile_steam_build_id",profileLoaded?nlohmann::json(profile.expectedVersion.steamBuildId):nlohmann::json(nullptr)},
+        {"research_offset_inventory",featureOffsetInventory},
+        {"baseline_fingerprint",{{"steam_build_id",std::string(research::kProbeSteamBuild)},
+            {"client_sha256",std::string(research::kProbeClientSha256)},
+            {"engine2_sha256",std::string(research::kProbeEngineSha256)}}},
+        {"read_only",true},{"offset_reads_allowed",offsetReadsAllowed},
+        {"sample_period_ms",1000},{"local_link_diagnostics_schema","local-link-v1"},
+        {"evidence_status","research_only_not_runtime_verified"}};
+    out<<session.dump()<<'\n';
+    if(!out)throw std::runtime_error("probe session JSONL write failed");
+    if(!offsetReadsAllowed) {
+        const std::string reason=!module||!engineModule?"module_inventory_missing":
+            !fingerprintsMatch?"cs2_build_or_dll_fingerprint_changed":
+            !profileLoaded?"offset_profile_unavailable":"offset_profile_mismatch";
+        const nlohmann::json incompatible={{"type","compatibility"},{"utc",utcStamp()},
+            {"status","blocked_no_offset_reads"},{"reason",reason},
+            {"new_fingerprint_captured",true},
+            {"esp_probe","blocked_pending_refresh"},
+            {"bhop_probe","blocked_pending_refresh"},
+            {"skeleton_probe","blocked_pending_bone_layout_and_refresh"},
+            {"view_angle_probe","blocked_pending_refresh"},
+            {"dry_run_target_geometry","blocked_pending_refresh"},
+            {"next_step","Refresh build-specific offsets and validate module hashes, then rerun read-only probe"}};
+        out<<incompatible.dump()<<'\n';
+        out<<nlohmann::json{{"type","summary"},{"utc",utcStamp()},
+            {"samples",0},{"reason","build_compatibility_guard_blocked"},
+            {"offset_reads_attempted",0},{"new_fingerprint_captured",true}}.dump()<<'\n';
+        out.flush();
+        if(!out)throw std::runtime_error("probe mismatch report write failed");
+        status(log,"[!] Updated CS2 build or profile mismatch: no offset-based reads performed.",Tone::Warning);
+        status(log,"[i] Saved new module fingerprints and feature research inventory: "+
+            flux::win::utf8(reportPath.wstring()),Tone::Muted);
+        return 4;
     }
-    status(log,"[i] Installed build and both module fingerprints match the recorded research baseline; offsets remain UNVERIFIED.",Tone::Warning);
+    status(log,"[i] Installed build and module hashes match the pinned RESEARCH baseline; offsets remain UNVERIFIED.",Tone::Warning);
     auto candidate=[&](std::string_view name,OffsetKind kind,DataType type)->std::optional<std::uint64_t> {
         for (const auto& d:profile.offsets)
             if (d.name==name && d.module=="client.dll" && d.kind==kind && d.type==type)
@@ -164,22 +219,62 @@ int probeCs2(flux::win::Logger& log, Cancellation& cancel) {
         std::uint64_t addr=0;
         return userAddress(instance,sizeof(std::uint64_t))&&checkedAdd(instance,off,addr)&&read(addr,value);
     };
-    const auto reportDir=flux::win::moduleDirectory()/L"reports";
-    std::filesystem::create_directories(reportDir);
-    const std::string fileName="probe-"+std::to_string(pid)+"-"+std::to_string(GetTickCount64())+".jsonl";
-    const auto reportPath=reportDir/fileName;
-    std::ofstream out(reportPath,std::ios::binary|std::ios::trunc);
-    if (!out) throw std::runtime_error("unable to create read-only probe JSONL report");
-    const nlohmann::json meta={{"type","session"},{"flux_version","0.2.48"},{"utc",utcStamp()},
-        {"steam_build_id",installed.version.steamBuildId},{"client_sha256",module->sha256},{"engine2_sha256",engineModule->sha256},
-        {"offset_profile_id",profile.profileId},{"evidence_status","research_only_not_runtime_verified"},
-        {"read_only",true},{"sample_period_ms",1000},
-        {"local_link_diagnostics_schema","local-link-v1"},
-        {"candidates",nlohmann::json::array()}};
-    auto session=meta;
-    for (const auto& c:fields) session["candidates"].push_back({{"name",c.name},{"value",hexValue(c.value)}});
-    out<<session.dump()<<'\n';
-    if (!out) throw std::runtime_error("cannot write probe metadata");
+    // Optional, UNVERIFIED research fields. None can bypass the build gate.
+    const auto flagsField=candidate("C_BaseEntity.m_fFlags",OffsetKind::FieldOffset,DataType::UInt32);
+    const auto movementField=candidate("C_BasePlayerPawn.m_pMovementServices",OffsetKind::FieldOffset,DataType::Pointer64);
+    const auto forwardField=candidate("CPlayer_MovementServices.m_flForwardMove",OffsetKind::FieldOffset,DataType::Float32);
+    const auto modelStateField=candidate("CSkeletonInstance.m_modelState",OffsetKind::FieldOffset,DataType::Opaque);
+    const auto boneArrayField=candidate("CModelState.bone_array",OffsetKind::FieldOffset,DataType::Pointer64);
+    auto inspectBones=[&](std::uint64_t scene,const Vector3& reference)->nlohmann::json {
+        nlohmann::json result={{"status","not_sampled"},
+            {"verified_bone_indices",false},{"coordinate_space","unknown"},
+            {"model_state_field_offset",modelStateField?nlohmann::json(hexValue(*modelStateField)):nlohmann::json(nullptr)},
+            {"bone_array_field_offset",boneArrayField?nlohmann::json(hexValue(*boneArrayField)):nlohmann::json(nullptr)},
+            {"transform_stride_candidate_bytes",32},
+            {"translation_offset_candidate_bytes",16},
+            {"transforms",nlohmann::json::array()}};
+        if(!modelStateField){result["status"]="missing_model_state_field";return result;}
+        std::uint64_t modelState=0;
+        if(!checkedAdd(scene,*modelStateField,modelState)||
+            !userAddress(modelState,32)||!memory.readable(modelState,32)) {
+            result["status"]="model_state_unreadable";return result;
+        }
+        result["model_state_readable"]=true;
+        if(!boneArrayField){result["status"]="bone_array_offset_missing";return result;}
+        // Only sample a pointer if a future, version-matched profile explicitly
+        // describes the bone array as pointer64. No guessed pointer offsets.
+        std::uint64_t boneArray=0;
+        if(!readField(modelState,*boneArrayField,boneArray)||
+            !userAddress(boneArray,32)||!memory.readable(boneArray,32)) {
+            result["status"]="bone_array_pointer_unreadable";return result;
+        }
+        result["status"]="bounded_transform_hypotheses_only";
+        result["bone_array_pointer"]=hexValue(boneArray);
+        // The 0x20 stride and +0x10 translation are hypotheses, not a model
+        // schema or a validated head-bone index. Limit to 24 indices and 2
+        // candidate players per 5-second snapshot to bound overhead.
+        for(std::uint64_t i=0;i<24;++i){
+            std::uint64_t at=0;
+            if(!checkedAdd(boneArray,i*32+16,at))break;
+            std::array<float,3> xyz{};
+            if(!read(at,xyz)||!research::plausibleBoneCandidate(xyz))continue;
+            const double distance=std::hypot(std::hypot(
+                static_cast<double>(xyz[0])-reference.x,
+                static_cast<double>(xyz[1])-reference.y),
+                static_cast<double>(xyz[2])-reference.z);
+            result["transforms"].push_back({{"index",i},{"xyz",xyz},
+                {"distance_from_pawn_origin_units",distance}});
+        }
+        return result;
+    };
+    // Existing research candidate inventory remains available to earlier report readers.
+    nlohmann::json candidateRecord={{"type","probe_candidates"},{"utc",utcStamp()},
+        {"candidates",nlohmann::json::array()},
+        {"evidence_status","candidate_not_verified"}};
+    for(const auto& c:fields)
+        candidateRecord["candidates"].push_back({{"name",c.name},{"value",hexValue(c.value)}});
+    out<<candidateRecord.dump()<<'\n';
+    if(!out)throw std::runtime_error("cannot write probe candidate metadata");
     status(log,"[i] Detailed JSONL: "+flux::win::utf8(reportPath.wstring()),Tone::Muted);
     UniqueHandle game(OpenProcess(SYNCHRONIZE,FALSE,pid));
     if (!game) throw std::runtime_error(flux::win::win32Error("OpenProcess(probe lifetime)",GetLastError()));
@@ -265,7 +360,10 @@ int probeCs2(flux::win::Logger& log, Cancellation& cancel) {
             {"seq",samples+1},{"health",nullptr},{"team",nullptr},{"life_state_raw",nullptr},
             {"max_health",nullptr},{"origin",nullptr},{"velocity",nullptr},{"velocity_speed",nullptr},
             {"view_angles",nullptr},{"view_matrix",nullptr},{"controller_available",false},
-            {"pawn_available",false},{"evidence_status","candidate_not_verified"}};
+            {"pawn_available",false},{"evidence_status","candidate_not_verified"},
+            {"movement_flags_candidate",nullptr},{"on_ground_bit0_candidate",nullptr},
+            {"movement_services_pointer_candidate",nullptr},
+            {"forward_move_candidate",nullptr}};
         std::uint64_t pawn=0;
         if (readModule(fields[0].value,pawn) && userAddress(pawn,sizeof(std::uint64_t))) {
             frame.pawnAvailable=true;
@@ -280,6 +378,25 @@ int probeCs2(flux::win::Logger& log, Cancellation& cancel) {
             if (readField(pawn,fields[3].value,scene) &&
                 readField(scene,fields[4].value,origin) && plausible(origin,100000.0f))
                 record["origin"]={origin.x,origin.y,origin.z};
+            if(flagsField){
+                std::uint32_t rawFlags=0;
+                if(readField(pawn,*flagsField,rawFlags)) {
+                    record["movement_flags_candidate"]=hexValue(rawFlags);
+                    record["on_ground_bit0_candidate"]=(rawFlags&1U)!=0;
+                }
+            }
+            if(movementField){
+                std::uint64_t services=0;
+                if(readField(pawn,*movementField,services)&&userAddress(services,8)) {
+                    record["movement_services_pointer_candidate"]=hexValue(services);
+                    if(forwardField){
+                        float forward=0;
+                        if(readField(services,*forwardField,forward)&&std::isfinite(forward)&&
+                            std::abs(forward)<10000.0f)
+                            record["forward_move_candidate"]=forward;
+                    }
+                }
+            }
             Vector3 velocity{};
             if (readField(pawn,fields[6].value,velocity) && plausible(velocity,10000.0f)) {
                 const float speed=std::hypot(std::hypot(velocity.x,velocity.y),velocity.z);
@@ -317,7 +434,8 @@ int probeCs2(flux::win::Logger& log, Cancellation& cancel) {
         if (samples%5==0) {
             EntityProbeTally stages;
             nlohmann::json snapshot={{"type","entity_candidates"},{"utc",utcStamp()},
-                {"sample_seq",samples},{"verification","unverified_layout_and_projection"},
+                {"sample_seq",samples},{"probe_schema","v0.2.55"},
+                {"verification","unverified_layout_and_projection"},
                 {"entity_layout",{{"chunk_base_offset","0x10"},{"entry_stride","0x70"},
                     {"controller_slot_range","1..64"},{"status","research_only_unverified"},
                     {"selection_reason","v0.2.45 layout comparison: controller 19/19, pawn 16/19"}}},
@@ -388,6 +506,21 @@ int probeCs2(flux::win::Logger& log, Cancellation& cancel) {
                     local["index_lookup_failure"]="local_controller_handle_read_failed";
                 }
             }
+            // Bot takeover fields are pinned-schema candidates, not current
+            // build guarantees; they remain behind the fingerprint gate.
+            local["controlling_bot_candidate"]=nullptr;
+            local["controller_alive_candidate"]=nullptr;
+            local["original_bot_controller_handle_candidate"]=nullptr;
+            if(frame.controllerAvailable){
+                std::uint8_t controlling=0,alive=0;
+                std::uint32_t original=0;
+                if(readField(controller,flux::features::kControllingBotFieldCandidate,controlling)&&controlling<=1)
+                    local["controlling_bot_candidate"]=controlling;
+                if(readField(controller,flux::features::kControllerPawnAliveFieldCandidate,alive)&&alive<=1)
+                    local["controller_alive_candidate"]=alive;
+                if(readField(controller,flux::features::kOriginalBotControllerFieldCandidate,original))
+                    local["original_bot_controller_handle_candidate"]=hexValue(original);
+            }
             const auto localOutcome=flux::game::research::diagnoseLocalLink(linkEvidence);
             aggregateLocalLinks.record(localOutcome);
             if (localOutcome==research::LocalLinkOutcome::PawnPointerMismatch) {
@@ -449,9 +582,17 @@ int probeCs2(flux::win::Logger& log, Cancellation& cancel) {
             local["diagnosis"]=std::string(flux::game::research::localLinkName(localOutcome));
             local["next_check"]=std::string(flux::game::research::localLinkNextCheck(localOutcome));
             local["candidate_status"]="research_only_not_verified";
+            double bestHypotheticalError=9999.0;
+            std::uint32_t bestHypotheticalSlot=0;
             if (!listReadable) note(EntityProbeStage::ListReadFailed,0,0);
             else if (!listValid) note(EntityProbeStage::ListPointerInvalid,0,0);
             else {
+                std::size_t boneSamplesThisSnapshot=0;
+                snapshot["target_geometry"]={{"mode","read_only_hypothesis"},
+                    {"reference","pawn_origin_plus_72_units_NOT_a_bone"},
+                    {"diagnostic_fov_degrees",5.0},
+                    {"hypothetical_closest_enemy_slot",nullptr},
+                    {"hypothetical_closest_enemy_angle_error_degrees",nullptr}};
                 for (std::uint32_t slot=1;slot<=flux::game::research::kPlayerSlotCap;++slot) {
                     const auto slotEntry=entityAt(list,slot,false);
                     if (!slotEntry.pointer) {note(slotEntry.failure,slot,0);continue;}
@@ -508,6 +649,38 @@ int probeCs2(flux::win::Logger& log, Cancellation& cancel) {
                         {"controller_matches_local",frame.controllerAvailable && controller==candidateController},
                         {"pawn_matches_local",frame.pawnAvailable && pawn==candidatePawn},
                         {"is_local_flag",flagReadable?nlohmann::json(localFlag):nlohmann::json(nullptr)}};
+                    if(boneSamplesThisSnapshot<2){
+                        player["bone_research"]=inspectBones(scene,position);
+                        ++boneSamplesThisSnapshot;
+                    } else player["bone_research"]={{"status","skipped_bounded_budget"}};
+                    player["target_geometry_dry_run"]=nullptr;
+                    // Aiming diagnostics have NO effect on camera/input and
+                    // cannot use unverified transforms as real bone targets.
+                    if(candidateHp>0 && frame.team.has_value() &&
+                       (*frame.team==2 || *frame.team==3) && candidateTeam!=*frame.team &&
+                       record["origin"].is_array() && record["view_angles"].is_array()) {
+                        const std::array<float,3> from{
+                            record["origin"][0].get<float>(),record["origin"][1].get<float>(),
+                            record["origin"][2].get<float>()};
+                        const std::array<float,3> target{position.x,position.y,position.z+72.0f};
+                        const std::array<float,3> angles{
+                            record["view_angles"][0].get<float>(),record["view_angles"][1].get<float>(),
+                            record["view_angles"][2].get<float>()};
+                        const auto geometry=research::probeAimGeometry(from,target,angles);
+                        if(geometry){
+                            player["target_geometry_dry_run"]={{"distance_units",geometry->distanceUnits},
+                                {"pitch_degrees",geometry->pitchDegrees},{"yaw_degrees",geometry->yawDegrees},
+                                {"delta_pitch_degrees",geometry->deltaPitchDegrees},
+                                {"delta_yaw_degrees",geometry->deltaYawDegrees},
+                                {"angle_error_degrees",geometry->angularErrorDegrees},
+                                {"within_diagnostic_fov",geometry->withinDiagnosticFov},
+                                {"source","estimated_body_position_not_bone"}};
+                            if(geometry->angularErrorDegrees<bestHypotheticalError){
+                                bestHypotheticalError=geometry->angularErrorDegrees;
+                                bestHypotheticalSlot=slot;
+                            }
+                        }
+                    }
                     if (hasMatrix) {
                         const std::array<float,3> feet{position.x,position.y,position.z};
                         const std::array<float,3> head{position.x,position.y,position.z+72.0f};
@@ -522,6 +695,16 @@ int probeCs2(flux::win::Logger& log, Cancellation& cancel) {
                         } else player["projection_status"]="projection_unavailable_or_outside_guard";
                     } else player["projection_status"]="view_matrix_unavailable";
                     snapshot["candidate_players"].push_back(std::move(player));
+                }
+            }
+            if(snapshot.contains("target_geometry") &&
+               snapshot["target_geometry"].is_object() &&
+               snapshot["candidate_players"].is_array()) {
+                // The diagnostic geometry block is never interpreted as an
+                // actual selected target or evidence of a working aimbot.
+                if(bestHypotheticalSlot) {
+                    snapshot["target_geometry"]["hypothetical_closest_enemy_slot"]=bestHypotheticalSlot;
+                    snapshot["target_geometry"]["hypothetical_closest_enemy_angle_error_degrees"]=bestHypotheticalError;
                 }
             }
             // Reference projection check, independent of entity enumeration. This
