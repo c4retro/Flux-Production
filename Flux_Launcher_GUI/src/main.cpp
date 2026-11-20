@@ -46,7 +46,7 @@ using flux::launcher::RunMode;
 constexpr wchar_t kMainClass[] = L"FluxCompactLauncherV0238";
 constexpr wchar_t kConsoleClass[] = L"FluxCompactConsoleV0238";
 constexpr wchar_t kScrollClass[] = L"FluxConsoleDarkScrollbarV0241";
-constexpr wchar_t kVersion[] = L"v0.2.57.1";
+constexpr wchar_t kVersion[] = L"v0.2.58";
 constexpr int kMainClientW = 398;
 constexpr int kMainClientH = 436;
 constexpr int kConsoleClientW = 568;

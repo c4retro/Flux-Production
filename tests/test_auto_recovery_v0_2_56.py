@@ -40,7 +40,7 @@ assert 'OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_VM_READ' in (bac
 assert 'create_child' not in auto
 assert (backend/'dumper/LICENSE-UPSTREAM-a2x.txt').is_file()
 profile=json.loads((root/'offsets.json').read_text())
-assert profile['game_version']['steam_build_id']=='26772654'
+assert profile['game_version']['steam_build_id']=='26798866'
 assert 'research/v0.2.55' not in (backend/'diagnostics/Console.h').read_text()
 for path in ['Flux_DLL/src/features/esp/ExperimentalEsp.cpp','src/integration/BunnyHopRuntime.cpp',
              'src/integration/Runtime.cpp','Flux_DLL/src/menu/MenuLayout.cpp']:

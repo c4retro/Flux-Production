@@ -1,23 +1,23 @@
 {
   "schema_version": 1,
-  "profile_id": "flux-native-user-dump-20261119-build26772654-unbound",
+  "profile_id": "flux-native-user-research-20261120-build26798866",
   "game": "cs2",
   "platform": "windows-x64",
   "game_version": {
-    "steam_build_id": "26772654",
+    "steam_build_id": "26798866",
     "source_build_number": null,
     "modules": [
       {
         "name": "client.dll",
-        "sha256": null,
-        "pe_timestamp": null,
-        "image_size": null
+        "sha256": "07103341bc9e0ae2c596b2929075c5094cb397d7e370ea00986c720ed72414e1",
+        "pe_timestamp": 1795131170,
+        "image_size": 43573248
       },
       {
         "name": "engine2.dll",
-        "sha256": null,
-        "pe_timestamp": null,
-        "image_size": null
+        "sha256": "edb6ab58c84727ce6f1ec0edbffd8155c16bebeb4ec641449a7eab5d83dfea0e",
+        "pe_timestamp": 1795131121,
+        "image_size": 10526720
       },
       {
         "name": "inputsystem.dll",
@@ -46,14 +46,14 @@
       "structure": "module",
       "kind": "module_rva",
       "data_type": "pointer64",
-      "value": "0x252ed78",
+      "value": "0x252f300",
       "source": {
-        "url": "https://github.com/a2x/cs2-dumper/blob/main/output/offsets.json",
-        "revision": "user-upload-2026-11-18-no-commit-sha",
-        "method": "user-uploaded published research snapshot; values not live-validated",
-        "retrieved_at": "2026-11-18"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -64,14 +64,14 @@
       "structure": "module",
       "kind": "module_rva",
       "data_type": "pointer64",
-      "value": "0x2557538",
+      "value": "0x2557ab8",
       "source": {
-        "url": "https://github.com/a2x/cs2-dumper/blob/main/output/offsets.json",
-        "revision": "user-upload-2026-11-18-no-commit-sha",
-        "method": "user-uploaded published research snapshot; values not live-validated",
-        "retrieved_at": "2026-11-18"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -82,14 +82,14 @@
       "structure": "module",
       "kind": "module_rva",
       "data_type": "pointer64",
-      "value": "0x270c680",
+      "value": "0x270d5b0",
       "source": {
-        "url": "https://github.com/a2x/cs2-dumper/blob/main/output/offsets.json",
-        "revision": "user-upload-2026-11-18-no-commit-sha",
-        "method": "user-uploaded published research snapshot; values not live-validated",
-        "retrieved_at": "2026-11-18"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -100,14 +100,14 @@
       "structure": "module",
       "kind": "module_rva",
       "data_type": "pointer64",
-      "value": "0x270c680",
+      "value": "0x270d5b0",
       "source": {
-        "url": "https://github.com/a2x/cs2-dumper/blob/main/output/offsets.json",
-        "revision": "user-upload-2026-11-18-no-commit-sha",
-        "method": "user-uploaded published research snapshot; values not live-validated",
-        "retrieved_at": "2026-11-18"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -118,14 +118,14 @@
       "structure": "module",
       "kind": "module_rva",
       "data_type": "vec3",
-      "value": "0x256d668",
+      "value": "0x256dbe8",
       "source": {
-        "url": "https://github.com/a2x/cs2-dumper/blob/main/output/offsets.json",
-        "revision": "user-upload-2026-11-18-no-commit-sha",
-        "method": "user-uploaded published research snapshot; values not live-validated",
-        "retrieved_at": "2026-11-18"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -136,14 +136,14 @@
       "structure": "module",
       "kind": "module_rva",
       "data_type": "matrix4x4",
-      "value": "0x255ce50",
+      "value": "0x255d3d0",
       "source": {
-        "url": "https://github.com/a2x/cs2-dumper/blob/main/output/offsets.json",
-        "revision": "user-upload-2026-11-18-no-commit-sha",
-        "method": "user-uploaded published research snapshot; values not live-validated",
-        "retrieved_at": "2026-11-18"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -154,14 +154,14 @@
       "structure": "module",
       "kind": "module_rva",
       "data_type": "pointer64",
-      "value": "0x255d818",
+      "value": "0x255dd98",
       "source": {
-        "url": "https://github.com/a2x/cs2-dumper/blob/main/output/offsets.json",
-        "revision": "user-upload-2026-11-18-no-commit-sha",
-        "method": "user-uploaded published research snapshot; values not live-validated",
-        "retrieved_at": "2026-11-18"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -174,12 +174,12 @@
       "data_type": "int32",
       "value": "0x6b2d1c",
       "source": {
-        "url": "https://github.com/a2x/cs2-dumper/blob/main/output/offsets.json",
-        "revision": "user-upload-2026-11-18-no-commit-sha",
-        "method": "user-uploaded published research snapshot; values not live-validated",
-        "retrieved_at": "2026-11-18"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -192,12 +192,12 @@
       "data_type": "handle32",
       "value": "0x92c",
       "source": {
-        "url": "https://raw.githubusercontent.com/a2x/cs2-dumper/cb01076744f3554324d76b7a4830f0fcdfde95fb/output/client_dll.json",
-        "revision": "cb01076744f3554324d76b7a4830f0fcdfde95fb",
-        "method": "upstream generated Source 2 schema field output",
-        "retrieved_at": "2026-11-13"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -210,12 +210,12 @@
       "data_type": "handle32",
       "value": "0x6bc",
       "source": {
-        "url": "https://raw.githubusercontent.com/a2x/cs2-dumper/cb01076744f3554324d76b7a4830f0fcdfde95fb/output/client_dll.json",
-        "revision": "cb01076744f3554324d76b7a4830f0fcdfde95fb",
-        "method": "upstream generated Source 2 schema field output",
-        "retrieved_at": "2026-11-13"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -228,12 +228,12 @@
       "data_type": "uint8",
       "value": "0x790",
       "source": {
-        "url": "https://raw.githubusercontent.com/a2x/cs2-dumper/cb01076744f3554324d76b7a4830f0fcdfde95fb/output/client_dll.json",
-        "revision": "cb01076744f3554324d76b7a4830f0fcdfde95fb",
-        "method": "upstream generated Source 2 schema field output",
-        "retrieved_at": "2026-11-13"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -246,12 +246,12 @@
       "data_type": "handle32",
       "value": "0x14bc",
       "source": {
-        "url": "https://raw.githubusercontent.com/a2x/cs2-dumper/cb01076744f3554324d76b7a4830f0fcdfde95fb/output/client_dll.json",
-        "revision": "cb01076744f3554324d76b7a4830f0fcdfde95fb",
-        "method": "upstream generated Source 2 schema field output",
-        "retrieved_at": "2026-11-13"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -264,12 +264,12 @@
       "data_type": "int32",
       "value": "0x34c",
       "source": {
-        "url": "https://raw.githubusercontent.com/a2x/cs2-dumper/cb01076744f3554324d76b7a4830f0fcdfde95fb/output/client_dll.json",
-        "revision": "cb01076744f3554324d76b7a4830f0fcdfde95fb",
-        "method": "upstream generated Source 2 schema field output",
-        "retrieved_at": "2026-11-13"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -282,12 +282,12 @@
       "data_type": "int32",
       "value": "0x348",
       "source": {
-        "url": "https://raw.githubusercontent.com/a2x/cs2-dumper/cb01076744f3554324d76b7a4830f0fcdfde95fb/output/client_dll.json",
-        "revision": "cb01076744f3554324d76b7a4830f0fcdfde95fb",
-        "method": "upstream generated Source 2 schema field output",
-        "retrieved_at": "2026-11-13"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -300,12 +300,12 @@
       "data_type": "uint8",
       "value": "0x3e7",
       "source": {
-        "url": "https://raw.githubusercontent.com/a2x/cs2-dumper/cb01076744f3554324d76b7a4830f0fcdfde95fb/output/client_dll.json",
-        "revision": "cb01076744f3554324d76b7a4830f0fcdfde95fb",
-        "method": "upstream generated Source 2 schema field output",
-        "retrieved_at": "2026-11-13"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -318,12 +318,12 @@
       "data_type": "uint8",
       "value": "0x354",
       "source": {
-        "url": "https://raw.githubusercontent.com/a2x/cs2-dumper/cb01076744f3554324d76b7a4830f0fcdfde95fb/output/client_dll.json",
-        "revision": "cb01076744f3554324d76b7a4830f0fcdfde95fb",
-        "method": "upstream generated Source 2 schema field output",
-        "retrieved_at": "2026-11-13"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -336,12 +336,12 @@
       "data_type": "pointer64",
       "value": "0x330",
       "source": {
-        "url": "https://raw.githubusercontent.com/a2x/cs2-dumper/cb01076744f3554324d76b7a4830f0fcdfde95fb/output/client_dll.json",
-        "revision": "cb01076744f3554324d76b7a4830f0fcdfde95fb",
-        "method": "upstream generated Source 2 schema field output",
-        "retrieved_at": "2026-11-13"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -354,12 +354,12 @@
       "data_type": "vec3",
       "value": "0xc8",
       "source": {
-        "url": "https://raw.githubusercontent.com/a2x/cs2-dumper/cb01076744f3554324d76b7a4830f0fcdfde95fb/output/client_dll.json",
-        "revision": "cb01076744f3554324d76b7a4830f0fcdfde95fb",
-        "method": "upstream generated Source 2 schema field output",
-        "retrieved_at": "2026-11-13"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -372,12 +372,12 @@
       "data_type": "vec3",
       "value": "0x14a4",
       "source": {
-        "url": "https://raw.githubusercontent.com/a2x/cs2-dumper/cb01076744f3554324d76b7a4830f0fcdfde95fb/output/client_dll.json",
-        "revision": "cb01076744f3554324d76b7a4830f0fcdfde95fb",
-        "method": "upstream generated Source 2 schema field output",
-        "retrieved_at": "2026-11-13"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -390,12 +390,12 @@
       "data_type": "vec3",
       "value": "0x13a8",
       "source": {
-        "url": "https://raw.githubusercontent.com/a2x/cs2-dumper/cb01076744f3554324d76b7a4830f0fcdfde95fb/output/client_dll.json",
-        "revision": "cb01076744f3554324d76b7a4830f0fcdfde95fb",
-        "method": "upstream generated Source 2 schema field output",
-        "retrieved_at": "2026-11-13"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -408,12 +408,12 @@
       "data_type": "vec3",
       "value": "0x3630",
       "source": {
-        "url": "https://raw.githubusercontent.com/a2x/cs2-dumper/cb01076744f3554324d76b7a4830f0fcdfde95fb/output/client_dll.json",
-        "revision": "cb01076744f3554324d76b7a4830f0fcdfde95fb",
-        "method": "upstream generated Source 2 schema field output",
-        "retrieved_at": "2026-11-13"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -426,12 +426,12 @@
       "data_type": "pointer64",
       "value": "0x1328",
       "source": {
-        "url": "https://raw.githubusercontent.com/a2x/cs2-dumper/cb01076744f3554324d76b7a4830f0fcdfde95fb/output/client_dll.json",
-        "revision": "cb01076744f3554324d76b7a4830f0fcdfde95fb",
-        "method": "upstream generated Source 2 schema field output",
-        "retrieved_at": "2026-11-13"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -444,12 +444,12 @@
       "data_type": "vec3",
       "value": "0x48",
       "source": {
-        "url": "https://raw.githubusercontent.com/a2x/cs2-dumper/cb01076744f3554324d76b7a4830f0fcdfde95fb/output/client_dll.json",
-        "revision": "cb01076744f3554324d76b7a4830f0fcdfde95fb",
-        "method": "upstream generated Source 2 schema field output",
-        "retrieved_at": "2026-11-13"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -462,12 +462,12 @@
       "data_type": "pointer64",
       "value": "0x12f0",
       "source": {
-        "url": "https://raw.githubusercontent.com/a2x/cs2-dumper/cb01076744f3554324d76b7a4830f0fcdfde95fb/output/client_dll.json",
-        "revision": "cb01076744f3554324d76b7a4830f0fcdfde95fb",
-        "method": "upstream generated Source 2 schema field output",
-        "retrieved_at": "2026-11-13"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -480,12 +480,12 @@
       "data_type": "handle32",
       "value": "0x60",
       "source": {
-        "url": "https://raw.githubusercontent.com/a2x/cs2-dumper/cb01076744f3554324d76b7a4830f0fcdfde95fb/output/client_dll.json",
-        "revision": "cb01076744f3554324d76b7a4830f0fcdfde95fb",
-        "method": "upstream generated Source 2 schema field output",
-        "retrieved_at": "2026-11-13"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -498,12 +498,12 @@
       "data_type": "opaque",
       "value": "0x1290",
       "source": {
-        "url": "https://raw.githubusercontent.com/a2x/cs2-dumper/cb01076744f3554324d76b7a4830f0fcdfde95fb/output/client_dll.json",
-        "revision": "cb01076744f3554324d76b7a4830f0fcdfde95fb",
-        "method": "upstream generated Source 2 schema field output",
-        "retrieved_at": "2026-11-13"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -516,12 +516,12 @@
       "data_type": "opaque",
       "value": "0x50",
       "source": {
-        "url": "https://raw.githubusercontent.com/a2x/cs2-dumper/cb01076744f3554324d76b7a4830f0fcdfde95fb/output/client_dll.json",
-        "revision": "cb01076744f3554324d76b7a4830f0fcdfde95fb",
-        "method": "upstream generated Source 2 schema field output",
-        "retrieved_at": "2026-11-13"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -534,12 +534,12 @@
       "data_type": "uint16",
       "value": "0x1ba",
       "source": {
-        "url": "https://raw.githubusercontent.com/a2x/cs2-dumper/cb01076744f3554324d76b7a4830f0fcdfde95fb/output/client_dll.json",
-        "revision": "cb01076744f3554324d76b7a4830f0fcdfde95fb",
-        "method": "upstream generated Source 2 schema field output",
-        "retrieved_at": "2026-11-13"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -552,12 +552,12 @@
       "data_type": "int32",
       "value": "0x1928",
       "source": {
-        "url": "https://raw.githubusercontent.com/a2x/cs2-dumper/cb01076744f3554324d76b7a4830f0fcdfde95fb/output/client_dll.json",
-        "revision": "cb01076744f3554324d76b7a4830f0fcdfde95fb",
-        "method": "upstream generated Source 2 schema field output",
-        "retrieved_at": "2026-11-13"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -570,12 +570,12 @@
       "data_type": "int32",
       "value": "0x1918",
       "source": {
-        "url": "https://raw.githubusercontent.com/a2x/cs2-dumper/cb01076744f3554324d76b7a4830f0fcdfde95fb/output/client_dll.json",
-        "revision": "cb01076744f3554324d76b7a4830f0fcdfde95fb",
-        "method": "upstream generated Source 2 schema field output",
-        "retrieved_at": "2026-11-13"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -588,12 +588,12 @@
       "data_type": "float32",
       "value": "0x1a68",
       "source": {
-        "url": "https://raw.githubusercontent.com/a2x/cs2-dumper/cb01076744f3554324d76b7a4830f0fcdfde95fb/output/client_dll.json",
-        "revision": "cb01076744f3554324d76b7a4830f0fcdfde95fb",
-        "method": "upstream generated Source 2 schema field output",
-        "retrieved_at": "2026-11-13"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -606,12 +606,12 @@
       "data_type": "opaque",
       "value": "0x140",
       "source": {
-        "url": "https://raw.githubusercontent.com/a2x/cs2-dumper/cb01076744f3554324d76b7a4830f0fcdfde95fb/output/client_dll.json",
-        "revision": "cb01076744f3554324d76b7a4830f0fcdfde95fb",
-        "method": "upstream generated Source 2 schema field output",
-        "retrieved_at": "2026-11-13"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -624,12 +624,12 @@
       "data_type": "opaque",
       "value": "0xa0",
       "source": {
-        "url": "https://raw.githubusercontent.com/a2x/cs2-dumper/cb01076744f3554324d76b7a4830f0fcdfde95fb/output/client_dll.json",
-        "revision": "cb01076744f3554324d76b7a4830f0fcdfde95fb",
-        "method": "upstream generated Source 2 schema field output",
-        "retrieved_at": "2026-11-13"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -642,12 +642,12 @@
       "data_type": "pointer64",
       "value": "0x1598",
       "source": {
-        "url": "https://raw.githubusercontent.com/a2x/cs2-dumper/cb01076744f3554324d76b7a4830f0fcdfde95fb/output/client_dll.json",
-        "revision": "cb01076744f3554324d76b7a4830f0fcdfde95fb",
-        "method": "upstream generated Source 2 schema field output",
-        "retrieved_at": "2026-11-13"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -660,12 +660,12 @@
       "data_type": "vec3",
       "value": "0x50",
       "source": {
-        "url": "https://raw.githubusercontent.com/a2x/cs2-dumper/cb01076744f3554324d76b7a4830f0fcdfde95fb/output/client_dll.json",
-        "revision": "cb01076744f3554324d76b7a4830f0fcdfde95fb",
-        "method": "upstream generated Source 2 schema field output",
-        "retrieved_at": "2026-11-13"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -678,12 +678,12 @@
       "data_type": "vec3",
       "value": "0xa4",
       "source": {
-        "url": "https://raw.githubusercontent.com/a2x/cs2-dumper/cb01076744f3554324d76b7a4830f0fcdfde95fb/output/client_dll.json",
-        "revision": "cb01076744f3554324d76b7a4830f0fcdfde95fb",
-        "method": "upstream generated Source 2 schema field output",
-        "retrieved_at": "2026-11-13"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -696,12 +696,12 @@
       "data_type": "pointer64",
       "value": "0x1330",
       "source": {
-        "url": "https://raw.githubusercontent.com/a2x/cs2-dumper/cb01076744f3554324d76b7a4830f0fcdfde95fb/output/client_dll.json",
-        "revision": "cb01076744f3554324d76b7a4830f0fcdfde95fb",
-        "method": "upstream generated Source 2 schema field output",
-        "retrieved_at": "2026-11-13"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -714,12 +714,12 @@
       "data_type": "uint32",
       "value": "0x3f4",
       "source": {
-        "url": "https://raw.githubusercontent.com/a2x/cs2-dumper/cb01076744f3554324d76b7a4830f0fcdfde95fb/output/client_dll.json",
-        "revision": "cb01076744f3554324d76b7a4830f0fcdfde95fb",
-        "method": "upstream generated Source 2 schema field output",
-        "retrieved_at": "2026-11-13"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -732,12 +732,12 @@
       "data_type": "vec3",
       "value": "0x430",
       "source": {
-        "url": "https://raw.githubusercontent.com/a2x/cs2-dumper/cb01076744f3554324d76b7a4830f0fcdfde95fb/output/client_dll.json",
-        "revision": "cb01076744f3554324d76b7a4830f0fcdfde95fb",
-        "method": "upstream generated Source 2 schema field output",
-        "retrieved_at": "2026-11-13"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -750,12 +750,12 @@
       "data_type": "float32",
       "value": "0x1c0",
       "source": {
-        "url": "https://raw.githubusercontent.com/a2x/cs2-dumper/cb01076744f3554324d76b7a4830f0fcdfde95fb/output/client_dll.json",
-        "revision": "cb01076744f3554324d76b7a4830f0fcdfde95fb",
-        "method": "upstream generated Source 2 schema field output",
-        "retrieved_at": "2026-11-13"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -768,12 +768,12 @@
       "data_type": "opaque",
       "value": null,
       "source": {
-        "url": "https://raw.githubusercontent.com/a2x/cs2-dumper/cb01076744f3554324d76b7a4830f0fcdfde95fb/output/client_dll.json",
-        "revision": "cb01076744f3554324d76b7a4830f0fcdfde95fb",
-        "method": "upstream generated Source 2 schema field output",
-        "retrieved_at": "2026-11-13"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "Not extracted for build 26798866. No usable value; remains disabled.",
       "verification_status": "missing",
       "verified_at": null,
       "verification_evidence": null
@@ -786,12 +786,12 @@
       "data_type": "opaque",
       "value": null,
       "source": {
-        "url": "https://raw.githubusercontent.com/a2x/cs2-dumper/cb01076744f3554324d76b7a4830f0fcdfde95fb/output/client_dll.json",
-        "revision": "cb01076744f3554324d76b7a4830f0fcdfde95fb",
-        "method": "upstream generated Source 2 schema field output",
-        "retrieved_at": "2026-11-13"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "Not extracted for build 26798866. No usable value; remains disabled.",
       "verification_status": "missing",
       "verified_at": null,
       "verification_evidence": null
@@ -802,14 +802,14 @@
       "structure": "module",
       "kind": "module_rva",
       "data_type": "pointer64",
-      "value": "0x256cfe0",
+      "value": "0x256d560",
       "source": {
-        "url": "https://github.com/a2x/cs2-dumper/blob/main/output/offsets.json",
-        "revision": "user-upload-2026-11-18-no-commit-sha",
-        "method": "user-uploaded published research snapshot; values not live-validated",
-        "retrieved_at": "2026-11-18"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -822,12 +822,12 @@
       "data_type": "int32",
       "value": "0x2120",
       "source": {
-        "url": "https://github.com/sezzyaep/CS2-OFFSETS/blob/main/offsets.json",
-        "revision": "main-snapshot-2026-11-16-unpinned",
-        "method": "user-supplied decimal, matched public sezzyaep/CS2-OFFSETS main snapshot",
-        "retrieved_at": "2026-11-16"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -838,14 +838,14 @@
       "structure": "module",
       "kind": "module_rva",
       "data_type": "pointer64",
-      "value": "0x2556e78",
+      "value": "0x25573f8",
       "source": {
-        "url": "https://github.com/a2x/cs2-dumper",
-        "revision": "user-native-scan-2026-11-19-unpinned",
-        "method": "User-run FLUX Native CS2 Dumper v0.1.1 unique signature candidate (output.zip); upstream research lineage: a2x; not semantically verified",
-        "retrieved_at": "2026-11-19"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -858,12 +858,12 @@
       "data_type": "pointer64",
       "value": "0x2223ad0",
       "source": {
-        "url": "https://github.com/a2x/cs2-dumper/blob/main/output/offsets.json",
-        "revision": "user-upload-2026-11-18-no-commit-sha",
-        "method": "user-uploaded published research snapshot; values not live-validated",
-        "retrieved_at": "2026-11-18"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -874,14 +874,14 @@
       "structure": "module",
       "kind": "module_rva",
       "data_type": "pointer64",
-      "value": "0x2553b90",
+      "value": "0x2554110",
       "source": {
-        "url": "https://github.com/a2x/cs2-dumper/blob/main/output/offsets.json",
-        "revision": "user-upload-2026-11-18-no-commit-sha",
-        "method": "user-uploaded published research snapshot; values not live-validated",
-        "retrieved_at": "2026-11-18"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -892,14 +892,14 @@
       "structure": "module",
       "kind": "module_rva",
       "data_type": "pointer64",
-      "value": "0x24bd9e8",
+      "value": "0x24bdf68",
       "source": {
-        "url": "https://github.com/a2x/cs2-dumper/blob/main/output/offsets.json",
-        "revision": "user-upload-2026-11-18-no-commit-sha",
-        "method": "user-uploaded published research snapshot; values not live-validated",
-        "retrieved_at": "2026-11-18"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -910,14 +910,14 @@
       "structure": "module",
       "kind": "module_rva",
       "data_type": "pointer64",
-      "value": "0x2557440",
+      "value": "0x25579c0",
       "source": {
-        "url": "https://github.com/a2x/cs2-dumper/blob/main/output/offsets.json",
-        "revision": "user-upload-2026-11-18-no-commit-sha",
-        "method": "user-uploaded published research snapshot; values not live-validated",
-        "retrieved_at": "2026-11-18"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -928,14 +928,14 @@
       "structure": "module",
       "kind": "module_rva",
       "data_type": "pointer64",
-      "value": "0x2554648",
+      "value": "0x2554bc8",
       "source": {
-        "url": "https://github.com/a2x/cs2-dumper",
-        "revision": "user-native-scan-2026-11-19-unpinned",
-        "method": "User-run FLUX Native CS2 Dumper v0.1.1 unique signature candidate (output.zip); upstream research lineage: a2x; not semantically verified",
-        "retrieved_at": "2026-11-19"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -948,12 +948,12 @@
       "data_type": "float32",
       "value": "0x58",
       "source": {
-        "url": "https://github.com/sezzyaep/CS2-OFFSETS/blob/main/offsets.json",
-        "revision": "main-snapshot-2026-11-16-unpinned",
-        "method": "user-supplied decimal, matched public sezzyaep/CS2-OFFSETS main snapshot",
-        "retrieved_at": "2026-11-16"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -964,14 +964,14 @@
       "structure": "module",
       "kind": "module_rva",
       "data_type": "pointer64",
-      "value": "0x24bb680",
+      "value": "0x24bbc00",
       "source": {
-        "url": "https://github.com/a2x/cs2-dumper/blob/main/output/offsets.json",
-        "revision": "user-upload-2026-11-18-no-commit-sha",
-        "method": "user-uploaded published research snapshot; values not live-validated",
-        "retrieved_at": "2026-11-18"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -984,12 +984,12 @@
       "data_type": "pointer64",
       "value": "0x9afb90",
       "source": {
-        "url": "https://github.com/a2x/cs2-dumper/blob/main/output/offsets.json",
-        "revision": "user-upload-2026-11-18-no-commit-sha",
-        "method": "user-uploaded published research snapshot; values not live-validated",
-        "retrieved_at": "2026-11-18"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -1002,12 +1002,12 @@
       "data_type": "int32",
       "value": "0x398",
       "source": {
-        "url": "https://github.com/sezzyaep/CS2-OFFSETS/blob/main/offsets.json",
-        "revision": "main-snapshot-2026-11-16-unpinned",
-        "method": "user-supplied decimal, matched public sezzyaep/CS2-OFFSETS main snapshot",
-        "retrieved_at": "2026-11-16"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -1020,12 +1020,12 @@
       "data_type": "int32",
       "value": "0x24c",
       "source": {
-        "url": "https://github.com/sezzyaep/CS2-OFFSETS/blob/main/offsets.json",
-        "revision": "main-snapshot-2026-11-16-unpinned",
-        "method": "user-supplied decimal, matched public sezzyaep/CS2-OFFSETS main snapshot",
-        "retrieved_at": "2026-11-16"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -1038,12 +1038,12 @@
       "data_type": "int32",
       "value": "0xf8",
       "source": {
-        "url": "https://github.com/sezzyaep/CS2-OFFSETS/blob/main/offsets.json",
-        "revision": "main-snapshot-2026-11-16-unpinned",
-        "method": "user-supplied decimal, matched public sezzyaep/CS2-OFFSETS main snapshot",
-        "retrieved_at": "2026-11-16"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -1056,12 +1056,12 @@
       "data_type": "int32",
       "value": "0x240",
       "source": {
-        "url": "https://github.com/sezzyaep/CS2-OFFSETS/blob/main/offsets.json",
-        "revision": "main-snapshot-2026-11-16-unpinned",
-        "method": "user-supplied decimal, matched public sezzyaep/CS2-OFFSETS main snapshot",
-        "retrieved_at": "2026-11-16"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -1074,12 +1074,12 @@
       "data_type": "int32",
       "value": "0x24c",
       "source": {
-        "url": "https://github.com/sezzyaep/CS2-OFFSETS/blob/main/offsets.json",
-        "revision": "main-snapshot-2026-11-16-unpinned",
-        "method": "user-supplied decimal, matched public sezzyaep/CS2-OFFSETS main snapshot",
-        "retrieved_at": "2026-11-16"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -1092,12 +1092,12 @@
       "data_type": "int32",
       "value": "0x230",
       "source": {
-        "url": "https://github.com/sezzyaep/CS2-OFFSETS/blob/main/offsets.json",
-        "revision": "main-snapshot-2026-11-16-unpinned",
-        "method": "user-supplied decimal, matched public sezzyaep/CS2-OFFSETS main snapshot",
-        "retrieved_at": "2026-11-16"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -1110,12 +1110,12 @@
       "data_type": "int32",
       "value": "0x9b42ec",
       "source": {
-        "url": "https://github.com/a2x/cs2-dumper/blob/main/output/offsets.json",
-        "revision": "user-upload-2026-11-18-no-commit-sha",
-        "method": "user-uploaded published research snapshot; values not live-validated",
-        "retrieved_at": "2026-11-18"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -1128,12 +1128,12 @@
       "data_type": "int32",
       "value": "0x9b42e8",
       "source": {
-        "url": "https://github.com/a2x/cs2-dumper/blob/main/output/offsets.json",
-        "revision": "user-upload-2026-11-18-no-commit-sha",
-        "method": "user-uploaded published research snapshot; values not live-validated",
-        "retrieved_at": "2026-11-18"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -1146,12 +1146,12 @@
       "data_type": "pointer64",
       "value": "0x46bc0",
       "source": {
-        "url": "https://github.com/sezzyaep/CS2-OFFSETS/blob/main/offsets.json",
-        "revision": "main-snapshot-2026-11-16-unpinned",
-        "method": "user-supplied decimal, matched public sezzyaep/CS2-OFFSETS main snapshot",
-        "retrieved_at": "2026-11-16"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -1164,12 +1164,12 @@
       "data_type": "pointer64",
       "value": "0x1aefc0",
       "source": {
-        "url": "https://github.com/sezzyaep/CS2-OFFSETS/blob/main/offsets.json",
-        "revision": "main-snapshot-2026-11-16-unpinned",
-        "method": "user-supplied decimal, matched public sezzyaep/CS2-OFFSETS main snapshot",
-        "retrieved_at": "2026-11-16"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -1182,12 +1182,12 @@
       "data_type": "pointer64",
       "value": "0x532470",
       "source": {
-        "url": "https://github.com/sezzyaep/CS2-OFFSETS/blob/main/offsets.json",
-        "revision": "main-snapshot-2026-11-16-unpinned",
-        "method": "user-supplied decimal, matched public sezzyaep/CS2-OFFSETS main snapshot",
-        "retrieved_at": "2026-11-16"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
@@ -1200,12 +1200,12 @@
       "data_type": "opaque",
       "value": "0x6c",
       "source": {
-        "url": "https://github.com/sezzyaep/CS2-OFFSETS/blob/main/offsets.json",
-        "revision": "main-snapshot-2026-11-16-unpinned",
-        "method": "user-supplied decimal, matched public sezzyaep/CS2-OFFSETS main snapshot",
-        "retrieved_at": "2026-11-16"
+        "url": "https://github.com/c4retro/Flux",
+        "revision": "user-integrated-auto-recovery-2026-11-20-build26798866",
+        "method": "FLUX v0.2.57 integrated local read-only signature/schema scan, 1014 samples; candidate only",
+        "retrieved_at": "2026-11-20"
       },
-      "compatibility_note": "Unverified research candidate staged for Steam build 26772654. User Diagnosis captured exact client.dll and engine2.dll SHA256; matching fingerprints permit only read-only Probe. An unchanged offset or a unique signature hit is not semantic proof.",
+      "compatibility_note": "For build 26798866 and pinned client/engine DLL hashes only. New candidates derived from native scan and read-only gameplay evidence. Runtime semantic proof not claimed; fail closed on new game updates.",
       "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null

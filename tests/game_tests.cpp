@@ -106,66 +106,69 @@ std::pair<int,int> runGameTests(){
             "other engine fingerprint accepted");
     });
     test("research_inventory_is_pinned_and_never_auto_verified",[]{
-        OffsetProfile profile;std::string error;require(loadOffsets(config(),profile,error),error.c_str());require(profile.offsets.size()==65&&profile.signatures.size()==3,"research inventory count mismatch");
-        // The Steam build was observed in a user-provided diagnostic report;
-        // that is NOT a validated fingerprint binding for these new candidates.
-        require(!profile.sourceBuildNumber && profile.expectedVersion.steamBuildId=="26772654",
-            "target Steam build metadata or stale engine build number");
-        for (const auto& m:profile.expectedVersion.modules)
-            require(m.sha256.empty() && !m.imageSize && !m.peTimestamp,
-                "candidate profile incorrectly claims an installed module fingerprint");
-        OffsetManager manager(profile);GameContext unknown;
-        unknown.version.steamBuildId="26772654";
-        std::string why;
-        require(compareVersions(profile.expectedVersion,unknown.version,why)==Compatibility::Unbound,
-            "user-uploaded candidates were automatically marked compatible");
-        int missing=0, newlyStaged=0;
-        for(const auto& d:profile.offsets){
-            const bool oldA2x=d.sourceRevision=="cb01076744f3554324d76b7a4830f0fcdfde95fb";
-            const bool oldUser=d.sourceRevision=="main-snapshot-2026-11-16-unpinned";
-            const bool newUser=d.sourceRevision=="user-upload-2026-11-18-no-commit-sha";
-            const bool nativeUser=d.sourceRevision=="user-native-scan-2026-11-19-unpinned";
-            require(d.claimedStatus!="verified"&&d.verifiedDate.empty()&&(oldA2x||oldUser||newUser||nativeUser),
-                "unverified provenance changed");
-            if(newUser) ++newlyStaged;
-            const auto r=manager.inspect(d.name,unknown);
-            require(!r.address&&!manager.validatedAddress(d.name,unknown),"public listing exposed a usable address");
-            if(!d.value){++missing;require(r.status==OffsetStatus::Missing,"missing definition mislabeled");}
-            else require(r.status==OffsetStatus::AvailableUnverified,"unbound research definition mislabeled");
-        }
-        require(missing==2,"missing bone/nav definitions lost");
-        require(newlyStaged==17,"expected exactly 17 unchanged original user-uploaded global candidates");
-    });
-    test("native_research_candidates_staged_but_never_verified",[]{
-        using namespace flux::game::research;
-        require(kProbeSteamBuild=="26772654" &&
-            kProbeClientSha256=="9e0fd6aa19a8cb491c45ae5e9ce3d13716892a42c578e0c4911cf9c3ffaa67ee" &&
-            kProbeEngineSha256=="604e3d5420023826991c7c0ac575229b39e505912f7ae0d5ea5b82900970f79e",
-            "guard baseline does not match user diagnostics");
         OffsetProfile profile;std::string error;
         require(loadOffsets(config(),profile,error),error.c_str());
-        require(profile.profileId=="flux-native-user-dump-20261119-build26772654-unbound",
-            "stale profile ID");
+        require(profile.offsets.size()==65 && profile.signatures.size()==3,
+                "research inventory count mismatch");
+        require(!profile.sourceBuildNumber && profile.expectedVersion.steamBuildId=="26798866",
+                "installed research baseline is stale");
+        const auto* client=profile.expectedVersion.module("client.dll");
+        const auto* engine=profile.expectedVersion.module("engine2.dll");
+        require(client && engine &&
+            client->sha256==research::kProbeClientSha256 &&
+            engine->sha256==research::kProbeEngineSha256 &&
+            client->imageSize==43573248 && engine->imageSize==10526720,
+            "expected game module fingerprints not bound to captured version");
+        OffsetManager manager(profile);GameContext unknown;
+        unknown.version.steamBuildId="26798866";
+        std::string why;
+        require(compareVersions(profile.expectedVersion,unknown.version,why)==Compatibility::Unsupported,
+                "missing runtime module fingerprints accepted");
+        int missing=0;
+        for(const auto& d:profile.offsets){
+            require(d.claimedStatus!="verified" && d.verifiedDate.empty() &&
+                    d.sourceRevision=="user-integrated-auto-recovery-2026-11-20-build26798866",
+                    "candidate improperly promoted or provenance lost");
+            const auto r=manager.inspect(d.name,unknown);
+            require(!r.address && !manager.validatedAddress(d.name,unknown),
+                    "version-incompatible environment exposed usable address");
+            if(!d.value){++missing;require(r.status==OffsetStatus::Missing,"missing definition mislabeled");}
+            else require(r.status==OffsetStatus::UnsupportedVersion,
+                         "module-inventory mismatch did not fail closed");
+        }
+        require(missing==2,"missing bone/nav definitions lost");
+    });
+    test("user_integrated_research_candidates_current_build_only",[]{
+        using namespace flux::game::research;
+        require(kProbeSteamBuild=="26798866" &&
+            kProbeClientSha256=="07103341bc9e0ae2c596b2929075c5094cb397d7e370ea00986c720ed72414e1" &&
+            kProbeEngineSha256=="edb6ab58c84727ce6f1ec0edbffd8155c16bebeb4ec641449a7eab5d83dfea0e",
+            "guard does not match user 2026-11-20 diagnostic evidence");
+        require(!probeFingerprintMatches("26772654",kProbeClientSha256,kProbeEngineSha256),
+            "previous build accepted by current research guard");
+        OffsetProfile profile;std::string error;
+        require(loadOffsets(config(),profile,error),error.c_str());
+        require(profile.profileId=="flux-native-user-research-20261120-build26798866",
+                "unexpected research profile ID");
         auto candidate=[&](std::string_view name){
             const auto it=std::find_if(profile.offsets.begin(),profile.offsets.end(),
                 [&](const auto& d){return d.name==name;});
-            require(it!=profile.offsets.end(),"expected native research candidate missing");
+            require(it!=profile.offsets.end(),"expected native candidate missing");
             return *it;
         };
-        const auto rules=candidate("dwGameRules");
-        const auto sensitivity=candidate("dwSensitivity");
-        require(rules.value==0x2556e78 && sensitivity.value==0x2554648,
-            "native scan changed offsets not staged");
-        require(rules.sourceRevision=="user-native-scan-2026-11-19-unpinned" &&
-            sensitivity.sourceRevision=="user-native-scan-2026-11-19-unpinned",
-            "native candidate provenance missing");
-        require(candidate("dwEntityList").value==0x270c680 &&
-                candidate("dwLocalPlayerPawn").value==0x2557538 &&
-                candidate("dwLocalPlayerController").value==0x252ed78,
-            "stable entity-list research offsets modified");
+        require(candidate("dwGameRules").value==0x25573f8 &&
+                candidate("dwSensitivity").value==0x2554bc8 &&
+                candidate("dwEntityList").value==0x270d5b0 &&
+                candidate("dwLocalPlayerPawn").value==0x2557ab8 &&
+                candidate("dwLocalPlayerController").value==0x252f300 &&
+                candidate("dwViewMatrix").value==0x255d3d0,
+                "new-build native scan did not update expected candidate RVAs");
+        require(candidate("C_BaseEntity.m_fFlags").value==0x3f4 &&
+                candidate("C_BaseEntity.m_iHealth").value==0x34c,
+                "new-build schema unexpectedly changed gameplay fields");
         for(const auto& d:profile.offsets)
             require(d.claimedStatus!="verified" && d.verifiedDate.empty(),
-                "staged source candidate promoted to verified");
+                "staged research offset automatically promoted to verified");
     });
     test("public_repository_provenance_never_implies_verified",[]{
         auto j=fixture();

@@ -1,5 +1,6 @@
 #pragma once
-// FLUX v0.2.51 candidate for pinned CS2 build 26772654 only.
+// FLUX bot-control candidates: original build 26772654; same schema fields
+// independently observed in the user's 26798866 read-only schema dump.
 // The client CCSPlayerController schema separates current player control from
 // direct local pawn identity during a bot takeover. These are research field
 // candidates, not offsets validated across game builds.

@@ -1,6 +1,7 @@
 #include "BunnyHopRuntime.h"
 #include "src/game/EntityProjection.h"
 #include "src/game/GameContext.h"
+#include "src/game/ProbeBuildGate.h"
 #include <array>
 #include <chrono>
 #include <thread>
@@ -9,15 +10,11 @@
 
 namespace flux {
 namespace {
-// Captured from the v0.2.45 Diagnosis; fail closed for all other builds.
-constexpr const char* kSteamBuild = "26772654";
-constexpr const char* kClientSha = "9e0fd6aa19a8cb491c45ae5e9ce3d13716892a42c578e0c4911cf9c3ffaa67ee";
-constexpr const char* kEngineSha = "604e3d5420023826991c7c0ac575229b39e505912f7ae0d5ea5b82900970f79e";
-// Same research candidates as read-only probe v0.2.46. None are independently
-// verified. Every read is guarded and all mismatches suppress input.
-constexpr std::uint64_t kLocalPawnRva = 0x2557538;
-constexpr std::uint64_t kLocalControllerRva = 0x252ED78;
-constexpr std::uint64_t kEntityListRva = 0x270C680;
+// Refreshed read-only candidates from the 2026-11-20 user capture.
+// Fingerprints are pinned in ProbeBuildGate.h; unexpected builds fail closed.
+constexpr std::uint64_t kLocalPawnRva = 0x2557AB8;
+constexpr std::uint64_t kLocalControllerRva = 0x252F300;
+constexpr std::uint64_t kEntityListRva = 0x270D5B0;
 constexpr std::uint64_t kPawnHandleField = 0x92C;
 constexpr std::uint64_t kHealthField = 0x34C;
 constexpr std::uint64_t kLifeStateField = 0x354;
@@ -47,8 +44,9 @@ void BunnyHopRuntime::initialize(win::Logger& log) noexcept {
         const auto installed = game::inspectInstalledGame(GetCurrentProcessId());
         const auto* client = installed.version.module("client.dll");
         const auto* engine = installed.version.module("engine2.dll");
-        if (installed.version.steamBuildId != kSteamBuild || !client || !engine ||
-            client->sha256 != kClientSha || engine->sha256 != kEngineSha ||
+        if (!client || !engine ||
+            !game::research::probeFingerprintMatches(installed.version.steamBuildId,
+                client->sha256, engine->sha256) ||
             !game::userAddress(client->base, static_cast<std::size_t>(client->imageSize))) {
             log.write("Bunny Hop disabled: build/module SHA256 mismatch; new research baseline required");
             return;

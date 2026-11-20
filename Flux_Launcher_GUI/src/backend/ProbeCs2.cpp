@@ -102,7 +102,7 @@ int probeCs2(flux::win::Logger& log,Cancellation& cancel,bool interactiveProbe) 
             module->sha256,engineModule->sha256);
     const bool profileMatches=profileLoaded &&
         profile.expectedVersion.steamBuildId==research::kProbeSteamBuild &&
-        profile.profileId=="flux-native-user-dump-20261119-build26772654-unbound";
+        profile.profileId=="flux-native-user-research-20261120-build26798866";
     const bool offsetReadsAllowed=fingerprintsMatch && profileMatches;
     nlohmann::json moduleInventory=nlohmann::json::array();
     for(const auto& m:installed.version.modules)
@@ -123,7 +123,7 @@ int probeCs2(flux::win::Logger& log,Cancellation& cancel,bool interactiveProbe) 
             {"value",found&&found->value?nlohmann::json(hexValue(*found->value)):nlohmann::json(nullptr)},
             {"profile_status",found?nlohmann::json(found->claimedStatus):nlohmann::json("not_in_profile")}});
     }
-    nlohmann::json session={{"type","session"},{"flux_version","0.2.57"},
+    nlohmann::json session={{"type","session"},{"flux_version","0.2.58"},
         {"schema","probe-v0.2.56"},{"utc",utcStamp()},
         {"steam_build_id",installed.version.steamBuildId},
         {"client_sha256",module?nlohmann::json(module->sha256):nlohmann::json(nullptr)},
@@ -141,6 +141,27 @@ int probeCs2(flux::win::Logger& log,Cancellation& cancel,bool interactiveProbe) 
         {"evidence_status","research_only_not_runtime_verified"}};
     out<<session.dump()<<'\n';
     if(!out)throw std::runtime_error("probe session JSONL write failed");
+    // Scan & Probe remains a single continuous interactive workflow even
+    // after the update profile is installed. Reuse the integrated candidate
+    // scan and write the consolidated recovery.json while keeping reads
+    // separate from in-game ESP/Bunny Hop behavior.
+    if (offsetReadsAllowed && interactiveProbe) {
+        status(log,"[i] Current CS2 fingerprint and local research profile match; collecting continuous read-only gameplay evidence.",Tone::Muted);
+        const auto discovery=autoDiscoverCandidateData(pid,installed,&profile,log,cancel,true);
+        out<<nlohmann::json{{"type","auto_discovery"},
+            {"status",discovery.status},{"cached",discovery.reused},
+            {"candidate_count",discovery.offsetCandidateCount},
+            {"report",discovery.summaryPath.empty()?nlohmann::json(nullptr):
+                nlohmann::json(flux::win::utf8(discovery.summaryPath.wstring()))},
+            {"gameplay_offsets_updated",false}}.dump()<<'\n';
+        out<<nlohmann::json{{"type","summary"},
+            {"compatibility","fingerprints_match_research_profile"},
+            {"candidate_research_status",discovery.status},
+            {"note","Gameplay research is in recovery.json, not a runtime feature verification"}}.dump()<<'\n';
+        out.flush();
+        if(!out)throw std::runtime_error("continuous probe summary write failed");
+        return cancel.requested()?0:discovery.candidatesWritten?0:4;
+    }
     if(!offsetReadsAllowed) {
         const std::string reason=!module||!engineModule?"module_inventory_missing":
             !fingerprintsMatch?"cs2_build_or_dll_fingerprint_changed":
