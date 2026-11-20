@@ -1,5 +1,5 @@
 // Portable regression tests for the GUI action policy (no Windows SDK needed).
-#include "Flux_Launcher_GUI/src/ConsoleControlState.h"
+#include "FLUX_Research/src/ConsoleControlState.h"
 #include <iostream>
 using flux::launcher::RunMode;
 using flux::launcher::consoleControls;

@@ -8,7 +8,7 @@
     <VCProjectVersion>18.0</VCProjectVersion>
     <ProjectGuid>{F83E1B2C-64D6-4FC2-A7D8-FE065C69B2A2}</ProjectGuid>
     <Keyword>Win32Proj</Keyword>
-    <RootNamespace>Flux_Launcher_GUI</RootNamespace>
+    <RootNamespace>FLUX_Research</RootNamespace>
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
@@ -22,7 +22,7 @@
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
   <Import Project="..\Flux.Common.props" />
-  <PropertyGroup><TargetName>FluxLauncher</TargetName></PropertyGroup>
+  <PropertyGroup><TargetName>FluxResearch</TargetName></PropertyGroup>
   <ItemDefinitionGroup>
     <Link>
       <SubSystem>Windows</SubSystem>
@@ -43,7 +43,6 @@
     <ClCompile Include="src\backend\dumper\dumper.cpp" />
     <ClCompile Include="src\backend\dumper\pattern.cpp" />
     <ClCompile Include="src\backend\dumper\win_memory.cpp" />
-    <ClCompile Include="src\backend\process\ModuleLoader.cpp" />
     <ClCompile Include="src\backend\process\ProcessObserver.cpp" />
     <ClCompile Include="..\Shared\Windows\Support.cpp" />
     <ClCompile Include="..\src\game\GameVersion.cpp" />
@@ -63,7 +62,6 @@
     <ClInclude Include="src\backend\dumper\pattern.hpp" />
     <ClInclude Include="src\backend\dumper\win_memory.hpp" />
     <ClInclude Include="src\backend\diagnostics\Console.h" />
-    <ClInclude Include="src\backend\process\ModuleLoader.h" />
     <ClInclude Include="src\backend\process\ProcessObserver.h" />
     <ClInclude Include="..\Shared\Windows\Support.h" />
     <ClInclude Include="..\Shared\Interfaces\IntegrationApi.h" />
@@ -86,17 +84,10 @@
     <None Include="resources\FluxLogo.png" />
     <None Include="resources\FluxLauncher.manifest" />
   </ItemGroup>
-  <ItemGroup>
-    <ProjectReference Include="..\Flux_DLL\Flux_DLL.vcxproj">
-      <Project>{AC9D8095-78F3-46FA-BC99-E7B23868AAC1}</Project>
-      <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
-      <LinkLibraryDependencies>false</LinkLibraryDependencies>
-    </ProjectReference>
-  </ItemGroup>
   <Target Name="CopyInitialOffsetProfile" AfterTargets="Build">
     <Copy SourceFiles="$(FluxRoot)offsets.json" DestinationFiles="$(OutDir)offsets.json" SkipUnchangedFiles="true" />
   </Target>
-  <Target Name="CopyFluxLauncherArtwork" AfterTargets="Build">
+  <Target Name="CopyFluxResearchArtwork" AfterTargets="Build">
     <ItemGroup>
       <FluxArtwork Include="$(MSBuildProjectDirectory)\resources\FluxLogo.png" />
     </ItemGroup>

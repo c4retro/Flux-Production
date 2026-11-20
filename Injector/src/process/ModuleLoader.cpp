@@ -4,7 +4,7 @@
 #include <cstring>
 #include <fstream>
 #include <vector>
-#include "../diagnostics/Console.h"
+#include "Shared/Windows/Support.h"
 
 namespace launcher {
 namespace {
@@ -121,7 +121,7 @@ LoadedModule loadFlux(DWORD pid,const std::filesystem::path& dll,const FluxBoots
     }
     log.write("DLL confirmation PASSED: target module found, file fingerprint matched, exported entry point within image");
     log.write("module load confirmed in cs2.exe; renderer and offsets are separate statuses");
-    launcher::displayLine("Module load confirmed in cs2.exe; renderer/frame/offset statuses are separate.");
+    log.write("Module load confirmed in cs2.exe; renderer/frame/offset statuses are separate.");
     const auto code=call(process.get(),loaded.base+startRva,&request,sizeof(request),log);
     if(code!=ERROR_SUCCESS)throw std::runtime_error(flux::win::win32Error("FluxStartV2",code));
     return {loaded.base,pid,dll};

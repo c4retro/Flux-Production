@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup><Filter Include="Source Files"/><Filter Include="Resource Files"/></ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\main.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="src\AutoInject.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="src\process\ModuleLoader.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="src\process\ProcessObserver.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="..\Shared\Windows\Support.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="..\src\game\GameVersion.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="..\src\game\GameContext.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="..\src\game\WindowsGameContext.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ResourceCompile Include="resources\Flux.rc"><Filter>Resource Files</Filter></ResourceCompile>
+    <None Include="resources\Flux.ico"><Filter>Resource Files</Filter></None>
+    <None Include="resources\FluxLogo.png"><Filter>Resource Files</Filter></None>
+  </ItemGroup>
+</Project>

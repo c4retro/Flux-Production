@@ -43,10 +43,10 @@ constexpr int kStopId = 203;
 constexpr int kClearId = 204;
 constexpr int kCopyId = 205;
 using flux::launcher::RunMode;
-constexpr wchar_t kMainClass[] = L"FluxCompactLauncherV0238";
-constexpr wchar_t kConsoleClass[] = L"FluxCompactConsoleV0238";
+constexpr wchar_t kMainClass[] = L"FluxResearchHiddenHostV0259";
+constexpr wchar_t kConsoleClass[] = L"FluxResearchV0259";
 constexpr wchar_t kScrollClass[] = L"FluxConsoleDarkScrollbarV0241";
-constexpr wchar_t kVersion[] = L"v0.2.58";
+constexpr wchar_t kVersion[] = L"v0.2.59";
 constexpr int kMainClientW = 398;
 constexpr int kMainClientH = 436;
 constexpr int kConsoleClientW = 568;
@@ -605,13 +605,13 @@ bool startBackend(RunMode mode) {
     // keyboard activation or a queued BN_CLICKED while another task is running.
     if (mode == RunMode::None || gRunning.exchange(true)) return false;
     const auto directory = executableDirectory();
-    const auto executable = directory / L"FluxLauncher.exe";
+    const auto executable = directory / L"FluxResearch.exe";
     if (!std::filesystem::exists(executable)) {
         gRunning.store(false);
         MessageBoxW(gMain,
-            L"FluxLauncher.exe was not found in its output folder.\n"
+            L"FluxResearch.exe was not found in its output folder.\n"
             L"Rebuild FLUX.sln using Debug x64.",
-            L"FLUX Launcher", MB_OK | MB_ICONERROR);
+            L"FLUX Research", MB_OK | MB_ICONERROR);
         return false;
     }
     SECURITY_ATTRIBUTES inherit{sizeof(inherit), nullptr, TRUE};
@@ -620,7 +620,7 @@ bool startBackend(RunMode mode) {
     if (!CreatePipe(&readPipe, &writePipe, &inherit, 0)) {
         gRunning.store(false);
         MessageBoxW(gMain, L"Unable to create the diagnostic output pipe.",
-                    L"FLUX Launcher", MB_OK | MB_ICONERROR);
+                    L"FLUX Research", MB_OK | MB_ICONERROR);
         return false;
     }
     SetHandleInformation(readPipe, HANDLE_FLAG_INHERIT, 0);
@@ -636,7 +636,7 @@ bool startBackend(RunMode mode) {
             CloseHandle(writePipe);
             gRunning.store(false);
             MessageBoxW(gMain, L"Could not create the probe/diagnosis cancellation event.",
-                        L"FLUX Launcher", MB_OK | MB_ICONERROR);
+                        L"FLUX Research", MB_OK | MB_ICONERROR);
             return false;
         }
     }
@@ -669,7 +669,7 @@ bool startBackend(RunMode mode) {
         MessageBoxW(gMain,
             (L"Windows could not start the FLUX backend (error " + std::to_wstring(error) +
              L").\nCheck the Code Integrity log if security blocked execution.").c_str(),
-            L"FLUX Launcher", MB_OK | MB_ICONERROR);
+            L"FLUX Research", MB_OK | MB_ICONERROR);
         return false;
     }
     CloseHandle(child.hThread);
@@ -817,7 +817,7 @@ void drawConsole(HWND window, HDC dc) {
     SetBkMode(dc, TRANSPARENT);
     SetTextColor(dc, kWhite);
     SelectObject(dc, gMonoFont);
-    std::wstring title = std::wstring(L"[Flux] Injector Console ") + kVersion;
+    std::wstring title = std::wstring(L"[FLUX] Research ") + kVersion;
     RECT first{25, 17, bounds.right - 24, 38};
     RECT second{25, 37, bounds.right - 24, 56};
     DrawTextW(dc, title.c_str(), -1, &first, DT_LEFT | DT_SINGLELINE | DT_VCENTER);
@@ -929,7 +929,14 @@ LRESULT CALLBACK consoleProc(HWND window, UINT message, WPARAM wp, LPARAM lp) {
         EndPaint(window, &ps);
         return 0;
     }
-    case WM_CLOSE: DestroyWindow(window); return 0;
+    case WM_CLOSE:
+        if (gRunning.load()) {
+            MessageBoxW(window, L"Click Stop to save the current research report before closing.",
+                        L"FLUX Research", MB_OK | MB_ICONINFORMATION);
+            return 0;
+        }
+        DestroyWindow(window);
+        return 0;
     case WM_DESTROY:
         gConsoleEdit = nullptr;
         gVerticalScroll = nullptr;
@@ -941,8 +948,9 @@ LRESULT CALLBACK consoleProc(HWND window, UINT message, WPARAM wp, LPARAM lp) {
         gClearButton = nullptr;
         gCopyButton = nullptr;
         gConsole = nullptr;
-        // Console is actually closed, so the launcher can open it again.
         updateControls();
+        // End the hidden host message pump when Research closes.
+        if (gMain) PostMessageW(gMain, WM_CLOSE, 0, 0);
         return 0;
     }
     return DefWindowProcW(window, message, wp, lp);
@@ -970,7 +978,7 @@ void showConsole() {
     int y = mainRect.top;
     if (y + height > info.rcWork.bottom) y = info.rcWork.bottom - height;
     if (y < info.rcWork.top) y = info.rcWork.top;
-    gConsole = CreateWindowExW(0, kConsoleClass, L"Flux Console", style,
+    gConsole = CreateWindowExW(0, kConsoleClass, L"FLUX Research", style,
                               x, y, width, height, nullptr, nullptr,
                               GetModuleHandleW(nullptr), nullptr);
     if (gConsole) {
@@ -984,22 +992,9 @@ void showConsole() {
 
 LRESULT CALLBACK mainProc(HWND window, UINT message, WPARAM wp, LPARAM lp) {
     switch (message) {
-    case WM_CREATE: {
+    case WM_CREATE:
         gMain = window;
-        gLaunchButton = CreateWindowExW(0, L"BUTTON", L"Launch", WS_CHILD | WS_VISIBLE |
-                     WS_TABSTOP | BS_OWNERDRAW, 14, 342, 170, 40, window,
-                     reinterpret_cast<HMENU>(static_cast<INT_PTR>(kLaunchId)),
-                     GetModuleHandleW(nullptr), nullptr);
-        gConsoleButton = CreateWindowExW(0, L"BUTTON", L"Console", WS_CHILD | WS_VISIBLE |
-                     WS_TABSTOP | BS_OWNERDRAW, 196, 342, 170, 40, window,
-                     reinterpret_cast<HMENU>(static_cast<INT_PTR>(kConsoleId)),
-                     GetModuleHandleW(nullptr), nullptr);
-        if (!gLaunchButton || !gConsoleButton) return -1;
-        applyFluentButton(gLaunchButton);
-        applyFluentButton(gConsoleButton);
-        positionButtons(window);
         return 0;
-    }
     case WM_DRAWITEM:
         drawWindows11Button(reinterpret_cast<DRAWITEMSTRUCT*>(lp));
         return TRUE;
@@ -1019,8 +1014,6 @@ LRESULT CALLBACK mainProc(HWND window, UINT message, WPARAM wp, LPARAM lp) {
         return 0;
     }
     case WM_COMMAND:
-        if (LOWORD(wp) == kLaunchId && HIWORD(wp) == BN_CLICKED) { startBackend(RunMode::Launch); return 0; }
-        if (LOWORD(wp) == kConsoleId && HIWORD(wp) == BN_CLICKED) { showConsole(); return 0; }
         break;
     case kOutputAvailable:
         flushOutput();
@@ -1074,8 +1067,7 @@ LRESULT CALLBACK mainProc(HWND window, UINT message, WPARAM wp, LPARAM lp) {
 } // namespace
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
-    // A single EXE has two strictly separate modes. User launches reach this
-    // GUI; only the GUI's own explicit --flux-engine child runs loader/probe.
+    // FLUX Research owns diagnostics only. Hidden child runs read-only acquisition.
     int argumentCount = 0;
     LPWSTR* arguments = CommandLineToArgvW(GetCommandLineW(), &argumentCount);
     if (arguments) {
@@ -1095,9 +1087,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     if (Gdiplus::GdiplusStartup(&token, &input, nullptr) != Gdiplus::Ok) return 1;
     gLogo = std::make_unique<Gdiplus::Image>((executableDirectory() / L"FluxLogo.png").c_str());
     if (!gLogo || gLogo->GetLastStatus() != Gdiplus::Ok) {
-        MessageBoxW(nullptr, L"FluxLogo.png was not found next to FluxLauncher.exe.\n"
+        MessageBoxW(nullptr, L"FluxLogo.png was not found beside FluxResearch.exe.\n"
                               L"Build the GUI solution to copy its artwork.",
-                    L"FLUX Launcher", MB_OK | MB_ICONERROR);
+                    L"FLUX Research", MB_OK | MB_ICONERROR);
         gLogo.reset();
         Gdiplus::GdiplusShutdown(token);
         return 2;
@@ -1152,12 +1144,14 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
     GetMonitorInfoW(monitor, &info);
     const int x = info.rcWork.left + ((info.rcWork.right - info.rcWork.left - width) / 4);
     const int y = info.rcWork.top + ((info.rcWork.bottom - info.rcWork.top - height) / 2);
-    HWND window = CreateWindowExW(0, kMainClass, L"Flux Injector", style,
+    HWND window = CreateWindowExW(0, kMainClass, L"FLUX Research Host", style,
                                  x, y, width, height, nullptr, nullptr, instance, nullptr);
     if (!window) return 4;
     applyNativeFrame(window);
-    ShowWindow(window, show);
-    UpdateWindow(window);
+    // No second launcher view: the existing research console IS the application.
+    (void)show;
+    ShowWindow(window, SW_HIDE);
+    showConsole();
     MSG msg{};
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
         TranslateMessage(&msg);

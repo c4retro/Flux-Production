@@ -1,5 +1,5 @@
-#include "../Flux_Launcher_GUI/src/backend/dumper/pattern.hpp"
-#include "../Flux_Launcher_GUI/src/backend/dumper/json.hpp"
+#include "../FLUX_Research/src/backend/dumper/pattern.hpp"
+#include "../FLUX_Research/src/backend/dumper/json.hpp"
 #include <algorithm>
 #include <cstdint>
 #include <cassert>

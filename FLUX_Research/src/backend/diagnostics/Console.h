@@ -23,7 +23,7 @@ public:
     static constexpr SHORT preferredColumns = 94;
     static constexpr SHORT preferredRows = 32;
     static void configure() noexcept {
-        SetConsoleTitleW(L"FLUX | v0.2.58 | Counter-Strike 2");
+        SetConsoleTitleW(L"FLUX Research | v0.2.59 | Counter-Strike 2");
         const HANDLE handle = GetStdHandle(STD_OUTPUT_HANDLE);
         if (!handle || handle == INVALID_HANDLE_VALUE) return;
         CONSOLE_SCREEN_BUFFER_INFO info{};
@@ -104,7 +104,7 @@ inline void displayLine(std::string_view message, Tone tone = Tone::Normal) {
 inline void banner() {
     colored("");
     colored("  [ F L U X ]");
-    colored("  VERSION 0.2.58", Tone::Muted);
+    colored("  VERSION 0.2.59", Tone::Muted);
     colored("  ----------------------------------------------------------------", Tone::Muted);
     colored("  COUNTER-STRIKE 2");
     colored("");

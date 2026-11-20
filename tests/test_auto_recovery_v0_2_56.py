@@ -3,12 +3,12 @@
 from pathlib import Path
 import json,xml.etree.ElementTree as ET
 root=Path(__file__).resolve().parents[1]
-backend=root/'Flux_Launcher_GUI/src/backend'
+backend=root/'FLUX_Research/src/backend'
 probe=(backend/'ProbeCs2.cpp').read_text()
 diagnosis=(backend/'Cs2Development.cpp').read_text()
 auto=(backend/'AutoDiscovery.cpp').read_text()
 live=(backend/'CandidateLiveResearch.cpp').read_text()
-proj=root/'Flux_Launcher_GUI/Flux_Launcher_GUI.vcxproj'
+proj=root/'FLUX_Research/FLUX_Research.vcxproj'
 p=ET.parse(proj).getroot()
 ns={'m':'http://schemas.microsoft.com/developer/msbuild/2003'}
 files={x.attrib['Include'].replace('\\','/') for x in p.findall('.//m:ClCompile',ns)}

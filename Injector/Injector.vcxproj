@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64"><Configuration>Debug</Configuration><Platform>x64</Platform></ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64"><Configuration>Release</Configuration><Platform>x64</Platform></ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>18.0</VCProjectVersion>
+    <ProjectGuid>{D4DE0BA5-3AC9-4C3F-A56E-D3E72E668859}</ProjectGuid>
+    <Keyword>Win32Proj</Keyword><RootNamespace>Flux_Injector</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType><UseDebugLibraries>true</UseDebugLibraries>
+    <PlatformToolset>v145</PlatformToolset><CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType><UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v145</PlatformToolset><CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <Import Project="..\Flux.Common.props" />
+  <PropertyGroup><TargetName>FluxInjector</TargetName></PropertyGroup>
+  <ItemDefinitionGroup>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <AdditionalDependencies>gdiplus.lib;user32.lib;gdi32.lib;dwmapi.lib;advapi32.lib;bcrypt.lib;ole32.lib;uuid.lib;kernel32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+    <ManifestTool><AdditionalManifestFiles>$(MSBuildProjectDirectory)\resources\FluxLauncher.manifest;%(AdditionalManifestFiles)</AdditionalManifestFiles><EmbedManifest>true</EmbedManifest></ManifestTool>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="src\main.cpp" />
+    <ClCompile Include="src\AutoInject.cpp" />
+    <ClCompile Include="src\process\ModuleLoader.cpp" />
+    <ClCompile Include="src\process\ProcessObserver.cpp" />
+    <ClCompile Include="..\Shared\Windows\Support.cpp" />
+    <ClCompile Include="..\src\game\GameVersion.cpp" />
+    <ClCompile Include="..\src\game\GameContext.cpp" />
+    <ClCompile Include="..\src\game\WindowsGameContext.cpp" />
+    <ClInclude Include="src\AutoInject.h" />
+    <ClInclude Include="src\process\ModuleLoader.h" />
+    <ClInclude Include="src\process\ProcessObserver.h" />
+    <ClInclude Include="..\Shared\Windows\Support.h" />
+    <ClInclude Include="..\Shared\Interfaces\IntegrationApi.h" />
+    <ClInclude Include="..\src\game\GameVersion.h" />
+    <ClInclude Include="..\src\game\GameContext.h" />
+    <ClInclude Include="..\src\game\WindowsGameContext.h" />
+    <ResourceCompile Include="resources\Flux.rc" />
+    <None Include="resources\Flux.ico" />
+    <None Include="resources\FluxLogo.png" />
+    <None Include="resources\FluxLauncher.manifest" />
+  </ItemGroup>
+  <ItemGroup><ProjectReference Include="..\Flux_DLL\Flux_DLL.vcxproj">
+    <Project>{AC9D8095-78F3-46FA-BC99-E7B23868AAC1}</Project>
+    <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+    <LinkLibraryDependencies>false</LinkLibraryDependencies>
+  </ProjectReference></ItemGroup>
+  <Target Name="CopyInitialOffsetProfile" AfterTargets="Build">
+    <Copy SourceFiles="$(FluxRoot)offsets.json" DestinationFiles="$(OutDir)offsets.json" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="CopyFluxInjectorArtwork" AfterTargets="Build">
+    <Copy SourceFiles="$(MSBuildProjectDirectory)\resources\FluxLogo.png" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+  </Target>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

@@ -14,7 +14,6 @@
     <ClCompile Include="src\backend\dumper\dumper.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="src\backend\dumper\pattern.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="src\backend\dumper\win_memory.cpp"><Filter>Source Files</Filter></ClCompile>
-    <ClCompile Include="src\backend\process\ModuleLoader.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="src\backend\process\ProcessObserver.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="..\Shared\Windows\Support.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="..\src\game\GameVersion.cpp"><Filter>Source Files</Filter></ClCompile>
@@ -34,7 +33,6 @@
     <ClInclude Include="src\backend\dumper\pattern.hpp"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="src\backend\dumper\win_memory.hpp"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="src\backend\diagnostics\Console.h"><Filter>Source Files</Filter></ClInclude>
-    <ClInclude Include="src\backend\process\ModuleLoader.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="src\backend\process\ProcessObserver.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="..\Shared\Windows\Support.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="..\Shared\Interfaces\IntegrationApi.h"><Filter>Source Files</Filter></ClInclude>

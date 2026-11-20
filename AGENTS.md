@@ -8,10 +8,10 @@
 - Preserve working Bunny Hop behavior (Space-held, repeated jumps in the user's local CS2 test).
   Do not reintroduce mouse-wheel workarounds.
 - Preserve launcher, injector, DLL lifecycle, probe and diagnostics behavior unless the owner explicitly asks for changes.
-- The current v0.2.54 layout has one FLUX.sln with two projects: Flux_DLL and Flux_Launcher_GUI. The GUI executable self-hosts its loader/diagnostics backend only in explicit --flux-engine mode. Historical solutions remain in Git history.
+- Current v0.2.59 source has one FLUX.sln with three projects: Flux_DLL, Injector (automatic wait/load GUI), and FLUX_Research (read-only Scan & Probe GUI and hidden --flux-engine research subprocess). The v0.2.58 gameplay checkpoint remains protected in history.
 - Treat all discovered offsets as research candidates unless independently validated for the exact installed game build.
 - Do not bypass build/fingerprint guard checks, protective security mechanisms or anti-cheat.
 - Probe/Diagnosis must keep read-only research behavior; avoid mixing dev-only capabilities into future release builds.
-- Save diagnostic reports beside FluxLauncher.exe under its `reports/` directory. Keep generated reports, secrets and binaries out of Git.
+- Save diagnostic reports beside FluxResearch.exe under its `reports/` directory. Keep generated reports, secrets and binaries out of Git.
 - Keep release/dev targets separately packaged and audited when that milestone arrives.
 - Portable tests do not prove Windows build or live game behavior. Document test scope honestly.

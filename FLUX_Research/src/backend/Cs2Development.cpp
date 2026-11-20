@@ -1,12 +1,10 @@
 #include "Cs2Development.h"
 #include "AutoDiscovery.h"
 #include "process/ProcessObserver.h"
-#include "process/ModuleLoader.h"
 #include "src/game/WindowsGameContext.h"
 #include "src/game/OffsetManager.h"
 #include "src/game/OffsetPreflight.h"
 #include <nlohmann/json.hpp>
-#include <objbase.h>
 #include <fstream>
 #include <array>
 #include <cmath>
@@ -17,11 +15,6 @@
 namespace launcher {
 namespace {
 using flux::win::UniqueHandle;
-struct Event{std::wstring name;UniqueHandle handle;};
-Event event(const std::wstring& token,const wchar_t* suffix){
-    Event e;e.name=L"Local\\Flux.CS2."+token+suffix;e.handle.reset(CreateEventW(nullptr,TRUE,FALSE,e.name.c_str()));
-    const auto code=GetLastError();if(!e.handle||code==ERROR_ALREADY_EXISTS)throw std::runtime_error(flux::win::win32Error("create development event",code));return e;
-}
 HWND gameWindow(DWORD pid){
     struct Search{DWORD pid;HWND window=nullptr;LONG64 area=0;} search{pid};
     EnumWindows([](HWND window,LPARAM data)->BOOL{
@@ -31,9 +24,10 @@ HWND gameWindow(DWORD pid){
         }return TRUE;
     },reinterpret_cast<LPARAM>(&search));return search.window;
 }
-template<std::size_t N>void copy(wchar_t(&out)[N],const std::wstring& text){if(text.size()>=N)throw std::runtime_error("bootstrap string too long");std::copy(text.begin(),text.end(),out);out[text.size()]=0;}
+
 }
 int cs2Development(bool allowLoad,bool scanSignatures,flux::win::Logger& log,Cancellation& cancel,bool autoDiscoverOnMismatch){
+    if (allowLoad) throw std::runtime_error("Research cannot inject DLLs");
     using namespace flux::game;
     DWORD pid=0;HWND window=nullptr;bool waiting=false;
     for(;;){
@@ -180,7 +174,7 @@ int cs2Development(bool allowLoad,bool scanSignatures,flux::win::Logger& log,Can
         }
     }else{status(log,"[!] Offset configuration unavailable/rejected: "+why+". No offset will be used.",Tone::Error);report["offset_error"]=why;legacyProfileMismatch=true;}
     const auto reportDirectory=flux::win::moduleDirectory()/L"reports";std::filesystem::create_directories(reportDirectory);
-    // Diagnosis is now a single-step recovery workflow. Leave Launch unchanged.
+    // Research-only compatibility snapshot; no module loading is linked here.
     if(!allowLoad && autoDiscoverOnMismatch && moduleInventoryReady && legacyProfileMismatch) {
         OffsetProfile prior;std::string priorWhy;
         const auto* old=loadOffsets(directory/L"offsets.json",prior,priorWhy)?&prior:nullptr;
@@ -194,44 +188,7 @@ int cs2Development(bool allowLoad,bool scanSignatures,flux::win::Logger& log,Can
     const auto reportPath=reportDirectory/(L"cs2-"+std::to_wstring(pid)+L".json");
     {std::ofstream out(reportPath,std::ios::binary|std::ios::trunc);out<<report.dump(2)<<'\n';if(!out)throw std::runtime_error("cannot save read-only diagnostics report");}
     status(log,"[i] Diagnostic JSON: "+flux::win::utf8(reportPath.wstring()),Tone::Muted);
-    if(!allowLoad)return moduleInventoryReady ? 0 : 3;
-    if(installed.backend!="dx11_candidate")throw std::runtime_error("DX11 integration is unavailable for this observed backend; nothing loaded");
-    // The user explicitly enters the GUI Launch backend mode. No secondary
-    // launcher key press or owned-host graphics preflight is required.
-    // The DLL still rejects targets that are not cs2.exe in -insecure DX11 mode.
-    status(log,"CS2 detected with a DX11 candidate. Waiting briefly for game initialization before loading Flux.");
-    const ULONGLONG stableSince=GetTickCount64();
-    while(GetTickCount64()-stableSince<2500){
-        if(cancel.requested()){status(log,"CS2 automatic load cancelled.");return 0;}
-        if(!IsWindow(window))throw std::runtime_error("CS2 window disappeared during initialization; nothing loaded");
-        DWORD owner=0;GetWindowThreadProcessId(window,&owner);
-        if(owner!=pid)throw std::runtime_error("CS2 window ownership changed; nothing loaded");
-        if(WaitForSingleObject(cancel.handle(),100)==WAIT_FAILED)
-            throw std::runtime_error(flux::win::win32Error("WaitForSingleObject(CS2 initialization)",GetLastError()));
-    }
-    if(cancel.requested())return 0;
-    if(!IsWindow(window)||gameWindow(pid)!=window)
-        throw std::runtime_error("CS2 game window changed before loading; nothing loaded");
-    status(log,"Game window stable. Automatically loading flux.dll (private -insecure sessions only).");
-    GUID guid{};flux::win::checkHr(CoCreateGuid(&guid),"development event GUID");wchar_t token[40]{};
-    if(!StringFromGUID2(guid,token,40))throw std::runtime_error("cannot format development event GUID");
-    auto renderer=event(token,L".Renderer"),frame=event(token,L".Frame"),stopped=event(token,L".Stopped"),failed=event(token,L".Failed");
-    FluxBootstrapV2 request;request.window=reinterpret_cast<std::uint64_t>(window);copy(request.settings_path,(directory/L"settings.json").wstring());
-    copy(request.renderer_event,renderer.name);copy(request.frame_event,frame.name);copy(request.stopped_event,stopped.name);copy(request.failed_event,failed.name);
-    const auto loaded=loadFlux(pid,directory/L"flux.dll",request,log);status(log,"[+] flux.dll loaded",Tone::Success);status(log,"Menu starts hidden; press Insert in CS2 to show it.");
-    UniqueHandle game(OpenProcess(SYNCHRONIZE,FALSE,pid));if(!game)throw std::runtime_error(flux::win::win32Error("observe loaded target lifetime",GetLastError()));
-    bool sawRenderer=false,sawFrame=false,stopRequested=false;ULONGLONG stopTime=0;
-    for(;;){
-        if(WaitForSingleObject(game.get(),0)==WAIT_OBJECT_0){status(log,"CS2 process exited; no compatibility claim inferred.");return 0;}
-        if(!sawRenderer&&WaitForSingleObject(renderer.handle.get(),0)==WAIT_OBJECT_0){sawRenderer=true;status(log,"[+] DX11 renderer ready. Press INSERT in CS2 to show Flux.",Tone::Success);}
-        if(!sawFrame&&WaitForSingleObject(frame.handle.get(),0)==WAIT_OBJECT_0){sawFrame=true;status(log,"First successful menu frame reported by target. Inspect visibility and input manually.");}
-        if(WaitForSingleObject(failed.handle.get(),0)==WAIT_OBJECT_0){status(log,"Integration failure reported; inspect integration-<PID>.log. Game compatibility remains unverified.");return 1;}
-        if(WaitForSingleObject(stopped.handle.get(),0)==WAIT_OBJECT_0){status(log,"Integration stopped; hooks disabled and GPU/menu resources released. DLL code remains until game exit.");return 0;}
-        if(!stopRequested&&cancel.requested()){stopFlux(loaded,log);stopRequested=true;stopTime=GetTickCount64();status(log,"Menu stop requested; game is not closed.");}
-        if(stopRequested&&GetTickCount64()-stopTime>7000){status(log,"Cleanup not confirmed; keep the DLL loaded and inspect logs.");return 3;}
-        Sleep(50);
-    }
+    return moduleInventoryReady ? 0 : 3;
 }
-
 
 } // namespace launcher

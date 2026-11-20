@@ -14,14 +14,12 @@ subprocess.run(cmd, check=True)
 subprocess.run([str(binary)], check=True)
 
 # Inspect actual GUI wiring so the tested policy isn't an unused orphan.
-source = (root / 'Flux_Launcher_GUI/src/main.cpp').read_text()
-engine = (root / 'Flux_Launcher_GUI/src/backend/BackendMain.cpp').read_text()
+source = (root / 'FLUX_Research/src/main.cpp').read_text()
+engine = (root / 'FLUX_Research/src/backend/BackendMain.cpp').read_text()
 required = [
     'flux::launcher::consoleControls(',
     'EnableWindow(gScanProbeButton, controls.scanProbe)',
     'gScanProbeButton = button(L"Scan & Probe", kScanProbeId)',
-    'EnableWindow(gConsoleButton, controls.console)',
-    'gConsole = nullptr;\n        // Console is actually closed',
     'if (mode == RunMode::ScanProbe) command += L" --scan-probe-cs2";',
     'gRunning.exchange(true)',
     'SetEvent(gStopEvent)',

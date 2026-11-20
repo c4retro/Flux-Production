@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <assemblyIdentity type="win32" name="c4retro.FluxLauncher" version="0.2.40.0" processorArchitecture="*" />
+  <assemblyIdentity type="win32" name="c4retro.FluxInjector" version="0.2.40.0" processorArchitecture="*" />
   <!-- Have Windows use current OS visual styles for native buttons. -->
   <dependency>
     <dependentAssembly>

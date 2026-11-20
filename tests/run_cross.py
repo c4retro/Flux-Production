@@ -60,7 +60,7 @@ for config in configs:
             cmd = [str(toolchain / 'bin/x86_64-w64-mingw32-clang++')]
             if target == 'flux':
                 cmd += ['-shared']
-            elif target == 'FluxLauncher':
+            elif target in ('FluxInjector', 'FluxResearch'):
                 cmd += ['-municode', '-mwindows']
             cmd += [str(objects[source]) for source in sources] + libs + ['-o', str(output / (target + extension))]
             result = subprocess.run(cmd, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)

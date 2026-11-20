@@ -4,7 +4,9 @@ VisualStudioVersion = 18.0.0.0
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{BC8A1FFA-BEE3-4634-8014-F334798102B3}") = "Flux_DLL", "Flux_DLL\Flux_DLL.vcxproj", "{AC9D8095-78F3-46FA-BC99-E7B23868AAC1}"
 EndProject
-Project("{BC8A1FFA-BEE3-4634-8014-F334798102B3}") = "Flux_Launcher_GUI", "Flux_Launcher_GUI\Flux_Launcher_GUI.vcxproj", "{F83E1B2C-64D6-4FC2-A7D8-FE065C69B2A2}"
+Project("{BC8A1FFA-BEE3-4634-8014-F334798102B3}") = "FLUX_Research", "FLUX_Research\FLUX_Research.vcxproj", "{F83E1B2C-64D6-4FC2-A7D8-FE065C69B2A2}"
+EndProject
+Project("{BC8A1FFA-BEE3-4634-8014-F334798102B3}") = "Injector", "Injector\Injector.vcxproj", "{D4DE0BA5-3AC9-4C3F-A56E-D3E72E668859}"
 EndProject
 Global
     GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -20,6 +22,10 @@ Global
         {F83E1B2C-64D6-4FC2-A7D8-FE065C69B2A2}.Debug|x64.Build.0 = Debug|x64
         {F83E1B2C-64D6-4FC2-A7D8-FE065C69B2A2}.Release|x64.ActiveCfg = Release|x64
         {F83E1B2C-64D6-4FC2-A7D8-FE065C69B2A2}.Release|x64.Build.0 = Release|x64
+        {D4DE0BA5-3AC9-4C3F-A56E-D3E72E668859}.Debug|x64.ActiveCfg = Debug|x64
+        {D4DE0BA5-3AC9-4C3F-A56E-D3E72E668859}.Debug|x64.Build.0 = Debug|x64
+        {D4DE0BA5-3AC9-4C3F-A56E-D3E72E668859}.Release|x64.ActiveCfg = Release|x64
+        {D4DE0BA5-3AC9-4C3F-A56E-D3E72E668859}.Release|x64.Build.0 = Release|x64
     EndGlobalSection
     GlobalSection(SolutionProperties) = preSolution
         HideSolutionNode = FALSE

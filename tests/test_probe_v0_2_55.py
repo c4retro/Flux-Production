@@ -3,9 +3,9 @@
 from pathlib import Path
 import json
 root=Path(__file__).resolve().parents[1]
-probe=(root/'Flux_Launcher_GUI/src/backend/ProbeCs2.cpp').read_text()
+probe=(root/'FLUX_Research/src/backend/ProbeCs2.cpp').read_text()
 geometry=(root/'src/game/ProbeAimDiagnostics.h').read_text()
-project=(root/'Flux_Launcher_GUI/Flux_Launcher_GUI.vcxproj').read_text()
+project=(root/'FLUX_Research/FLUX_Research.vcxproj').read_text()
 assert 'const bool offsetReadsAllowed=fingerprintsMatch && profileMatches;' in probe
 assert probe.index('const auto reportDir=')<probe.index('if(!offsetReadsAllowed)')<probe.index('WindowsReadOnlyMemory memory(pid)')
 assert '"new_fingerprint_captured",true' in probe

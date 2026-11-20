@@ -8,7 +8,7 @@ fields={d['name']:d for d in profile['offsets']}
 gate=(root/'src/game/ProbeBuildGate.h').read_text()
 bhop=(root/'src/integration/BunnyHopRuntime.cpp').read_text()
 esp=(root/'Flux_DLL/src/features/esp/ExperimentalEsp.cpp').read_text()
-probe=(root/'Flux_Launcher_GUI/src/backend/ProbeCs2.cpp').read_text()
+probe=(root/'FLUX_Research/src/backend/ProbeCs2.cpp').read_text()
 assert profile['game_version']['steam_build_id']=='26798866'
 assert profile['profile_id']=='flux-native-user-research-20261120-build26798866'
 expected={'client.dll':'07103341bc9e0ae2c596b2929075c5094cb397d7e370ea00986c720ed72414e1',
@@ -44,6 +44,6 @@ assert 'SendInput(' not in probe and 'WriteProcessMemory(' not in probe
 ui=json.loads((root/'docs/UI_LOCK_SHA256.json').read_text())
 for path,hashval in ui['files'].items():
     assert hashlib.sha256((root/path).read_bytes()).hexdigest()==hashval,path
-assert 'constexpr wchar_t kVersion[] = L"v0.2.58"' in (root/'Flux_Launcher_GUI/src/main.cpp').read_text()
-assert 'VERSION 0.2.58' in (root/'Flux_Launcher_GUI/src/backend/diagnostics/Console.h').read_text()
+assert 'constexpr wchar_t kVersion[] = L"v0.2.59"' in (root/'FLUX_Research/src/main.cpp').read_text()
+assert 'VERSION 0.2.59' in (root/'FLUX_Research/src/backend/diagnostics/Console.h').read_text()
 print('PASS build 26798866 pinned research, 49 unchanged/14 changed/2 missing candidates, runtime guards, unified reports, UI integrity')

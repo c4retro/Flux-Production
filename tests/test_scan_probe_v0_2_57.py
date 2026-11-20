@@ -2,20 +2,20 @@
 """Review requested v0.2.57 single-button read-only acquisition contract."""
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
-ui=(root/'Flux_Launcher_GUI/src/main.cpp').read_text()
-backend=(root/'Flux_Launcher_GUI/src/backend/BackendMain.cpp').read_text()
-diag=(root/'Flux_Launcher_GUI/src/backend/Cs2Development.cpp').read_text()
-probe=(root/'Flux_Launcher_GUI/src/backend/ProbeCs2.cpp').read_text()
-auto=(root/'Flux_Launcher_GUI/src/backend/AutoDiscovery.cpp').read_text()
-live=(root/'Flux_Launcher_GUI/src/backend/CandidateLiveResearch.cpp').read_text()
-policy=(root/'Flux_Launcher_GUI/src/ConsoleControlState.h').read_text()
+ui=(root/'FLUX_Research/src/main.cpp').read_text()
+backend=(root/'FLUX_Research/src/backend/BackendMain.cpp').read_text()
+diag=(root/'FLUX_Research/src/backend/Cs2Development.cpp').read_text()
+probe=(root/'FLUX_Research/src/backend/ProbeCs2.cpp').read_text()
+auto=(root/'FLUX_Research/src/backend/AutoDiscovery.cpp').read_text()
+live=(root/'FLUX_Research/src/backend/CandidateLiveResearch.cpp').read_text()
+policy=(root/'FLUX_Research/src/ConsoleControlState.h').read_text()
 assert 'button(L"Scan & Probe", kScanProbeId)' in ui
 assert 'gDiagnosisButton' not in ui and 'gProbeButton' not in ui
 assert 'kDiagnosisId' not in ui and 'kProbeId' not in ui
 assert 'gScanProbeButton, gStopButton, gClearButton, gCopyButton' in ui
 assert 'const int width = (area.right - 2 * margin - 3 * gap) / 4;' in ui
 assert 'constexpr int width = (area.right - 2 * margin - 3 * gap) / 4;' not in ui
-assert 'constexpr wchar_t kVersion[] = L"v0.2.58";' in ui
+assert 'constexpr wchar_t kVersion[] = L"v0.2.59";' in ui
 assert 'RunMode::ScanProbe' in ui and '--scan-probe-cs2' in ui
 assert 'SetEvent(gStopEvent)' in ui
 assert 'scanProbe = false' in backend
