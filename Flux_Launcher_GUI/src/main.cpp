@@ -46,7 +46,7 @@ using flux::launcher::RunMode;
 constexpr wchar_t kMainClass[] = L"FluxCompactLauncherV0238";
 constexpr wchar_t kConsoleClass[] = L"FluxCompactConsoleV0238";
 constexpr wchar_t kScrollClass[] = L"FluxConsoleDarkScrollbarV0241";
-constexpr wchar_t kVersion[] = L"v0.2.57";
+constexpr wchar_t kVersion[] = L"v0.2.57.1";
 constexpr int kMainClientW = 398;
 constexpr int kMainClientH = 436;
 constexpr int kConsoleClientW = 568;
@@ -786,7 +786,7 @@ void positionConsoleControls(HWND window) {
     GetClientRect(window, &area);
     constexpr int margin = 14;
     constexpr int gap = 8;
-    constexpr int width = (area.right - 2 * margin - 3 * gap) / 4;
+    const int width = (area.right - 2 * margin - 3 * gap) / 4; // Client width is known only at runtime.
     const int y = area.bottom - 55;
     const HWND buttons[]{gScanProbeButton, gStopButton, gClearButton, gCopyButton};
     for (int index = 0; index < 4; ++index) {

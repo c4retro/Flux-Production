@@ -1,12 +1,12 @@
 {
-  "checkpoint": "FLUX v0.2.57: owner-approved Scan & Probe four-button console / 2026-11-20",
-  "note": "Owner requested merging Probe and Diagnosis into one Scan & Probe button. Native rendering, colors, artwork, and main window remain unchanged.",
+  "checkpoint": "FLUX v0.2.57.1: preserve approved Scan & Probe console; C++20 runtime-width hotfix / 2026-11-20",
+  "note": "Same approved visual layout and behavior; fix only invalid constexpr runtime width and update version display to v0.2.57.1.",
   "files": {
     "Flux_DLL/src/menu/MenuLayout.cpp": "032947c0dc06770c6261bac0b5f3fd9602d841978a5d8508ff198dc91288bbbb",
     "Flux_DLL/src/menu/MenuLayout.h": "00df22747946d6314417317f71241d59e58f50ee0d8c7c55d00df957b1ed40c7",
     "Flux_DLL/src/renderer/Dx11Renderer.cpp": "2e0da24d2e7050237302801ad9858dc3559e5dce233a363eacf63021797adf33",
     "Flux_DLL/src/renderer/Dx11Renderer.h": "e41cb9a5c5e27f34ec38c787e3b4cdd25333a7c0b5d17800c9078001698d41ae",
-    "Flux_Launcher_GUI/src/main.cpp": "c9022b59f4f322106b25523020cb5db36c1fb9ada15613962187d8b6ac8baf84",
+    "Flux_Launcher_GUI/src/main.cpp": "6f72626e56c6d938dd13df8a945411c2304989f1cffe9d754dd8ba1f8e13db09",
     "Flux_Launcher_GUI/resources/Flux.rc": "ec94fcb78b4e2f9dff2334ad678e02e46a6c290a0f203f9fc97c3597b6d66113",
     "Flux_Launcher_GUI/resources/Flux.ico": "10a46fe9df03d17265be82c3d69f922f7e8493057b5e52a5908b34807930a94d",
     "Flux_Launcher_GUI/resources/FluxLogo.png": "aa47a052a3c3442ef9828bce2fd1aeee847c565583e838706d628395df54cd8d"
