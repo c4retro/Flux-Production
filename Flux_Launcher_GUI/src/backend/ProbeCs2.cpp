@@ -425,9 +425,9 @@ int probeCs2(flux::win::Logger& log, Cancellation& cancel) {
                 }
             }
         }
-        Vector3 angles{};
-        if (readModule(fields[7].value,angles) && plausible(angles,10000.0f))
-            record["view_angles"]={angles.x,angles.y,angles.z};
+        Vector3 measuredViewAngles{};
+        if (readModule(fields[7].value,measuredViewAngles) && plausible(measuredViewAngles,10000.0f))
+            record["view_angles"]={measuredViewAngles.x,measuredViewAngles.y,measuredViewAngles.z};
         std::uint64_t controller=0;
         if (readModule(fields[8].value,controller) && userAddress(controller,sizeof(std::uint64_t)) &&
             memory.readable(controller,sizeof(std::uint64_t))) frame.controllerAvailable=true;

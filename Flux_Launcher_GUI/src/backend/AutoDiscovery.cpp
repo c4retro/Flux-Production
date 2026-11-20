@@ -158,7 +158,7 @@ AutoDiscoveryResult autoDiscoverCandidateData(
         const std::string build=safeBuild(installed.version.steamBuildId);
         const auto root=flux::win::moduleDirectory()/L"reports"/L"auto-recovery";
         const std::string folder="build-"+build+"-"+client->sha256.substr(0,12)+"-"+engine->sha256.substr(0,12);
-        result.directory=root/fs::u8path(folder);
+        result.directory=root/fs::path(folder); // ASCII-only build/hash folder; C++20-safe path constructor.
         result.summaryPath=result.directory/L"recovery.json";
         fs::create_directories(result.directory);
         json existingReport=readJson(result.summaryPath);
