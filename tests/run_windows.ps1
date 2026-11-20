@@ -18,19 +18,21 @@ $MsbuildPath | Set-Content (Join-Path $Evidence 'msbuild-path.txt')
 & $MsbuildPath -version | Set-Content (Join-Path $Evidence 'msbuild-version.txt')
 $Configurations = if ($Configuration -eq 'Both') { @('Debug','Release') } else { @($Configuration) }
 foreach ($Config in $Configurations) {
-    foreach ($Solution in @('Flux_DLL\Flux_DLL.sln','Injector_EXE\Injector_EXE.sln')) {
-        $SolutionName = [IO.Path]::GetFileNameWithoutExtension($Solution)
-        $BuildLog = Join-Path $Evidence "$SolutionName-$Config.txt"
-        $Binlog = Join-Path $Evidence "$SolutionName-$Config.binlog"
-        & $MsbuildPath (Join-Path $FluxRoot $Solution) /m /t:Build "/p:Configuration=$Config" /p:Platform=x64 "/bl:$Binlog" /v:minimal 2>&1 | Tee-Object -FilePath $BuildLog
-        if ($LASTEXITCODE -ne 0) { throw "$SolutionName $Config build failed; inspect $BuildLog" }
-    }
+    $BuildLog = Join-Path $Evidence "FLUX-$Config.txt"
+    $Binlog = Join-Path $Evidence "FLUX-$Config.binlog"
+    & $MsbuildPath (Join-Path $FluxRoot 'FLUX.sln') /m /t:Build "/p:Configuration=$Config" /p:Platform=x64 "/bl:$Binlog" /v:minimal 2>&1 | Tee-Object -FilePath $BuildLog
+    if ($LASTEXITCODE -ne 0) { throw "FLUX $Config build failed; inspect $BuildLog" }
     $Bin = Join-Path $FluxRoot "bin\x64\$Config"
-    & (Join-Path $Bin 'flux_core_tests.exe') 2>&1 | Tee-Object -FilePath (Join-Path $Evidence "core-$Config.txt")
-    if ($LASTEXITCODE -ne 0) { throw "Core tests failed in $Config" }
-    # No standalone host or its launcher flags remain in this release.
-    & (Join-Path $Bin 'injector.exe') --help 2>&1 | Tee-Object -FilePath (Join-Path $Evidence "launcher-help-$Config.txt")
-    if ($LASTEXITCODE -ne 0) { throw "Launcher help failed in $Config" }
+    foreach ($Filename in @('flux.dll','FluxLauncher.exe','FluxLogo.png','offsets.json')) {
+        if (!(Test-Path (Join-Path $Bin $Filename))) { throw "Required output missing: $Filename ($Config)" }
+    }
+    # The self-hosted backend uses the same binary. Verify dispatch without touching CS2.
+    $Stdout = Join-Path $Evidence "backend-help-$Config.txt"
+    $Stderr = Join-Path $Evidence "backend-help-error-$Config.txt"
+    $Process = Start-Process -FilePath (Join-Path $Bin 'FluxLauncher.exe') -ArgumentList '--flux-engine --help' `
+        -WorkingDirectory $Bin -PassThru -Wait -RedirectStandardOutput $Stdout -RedirectStandardError $Stderr
+    if ($Process.ExitCode -ne 0) { throw "Self-hosted backend CLI failed with code $($Process.ExitCode)" }
+    # Run portable tests separately via 'python tests/run_portable.py release' in a C++20 host.
 }
-'Requested DLL, injector and core test checks completed. In-game and live offset probes require a private -insecure CS2 session.' |
+'FLUX.sln (two projects), output inventory and self-hosted backend help checks completed; in-game Windows test pending.' |
     Tee-Object -FilePath (Join-Path $Evidence 'automated-summary.txt')

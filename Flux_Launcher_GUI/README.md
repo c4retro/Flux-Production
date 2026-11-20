@@ -1,3 +1,19 @@
+# FLUX v0.2.54 | Consolidated native launcher
+
+**Use `../FLUX.sln`** (Debug x64) rather than the old GUI solution; it has two
+projects: `Flux_DLL` and `Flux_Launcher_GUI`. This one GUI executable also
+runs a hidden `--flux-engine` backend child for the existing Launch, Probe and
+Diagnosis actions. It is not a new in-game renderer or a GUI redesign.
+
+Required output files: `FluxLauncher.exe`, `flux.dll`, `FluxLogo.png`,
+`offsets.json`. `injector.exe` is no longer built or needed. Console output,
+read-only report creation, stop events and existing DLL load validation remain.
+See `../docs/HANDOFF_v0.2.54_TWO_PROJECT_CONSOLIDATION.md` for validation and
+rollback. The following older documentation is retained for reference and
+refers to the historical three-project architecture.
+
+---
+
 # FLUX v0.2.41b — compact native Windows launcher + mutually exclusive diagnostics
 
 In v0.2.41, **Launch** and **Console** use the same existing owner-drawn button renderer as the Console window buttons, and the console scrollbars have dark tracks/thumbs. The window geometry, logo, colors outside the scrollbars, and functionality remain unchanged.

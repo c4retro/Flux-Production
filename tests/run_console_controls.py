@@ -15,7 +15,7 @@ subprocess.run([str(binary)], check=True)
 
 # Inspect actual GUI wiring so the tested policy isn't an unused orphan.
 source = (root / 'Flux_Launcher_GUI/src/main.cpp').read_text()
-engine = (root / 'Injector_EXE/src/main.cpp').read_text()
+engine = (root / 'Flux_Launcher_GUI/src/backend/BackendMain.cpp').read_text()
 required = [
     'flux::launcher::consoleControls(',
     'EnableWindow(gProbeButton, controls.probe)',
@@ -27,10 +27,13 @@ required = [
     'gRunning.exchange(true)',
     'SetEvent(gStopEvent)',
     'std::to_wstring(reinterpret_cast<ULONG_PTR>(stopEvent))',
+    '--flux-engine',
 ]
 for statement in required:
     assert statement in source, f'Missing GUI integration: {statement}'
 assert '--flux-cancel-handle=' in engine
+assert 'int fluxRunBackend(int argc, wchar_t** argv)' in engine
+assert 'injector.exe' not in source
 assert 'launcher::Cancellation cancel(guiCancelHandle)' in engine
 assert '#define NOMINMAX' not in source
 assert '#define WIN32_LEAN_AND_MEAN' not in source

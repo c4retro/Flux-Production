@@ -1,3 +1,4 @@
+#include "BackendMain.h"
 #include "Shared/Windows/Support.h"
 #include "process/ProcessObserver.h"
 #include "diagnostics/Console.h"
@@ -23,7 +24,7 @@ int watch(flux::win::Logger& log, launcher::Cancellation& cancel) {
     launcher::status(log, "CS2 observation cancelled."); return 0;
 }
 }
-int wmain(int argc, wchar_t** argv) {
+int fluxRunBackend(int argc, wchar_t** argv) {
     flux::win::Logger log;
     try {
         bool observer = false, cs2 = false, diagnose = false, probe = false, scan = false;
@@ -44,13 +45,12 @@ int wmain(int argc, wchar_t** argv) {
             else if (arg == L"--probe-cs2") probe = true;
             else if (arg == L"--scan-signatures") scan = true;
             else if (arg == L"--help") {
-                std::cout << "injector.exe [--cs2] [--scan-signatures]\n"
-                    "injector.exe --watch-cs2\n"
-                    "injector.exe --diagnose-cs2 [--scan-signatures]\n"
-                    "injector.exe --probe-cs2 (read-only event log + detailed JSONL; build guarded)\n"
-                    "Default: wait for CS2, check DX11 compatibility, and load Flux automatically.\n"
-                    "Only use with a private -insecure CS2 session.\n"
-                    "Research-only offsets require local gameplay validation.\n";
+                launcher::displayLine("FluxLauncher.exe --flux-engine [--cs2] [--scan-signatures]");
+                launcher::displayLine("FluxLauncher.exe --flux-engine --watch-cs2");
+                launcher::displayLine("FluxLauncher.exe --flux-engine --diagnose-cs2 [--scan-signatures]");
+                launcher::displayLine("FluxLauncher.exe --flux-engine --probe-cs2 (read-only JSONL; build guarded)");
+                launcher::displayLine("Default backend mode: wait for CS2 and load Flux in private -insecure sessions.");
+                launcher::displayLine("Research-only offsets require local gameplay validation.");
                 return 0;
             } else throw std::runtime_error("unknown launcher argument; use --help");
         }

@@ -2,7 +2,7 @@
 
 `ESP` remains a heading. `Box` now enables a **read-only** and **research-only** visual test inside a private `-insecure` DX11 practice session. All other feature settings remain inert.
 
-* Reads offsets from the `offsets.json` beside `injector.exe`, not from CS2's directory.
+* Reads offsets from the `offsets.json` beside `FluxLauncher.exe`, not from CS2's directory.
 * Requires a plausible local pawn/controller linkage through the candidate entity list before processing others.
 * Draws approximate 2D outlines around **opposing** alive pawn candidates. No bones, visibility checks, or aim changes.
 * Displays an on-screen `ESP TEST / ...` diagnostic line even when the menu is hidden. `boxes=0` does not imply render failure.

@@ -181,7 +181,7 @@ int cs2Development(bool allowLoad,bool scanSignatures,flux::win::Logger& log,Can
     status(log,"[i] Diagnostic JSON: "+flux::win::utf8(reportPath.wstring()),Tone::Muted);
     if(!allowLoad)return moduleInventoryReady ? 0 : 3;
     if(installed.backend!="dx11_candidate")throw std::runtime_error("DX11 integration is unavailable for this observed backend; nothing loaded");
-    // The user explicitly launches injector.exe in CS2 mode. No secondary
+    // The user explicitly enters the GUI Launch backend mode. No secondary
     // launcher key press or owned-host graphics preflight is required.
     // The DLL still rejects targets that are not cs2.exe in -insecure DX11 mode.
     status(log,"CS2 detected with a DX11 candidate. Waiting briefly for game initialization before loading Flux.");

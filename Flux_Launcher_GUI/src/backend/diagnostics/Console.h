@@ -68,6 +68,15 @@ inline void colored(const std::string& line, Tone tone = Tone::Normal) {
     CONSOLE_SCREEN_BUFFER_INFO current{};
     const bool console = handle && handle != INVALID_HANDLE_VALUE && GetConsoleScreenBufferInfo(handle, &current);
     if (console) (void)SetConsoleTextAttribute(handle, colorAttribute(tone));
+    if (!console && handle && handle != INVALID_HANDLE_VALUE) {
+        // A GUI-subsystem backend has no console, even though the parent GUI
+        // explicitly attaches an inheritable stdout pipe. WriteFile keeps
+        // diagnostics reliable without depending on CRT stdout attachment.
+        const std::string bytes = line + '\n';
+        DWORD written = 0;
+        if (WriteFile(handle, bytes.data(), static_cast<DWORD>(bytes.size()),
+                      &written, nullptr) && written == bytes.size()) return;
+    }
     std::cout << line << '\n';
     if (console) (void)SetConsoleTextAttribute(handle, current.wAttributes);
 }

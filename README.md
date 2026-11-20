@@ -1,3 +1,25 @@
+# FLUX v0.2.54 | Two-project build structure (experimental)
+
+**Current source arrangement**: open `FLUX.sln` in Visual Studio 2026 and build
+**Debug | x64**. The only Visual Studio projects are `Flux_DLL` (produces
+`flux.dll`) and `Flux_Launcher_GUI` (produces `FluxLauncher.exe`). The native
+launcher now self-hosts the *unchanged* loader/probe/diagnosis backend in an
+explicit hidden child process (`--flux-engine`); there is **no** `injector.exe`
+project or required runtime binary. The GUI Launch, Console > Probe, Diagnosis
+and Stop controls retain their existing behavior. Output stays in `bin/x64/Debug/`
+with `offsets.json`, `FluxLogo.png`, and a `reports/` directory.
+
+**Test boundary**: v0.2.52 Box ESP and Bunny Hop are live-confirmed by the owner;
+v0.2.53 greyed-out menu is not yet Windows visually confirmed; this v0.2.54
+build restructure requires MSVC compilation and a complete user-side GUI/Probe/
+Diagnosis/Launch regression. Do not treat a portable audit as live verification.
+
+See [`docs/HANDOFF_v0.2.54_TWO_PROJECT_CONSOLIDATION.md`](docs/HANDOFF_v0.2.54_TWO_PROJECT_CONSOLIDATION.md)
+for exact migration, recovery branches and test requirements. The history
+below is kept verbatim as historical context and is not the current build guide.
+
+---
+
 # FLUX · v0.2.48 · working Bunny Hop baseline
 
 **Private Windows C++20 / Visual Studio 2026 development repository.**

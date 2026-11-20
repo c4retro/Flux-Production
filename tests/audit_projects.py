@@ -7,10 +7,13 @@ import xml.etree.ElementTree as ET
 root = Path(__file__).resolve().parents[1]
 ns = {"m": "http://schemas.microsoft.com/developer/msbuild/2003"}
 solutions = sorted(root.rglob("*.sln"))
-assert len(solutions) == 3
-assert {p.name for p in solutions} == {"Flux_DLL.sln", "Injector_EXE.sln", "Flux_Launcher_GUI.sln"}
+assert len(solutions) == 1
+assert {p.name for p in solutions} == {"FLUX.sln"}
 projects = sorted(root.rglob("*.vcxproj"))
-assert len(projects) == 4
+assert len(projects) == 2
+assert {p.name for p in projects} == {"Flux_DLL.vcxproj", "Flux_Launcher_GUI.vcxproj"}
+assert not (root / "Injector_EXE").exists(), "legacy injector project was not consolidated"
+assert not list(root.rglob("FluxCoreTests.vcxproj")), "tests should remain scripts/sources, not a third project"
 for project in projects:
     tree = ET.parse(project)
     configurations = {e.attrib["Include"] for e in tree.findall(".//m:ProjectConfiguration", ns)}
@@ -45,7 +48,7 @@ write_calls = re.compile(r"\b(?:WriteProcessMemory|VirtualAllocEx|VirtualFreeEx|
 for source in list(root.rglob("*.cpp")) + list(root.rglob("*.h")):
     assert not always_banned.search(source.read_text()), source
     if write_calls.search(source.read_text()):
-        assert source.relative_to(root).as_posix() == 'Injector_EXE/src/process/ModuleLoader.cpp', source
+        assert source.relative_to(root).as_posix() == 'Flux_Launcher_GUI/src/backend/process/ModuleLoader.cpp', source
 import hashlib, json
 protected = json.loads((root / 'docs/BASELINE_v0.2.46_PROTECTED_SHA256.json').read_text())
 # Historical v0.2.46 source hashes are never rewritten. Scoped v0.2.49
@@ -75,38 +78,49 @@ assert not list(root.rglob('StandaloneTest.vcxproj'))
 assert not list(root.rglob('flux_test_host.exe'))
 assert not list(root.rglob('*.bat'))
 dll_runtime=(root/'src/integration/Runtime.cpp').read_text()
-main=(root/'Injector_EXE/src/main.cpp').read_text()
+main=(root/'Flux_Launcher_GUI/src/backend/BackendMain.cpp').read_text()
 assert 'FluxOwnedKeyV2' not in dll_runtime and 'FluxOwnedSnapshotV2' not in dll_runtime
 assert 'request.owned_host' not in dll_runtime and 'flux_test_host.exe' not in dll_runtime
 assert '--test-host' not in main and '--smoke' not in main and '--fullscreen' not in main
-assert 'StandaloneTest' not in (root/'Flux_DLL/Flux_DLL.sln').read_text()
+assert 'StandaloneTest' not in (root/'FLUX.sln').read_text()
 print('PASS removed standalone project, CLI, runtime branch, and test exports')
 # Auto-start launcher contract: the CS2 path must never spawn the owned smoke host.
-main = (root / 'Injector_EXE/src/main.cpp').read_text()
-cs2 = (root / 'Injector_EXE/src/Cs2Development.cpp').read_text()
+main = (root / 'Flux_Launcher_GUI/src/backend/BackendMain.cpp').read_text()
+cs2 = (root / 'Flux_Launcher_GUI/src/backend/Cs2Development.cpp').read_text()
 assert 'if (!observer && !diagnose && !probe) cs2 = true;' in main
 assert 'if (probe) return launcher::probeCs2(log, cancel);' in main
-probe_file=(root / 'Injector_EXE/src/ProbeCs2.cpp').read_text()
+probe_file=(root / 'Flux_Launcher_GUI/src/backend/ProbeCs2.cpp').read_text()
 assert 'int probeCs2(' in probe_file and 'WindowsReadOnlyMemory memory(pid)' in probe_file
 assert 'loadFlux(' not in probe_file and 'WriteProcessMemory(' not in probe_file, 'read-only probe must not load or write'
-assert 'src\\ProbeCs2.cpp' in (root/'Injector_EXE/Injector_EXE.vcxproj').read_text(), 'ProbeCs2.cpp missing from launcher project'
+assert 'src\\backend\\ProbeCs2.cpp' in (root/'Flux_Launcher_GUI/Flux_Launcher_GUI.vcxproj').read_text(), 'ProbeCs2.cpp missing from launcher project'
 assert 'return launcher::cs2Development(cs2, scan, log, cancel);' in main
 assert 'ownedCheck(' not in cs2 and '--integration-smoke' not in cs2 and '--smoke' not in cs2
 assert 'Press L' not in cs2 and 'cancel.requested()' in cs2
 assert 'if(!IsWindow(window)||gameWindow(pid)!=window)' in cs2
 assert 'loadFlux(pid,directory/L"flux.dll"' in cs2
+# Engine runs as a hidden subprocess of the SAME GUI binary, not as injector.exe.
+gui = (root/'Flux_Launcher_GUI/src/main.cpp').read_text()
+assert 'std::wstring command = L"\\\"" + executable.wstring() + L"\\\" --flux-engine";' in gui
+assert 'CommandLineToArgvW(GetCommandLineW(), &argumentCount)' in gui
+assert 'std::wstring_view(arguments[1]) == L"--flux-engine"' in gui
+assert 'fluxRunBackend(argumentCount - 1, arguments + 1)' in gui
+assert 'int fluxRunBackend(int argc, wchar_t** argv)' in main
+assert 'injector.exe' not in gui
+assert 'CreateProcessW(' in gui and 'CREATE_NO_WINDOW' in gui
+assert 'SetEvent(gStopEvent)' in gui
+print('PASS one-executable hidden backend, existing output pipe and cancellation')
 print('PASS automatic game wait/load path; no second-stage owned host or L prompt')
-# Menu remains hidden until Insert and no DX11/renderer or menu edits were required.
+# Menu remains hidden until Insert; DX11/renderer/menu gameplay files unchanged.
 model=(root/'Flux_DLL/src/menu/MenuModel.h').read_text()
 assert 'bool visible_ = false;' in model
 assert 'Menu starts hidden; press Insert in CS2' in cs2
 for rel in ['Flux_DLL/src/menu/MenuLayout.cpp','Flux_DLL/src/renderer/Dx11Renderer.cpp',
             'Flux_DLL/src/settings/ConfigStore.cpp']:
     assert (root/rel).is_file()
-probe=(root/'Injector_EXE/src/ProbeCs2.cpp').read_text()
+probe=(root/'Flux_Launcher_GUI/src/backend/ProbeCs2.cpp').read_text()
 assert 'moduleDirectory()/L"reports"' in probe and 'moduleDirectory()/L"reports"' in cs2
 # Always propagate updated source offset definitions after a rebuild.
-for project in [root/'Flux_DLL/Flux_DLL.vcxproj',root/'Injector_EXE/Injector_EXE.vcxproj']:
+for project in [root/'Flux_DLL/Flux_DLL.vcxproj',root/'Flux_Launcher_GUI/Flux_Launcher_GUI.vcxproj']:
     tree = ET.parse(project)
     copies = tree.findall('.//m:Target[@Name="CopyInitialOffsetProfile"]/m:Copy',ns)
     assert len(copies)==1 and copies[0].attrib.get('SkipUnchangedFiles')=='true' and not copies[0].attrib.get('Condition'), project

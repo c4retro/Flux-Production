@@ -1,0 +1,17 @@
+{
+  "change": "GUI backend consolidation, no intended visual change",
+  "protected_path": "Flux_Launcher_GUI/src/main.cpp",
+  "previous_sha256": "28a71510bf3fe4cf38376b69349e369c548004730865d19ce351ca77f26dc3d6",
+  "updated_sha256": "ed8b7f39aab48e04e81621eeb51251396b6de2f8b31d8124a7c241a7e037cdc5",
+  "visual_confirmation": "pending Windows test",
+  "source_branch": "ui/v0.2.53-grey-unimplemented",
+  "unchanged_protected_files": [
+    "Flux_DLL/src/menu/MenuLayout.cpp",
+    "Flux_DLL/src/menu/MenuLayout.h",
+    "Flux_DLL/src/renderer/Dx11Renderer.cpp",
+    "Flux_DLL/src/renderer/Dx11Renderer.h",
+    "Flux_Launcher_GUI/resources/Flux.ico",
+    "Flux_Launcher_GUI/resources/Flux.rc",
+    "Flux_Launcher_GUI/resources/FluxLogo.png"
+  ]
+}

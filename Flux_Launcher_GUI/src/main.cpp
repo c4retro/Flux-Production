@@ -1,11 +1,13 @@
 // FLUX Launcher v0.2.41b
 // Compact, native Windows UI matched to the user's approved simple mockup.
-// The existing injector.exe remains the ONLY diagnostic/loader implementation.
+// The same GUI executable hosts the existing loader/diagnostic engine in a hidden worker mode.
 // No example offsets or fake success messages are displayed.
 // WIN32_LEAN_AND_MEAN and NOMINMAX are already defined in Flux.Common.props.
 #include "ConsoleControlState.h"
+#include "backend/BackendMain.h"
 #include <windows.h>
 #include <windowsx.h> // GET_X_LPARAM / GET_Y_LPARAM for custom dark scrollbar dragging
+#include <shellapi.h> // CommandLineToArgvW for hidden worker-mode dispatch
 #include <objidl.h>           // GDI+ prerequisite for MSVC
 #include <gdiplus.h>
 #include <dwmapi.h>
@@ -19,6 +21,7 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
 
@@ -565,7 +568,7 @@ void flushOutput() {
     if (gConsole) InvalidateRect(gConsole, nullptr, FALSE);
 }
 
-void readInjector(HANDLE readPipe, HANDLE process) {
+void readBackend(HANDLE readPipe, HANDLE process) {
     char bytes[4096];
     DWORD count = 0;
     while (ReadFile(readPipe, bytes, static_cast<DWORD>(sizeof(bytes)), &count, nullptr) && count > 0) {
@@ -601,17 +604,17 @@ const wchar_t* modeName(RunMode mode) {
     }
 }
 
-bool startInjector(RunMode mode) {
+bool startBackend(RunMode mode) {
     // The atomic lock and disabled buttons both prevent overlap, including
     // keyboard activation or a queued BN_CLICKED while another task is running.
     if (mode == RunMode::None || gRunning.exchange(true)) return false;
     const auto directory = executableDirectory();
-    const auto executable = directory / L"injector.exe";
+    const auto executable = directory / L"FluxLauncher.exe";
     if (!std::filesystem::exists(executable)) {
         gRunning.store(false);
         MessageBoxW(gMain,
-            L"injector.exe was not found beside FluxLauncher.exe.\n"
-            L"Build the GUI solution in Debug x64 (it also builds Injector_EXE).",
+            L"FluxLauncher.exe was not found in its output folder.\n"
+            L"Rebuild FLUX.sln using Debug x64.",
             L"FLUX Launcher", MB_OK | MB_ICONERROR);
         return false;
     }
@@ -628,7 +631,7 @@ bool startInjector(RunMode mode) {
 
     // Only read-only operations support GUI Stop. This is an inherited Win32
     // manual-reset event; it is never a forced TerminateProcess call. The
-    // injector consumes the existing Cancellation event and flushes its JSONL.
+    // hidden backend consumes the existing Cancellation event and flushes its JSONL.
     HANDLE stopEvent = nullptr;
     if (mode != RunMode::Launch) {
         stopEvent = CreateEventW(&inherit, TRUE, FALSE, nullptr);
@@ -649,7 +652,7 @@ bool startInjector(RunMode mode) {
     startup.hStdOutput = writePipe;
     startup.hStdError = writePipe;
     PROCESS_INFORMATION child{};
-    std::wstring command = L"\"" + executable.wstring() + L"\"";
+    std::wstring command = L"\"" + executable.wstring() + L"\" --flux-engine";
     if (mode == RunMode::Probe) command += L" --probe-cs2";
     if (mode == RunMode::Diagnosis) command += L" --diagnose-cs2";
     if (stopEvent) {
@@ -669,7 +672,7 @@ bool startInjector(RunMode mode) {
         if (stopEvent) CloseHandle(stopEvent);
         gRunning.store(false);
         MessageBoxW(gMain,
-            (L"Windows could not start injector.exe (error " + std::to_wstring(error) +
+            (L"Windows could not start the FLUX backend (error " + std::to_wstring(error) +
              L").\nCheck the Code Integrity log if security blocked execution.").c_str(),
             L"FLUX Launcher", MB_OK | MB_ICONERROR);
         return false;
@@ -685,7 +688,7 @@ bool startInjector(RunMode mode) {
     postOutput(L"\r\n[FLUX] Starting " + std::wstring(modeName(mode)) + L"...\r\n");
     updateControls();
     if (gConsole) InvalidateRect(gConsole, nullptr, FALSE);
-    gReader = std::thread(readInjector, readPipe, child.hProcess);
+    gReader = std::thread(readBackend, readPipe, child.hProcess);
     return true;
 }
 
@@ -700,7 +703,7 @@ void requestStop() {
         return;
     }
     gState = std::wstring(modeName(gActiveMode)) + L": stopping (waiting for report flush)";
-    postOutput(L"[FLUX] Stop requested. Waiting for injector to finish its report.\r\n");
+    postOutput(L"[FLUX] Stop requested. Waiting for the backend to finish its report.\r\n");
     updateControls();
     if (gConsole) InvalidateRect(gConsole, nullptr, FALSE);
 }
@@ -900,8 +903,8 @@ LRESULT CALLBACK consoleProc(HWND window, UINT message, WPARAM wp, LPARAM lp) {
     case WM_COMMAND:
         if (HIWORD(wp) == BN_CLICKED) {
             switch (LOWORD(wp)) {
-            case kProbeId: startInjector(RunMode::Probe); return 0;
-            case kDiagnosisId: startInjector(RunMode::Diagnosis); return 0;
+            case kProbeId: startBackend(RunMode::Probe); return 0;
+            case kDiagnosisId: startBackend(RunMode::Diagnosis); return 0;
             case kStopId: requestStop(); return 0;
             case kClearId: clearConsole(); return 0;
             case kCopyId: copyConsole(window); return 0;
@@ -1024,7 +1027,7 @@ LRESULT CALLBACK mainProc(HWND window, UINT message, WPARAM wp, LPARAM lp) {
         return 0;
     }
     case WM_COMMAND:
-        if (LOWORD(wp) == kLaunchId && HIWORD(wp) == BN_CLICKED) { startInjector(RunMode::Launch); return 0; }
+        if (LOWORD(wp) == kLaunchId && HIWORD(wp) == BN_CLICKED) { startBackend(RunMode::Launch); return 0; }
         if (LOWORD(wp) == kConsoleId && HIWORD(wp) == BN_CLICKED) { showConsole(); return 0; }
         break;
     case kOutputAvailable:
@@ -1036,7 +1039,7 @@ LRESULT CALLBACK mainProc(HWND window, UINT message, WPARAM wp, LPARAM lp) {
         const RunMode finished = gActiveMode;
         const bool stopped = gStopRequested;
         if (finished == RunMode::Launch) {
-            gState = gLoadedConfirmed ? L"Injector exited (DLL confirmed)" : L"Injector exited (check output)";
+            gState = gLoadedConfirmed ? L"Backend exited (DLL confirmed)" : L"Backend exited (check output)";
         } else if (gLastExitCode != 0) {
             gState = std::wstring(modeName(finished)) + L" failed (code " + std::to_wstring(gLastExitCode) + L")";
         } else if (stopped) {
@@ -1056,7 +1059,7 @@ LRESULT CALLBACK mainProc(HWND window, UINT message, WPARAM wp, LPARAM lp) {
     }
     case WM_CLOSE:
         if (gRunning.load()) {
-            MessageBoxW(window, L"The injector is still running. Close FLUX after the session finishes\n"
+            MessageBoxW(window, L"The backend is still running. Close FLUX after the session finishes\n"
                                L"so its live diagnostic output isn't lost.",
                         L"FLUX Launcher", MB_OK | MB_ICONINFORMATION);
             return 0;
@@ -1079,6 +1082,20 @@ LRESULT CALLBACK mainProc(HWND window, UINT message, WPARAM wp, LPARAM lp) {
 } // namespace
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show) {
+    // A single EXE has two strictly separate modes. User launches reach this
+    // GUI; only the GUI's own explicit --flux-engine child runs loader/probe.
+    int argumentCount = 0;
+    LPWSTR* arguments = CommandLineToArgvW(GetCommandLineW(), &argumentCount);
+    if (arguments) {
+        const bool backendMode = argumentCount > 1 &&
+            std::wstring_view(arguments[1]) == L"--flux-engine";
+        if (backendMode) {
+            const int result = fluxRunBackend(argumentCount - 1, arguments + 1);
+            LocalFree(arguments);
+            return result;
+        }
+        LocalFree(arguments);
+    }
     INITCOMMONCONTROLSEX common{sizeof(common), ICC_STANDARD_CLASSES};
     InitCommonControlsEx(&common);
     Gdiplus::GdiplusStartupInput input{};
