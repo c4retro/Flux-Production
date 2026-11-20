@@ -33,7 +33,7 @@ HWND gameWindow(DWORD pid){
 }
 template<std::size_t N>void copy(wchar_t(&out)[N],const std::wstring& text){if(text.size()>=N)throw std::runtime_error("bootstrap string too long");std::copy(text.begin(),text.end(),out);out[text.size()]=0;}
 }
-int cs2Development(bool allowLoad,bool scanSignatures,flux::win::Logger& log,Cancellation& cancel){
+int cs2Development(bool allowLoad,bool scanSignatures,flux::win::Logger& log,Cancellation& cancel,bool autoDiscoverOnMismatch){
     using namespace flux::game;
     DWORD pid=0;HWND window=nullptr;bool waiting=false;
     for(;;){
@@ -181,7 +181,7 @@ int cs2Development(bool allowLoad,bool scanSignatures,flux::win::Logger& log,Can
     }else{status(log,"[!] Offset configuration unavailable/rejected: "+why+". No offset will be used.",Tone::Error);report["offset_error"]=why;legacyProfileMismatch=true;}
     const auto reportDirectory=flux::win::moduleDirectory()/L"reports";std::filesystem::create_directories(reportDirectory);
     // Diagnosis is now a single-step recovery workflow. Leave Launch unchanged.
-    if(!allowLoad && moduleInventoryReady && legacyProfileMismatch) {
+    if(!allowLoad && autoDiscoverOnMismatch && moduleInventoryReady && legacyProfileMismatch) {
         OffsetProfile prior;std::string priorWhy;
         const auto* old=loadOffsets(directory/L"offsets.json",prior,priorWhy)?&prior:nullptr;
         const auto recovery=autoDiscoverCandidateData(pid,installed,old,log,cancel);

@@ -22,5 +22,6 @@ struct AutoDiscoveryResult {
 AutoDiscoveryResult autoDiscoverCandidateData(
     DWORD pid, const flux::game::InstalledGame& installed,
     const flux::game::OffsetProfile* existing,
-    flux::win::Logger& log, Cancellation& cancel);
+    flux::win::Logger& log, Cancellation& cancel,
+    bool interactiveProbe = false);
 }

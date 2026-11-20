@@ -18,12 +18,11 @@ source = (root / 'Flux_Launcher_GUI/src/main.cpp').read_text()
 engine = (root / 'Flux_Launcher_GUI/src/backend/BackendMain.cpp').read_text()
 required = [
     'flux::launcher::consoleControls(',
-    'EnableWindow(gProbeButton, controls.probe)',
-    'EnableWindow(gDiagnosisButton, controls.diagnosis)',
+    'EnableWindow(gScanProbeButton, controls.scanProbe)',
+    'gScanProbeButton = button(L"Scan & Probe", kScanProbeId)',
     'EnableWindow(gConsoleButton, controls.console)',
     'gConsole = nullptr;\n        // Console is actually closed',
-    'if (mode == RunMode::Probe) command += L" --probe-cs2";',
-    'if (mode == RunMode::Diagnosis) command += L" --diagnose-cs2";',
+    'if (mode == RunMode::ScanProbe) command += L" --scan-probe-cs2";',
     'gRunning.exchange(true)',
     'SetEvent(gStopEvent)',
     'std::to_wstring(reinterpret_cast<ULONG_PTR>(stopEvent))',

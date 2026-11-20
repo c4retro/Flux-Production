@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cctype>
 #include <fstream>
+#include <deque>
 #include <map>
 #include <optional>
 #include <set>
@@ -126,15 +127,46 @@ json featureInventory(const json& offsets,const json& schema) {
     }
     return out;
 }
+// For long sessions preserve the first observations, first live pawns,
+// on-ground state transitions, and last 64 samples. Never keep *only* the
+// early samples before the player has entered a practice match.
 json readJsonLines(const fs::path& path) {
-    json samples=json::array();
+    json session=nullptr,summary=nullptr;
+    std::map<std::uint64_t,json> selected;
+    std::deque<json> latest;
     std::ifstream input(path,std::ios::binary);
     std::string line;
-    while(samples.size()<32 && std::getline(input,line)) {
-        try {samples.push_back(json::parse(line));}
-        catch(...) {samples.push_back({{"type","malformed_line"}});}
+    std::size_t early=0,firstPawns=0,groundTransitions=0;
+    std::optional<bool> previousGround;
+    while(std::getline(input,line)) {
+        json item;
+        try {item=json::parse(line);} catch(...) {continue;}
+        if(!item.is_object())continue;
+        const std::string type=item.value("type",std::string{});
+        if(type=="session") {session=std::move(item);continue;}
+        if(type=="summary") {summary=std::move(item);continue;}
+        if(type!="candidate_sample"||!item.contains("sample")||
+           !item["sample"].is_number_unsigned())continue;
+        const auto sequence=item["sample"].get<std::uint64_t>();
+        if(early++<6)selected.emplace(sequence,item);
+        if(item.contains("pawn") && item["pawn"].is_string()) {
+            if(firstPawns++<48)selected.emplace(sequence,item);
+            if(item.contains("on_ground_bit0") && item["on_ground_bit0"].is_boolean()) {
+                const bool onGround=item["on_ground_bit0"].get<bool>();
+                if(previousGround && *previousGround!=onGround && groundTransitions++<128)
+                    selected.emplace(sequence,item);
+                previousGround=onGround;
+            }
+        }
+        latest.push_back(std::move(item));
+        if(latest.size()>64)latest.pop_front();
     }
-    return samples;
+    for(const auto& item:latest)selected.insert_or_assign(item["sample"].get<std::uint64_t>(),item);
+    json result=json::array();
+    if(!session.is_null())result.push_back(session);
+    for(auto& [sequence,item]:selected)result.push_back(std::move(item));
+    if(!summary.is_null())result.push_back(summary);
+    return result;
 }
 std::size_t countCandidateOffsets(const json& data) {
     std::size_t count=0;
@@ -148,7 +180,7 @@ std::size_t countCandidateOffsets(const json& data) {
 AutoDiscoveryResult autoDiscoverCandidateData(
     DWORD pid,const flux::game::InstalledGame& installed,
     const flux::game::OffsetProfile* existing,
-    flux::win::Logger& log,Cancellation& cancel) {
+    flux::win::Logger& log,Cancellation& cancel,bool interactiveProbe) {
     AutoDiscoveryResult result;
     try {
         const auto* client=installed.version.module("client.dll");
@@ -161,6 +193,10 @@ AutoDiscoveryResult autoDiscoverCandidateData(
         result.directory=root/fs::path(folder); // ASCII-only build/hash folder; C++20-safe path constructor.
         result.summaryPath=result.directory/L"recovery.json";
         fs::create_directories(result.directory);
+        // The combined button saves Diagnosis first. Embed its snapshot in
+        // the single recovery.json so the user uploads exactly one report.
+        const json diagnosisSnapshot=readJson(flux::win::moduleDirectory()/L"reports"/
+            (L"cs2-"+std::to_wstring(pid)+L".json"));
         json existingReport=readJson(result.summaryPath);
         if(existingReport.value("status",std::string{})=="candidate_capture_complete" &&
            existingReport.value("steam_build_id",std::string{})==build &&
@@ -173,7 +209,11 @@ AutoDiscoveryResult autoDiscoverCandidateData(
             result.offsetCandidateCount=countCandidateOffsets(readJson(result.directory/L"offsets.json"));
             result.candidatesWritten=result.offsetCandidateCount>0;
             status(log,"[+] Existing read-only offset candidates match this CS2 fingerprint; reusing report.",Tone::Success);
-            const auto live=captureCandidateResearch(pid,installed,result.directory,cancel,log);
+            existingReport["diagnostic_snapshot"]=diagnosisSnapshot;
+            existingReport["latest_read_only_live_research"]={{"status","sampling_in_progress"},
+                {"mode",interactiveProbe?"interactive_probe":"quick_diagnosis"}};
+            writeJson(result.summaryPath,existingReport);
+            const auto live=captureCandidateResearch(pid,installed,result.directory,cancel,log,interactiveProbe);
             existingReport["latest_read_only_live_research"]={{"status",live.status},
                 {"file",live.jsonl.filename().string()},{"samples",live.samples},
                 {"pawn_samples",live.pawnSamples},{"ground_samples",live.groundSamples},
@@ -206,7 +246,7 @@ AutoDiscoveryResult autoDiscoverCandidateData(
         const json scan=readJson(result.directory/L"scan_report.json");
         const json modulesJson=readJson(result.directory/L"modules.json");
         result.offsetCandidateCount=countCandidateOffsets(offsets);
-        json report={{"type","flux_auto_discovery"},{"flux_version","0.2.56"},
+        json report={{"type","flux_auto_discovery"},{"flux_version","0.2.57"},
             {"status","candidate_capture_complete"},{"read_only",true},
             {"steam_build_id",build},{"client_sha256",client->sha256},
             {"engine2_sha256",engine->sha256},
@@ -228,7 +268,11 @@ AutoDiscoveryResult autoDiscoverCandidateData(
                 {"modules","modules.json"},{"signature_report","scan_report.json"},
                 {"interfaces","interfaces.json"},{"buttons","buttons.json"}}},
             {"warning","New values are read-only discovery candidates, not validated feature offsets. Skeleton bone array and bone indices require independent verification."}};
-        const auto live=captureCandidateResearch(pid,installed,result.directory,cancel,log);
+        report["diagnostic_snapshot"]=diagnosisSnapshot;
+        report["latest_read_only_live_research"]={{"status","sampling_in_progress"},
+            {"mode",interactiveProbe?"interactive_probe":"quick_diagnosis"}};
+        writeJson(result.summaryPath,report);
+        const auto live=captureCandidateResearch(pid,installed,result.directory,cancel,log,interactiveProbe);
         report["latest_read_only_live_research"]={{"status",live.status},
             {"file",live.jsonl.filename().string()},{"samples",live.samples},
             {"pawn_samples",live.pawnSamples},{"ground_samples",live.groundSamples},

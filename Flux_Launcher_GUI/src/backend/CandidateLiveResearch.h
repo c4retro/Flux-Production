@@ -13,5 +13,6 @@ struct CandidateLiveSummary {
 // Read-only, narrowly bounded hypothesis sampling; never certifies or activates offsets.
 CandidateLiveSummary captureCandidateResearch(DWORD pid,
     const flux::game::InstalledGame& installed,const std::filesystem::path& candidateDirectory,
-    Cancellation& cancel,flux::win::Logger& log);
+    Cancellation& cancel,flux::win::Logger& log,
+    bool interactiveProbe = false);
 }

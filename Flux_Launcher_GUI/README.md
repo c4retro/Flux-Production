@@ -14,6 +14,20 @@ refers to the historical three-project architecture.
 
 ---
 
+## Current v0.2.57 workflow: Scan & Probe
+
+1. Open the root `FLUX.sln` in Visual Studio 2026 and **Rebuild Solution** under **Debug | x64**.
+2. Start CS2 in a private/offline `-insecure` practice session.
+3. Open `FluxLauncher.exe` and click **Console → Scan & Probe** (one button). A Diagnosis snapshot saves first. The integrated native scanner then discovers current-build offset candidates or reuses a fingerprint-matched cache.
+4. **The probe stays active while you join and play.** Move, crouch, jump, respawn and use bot takeover if needed. It samples every 500 ms without a fixed end timer.
+5. Click **Stop** to flush the capture. Send the one file in `bin/x64/Debug/reports/auto-recovery/build-.../recovery.json`. It includes diagnostics, offset/schema candidates, bounded early/live/late sample evidence, and candidate-validation warnings.
+
+The Console toolbar is now **Scan & Probe | Stop | Clear | Copy**. The legacy command-line `--diagnose-cs2` / `--probe-cs2` flags remain for scripts only. The original `offsets.json` is never silently replaced; read-only candidate research does **not** re-enable ESP, Bunny Hop, or aimbot on an unverified game build. This is an experimental source release awaiting Windows/MSVC and live gameplay validation.
+
+The remainder below documents **historical v0.2.41b behavior only** and should not be followed for the current build.
+
+---
+
 # FLUX v0.2.41b — compact native Windows launcher + mutually exclusive diagnostics
 
 In v0.2.41, **Launch** and **Console** use the same existing owner-drawn button renderer as the Console window buttons, and the console scrollbars have dark tracks/thumbs. The window geometry, logo, colors outside the scrollbars, and functionality remain unchanged.

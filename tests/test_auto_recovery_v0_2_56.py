@@ -15,9 +15,9 @@ files={x.attrib['Include'].replace('\\','/') for x in p.findall('.//m:ClCompile'
 for name in ['AutoDiscovery.cpp','CandidateLiveResearch.cpp','dumper/dumper.cpp','dumper/pattern.cpp','dumper/win_memory.cpp']:
     assert f'src/backend/{name}' in files, name
     assert (backend/name).is_file(), name
-assert 'autoDiscoverCandidateData(pid,installed,profileLoaded?&profile:nullptr,log,cancel)' in probe
+assert 'autoDiscoverCandidateData(pid,installed,profileLoaded?&profile:nullptr,log,cancel,interactiveProbe)' in probe
 assert 'autoDiscoverCandidateData(pid,installed,old,log,cancel)' in diagnosis
-assert 'if(!allowLoad && moduleInventoryReady && legacyProfileMismatch)' in diagnosis
+assert 'if(!allowLoad && autoDiscoverOnMismatch && moduleInventoryReady && legacyProfileMismatch)' in diagnosis
 assert 'if(!offsetReadsAllowed)' in probe
 assert probe.index('if(!offsetReadsAllowed)') < probe.index('WindowsReadOnlyMemory memory(pid)')
 assert 'if(discovery.candidatesWritten)' in probe

@@ -1,6 +1,7 @@
 #include "CandidateLiveResearch.h"
 #include "src/game/ProbeAimDiagnostics.h"
 #include "src/game/GameContext.h"
+#include "process/ProcessObserver.h"
 #include <nlohmann/json.hpp>
 #include <algorithm>
 #include <array>
@@ -61,7 +62,7 @@ bool plausible(const std::array<float,3>& xyz,float maxAbs) {
 }
 CandidateLiveSummary captureCandidateResearch(DWORD pid,
     const flux::game::InstalledGame& installed,const std::filesystem::path& directory,
-    Cancellation& cancel,flux::win::Logger& log) {
+    Cancellation& cancel,flux::win::Logger& log,bool interactiveProbe) {
     CandidateLiveSummary summary;
     const auto* module=installed.version.module("client.dll");
     if(!module||!module->base||!module->imageSize){summary.status="module_not_available";return summary;}
@@ -88,12 +89,14 @@ CandidateLiveSummary captureCandidateResearch(DWORD pid,
     const auto boneArrayField=findField(schema,"CModelState","bone_array");
     const auto pawnHandleField=findField(schema,"CCSPlayerController","m_hPlayerPawn");
     const auto velocityField=findField(schema,"C_BaseEntity","m_vecVelocity");
-    output<<json{{"type","session"},{"flux_version","0.2.56"},
+    output<<json{{"type","session"},{"flux_version","0.2.57"},
         {"steam_build_id",installed.version.steamBuildId},
         {"client_sha256",module->sha256},{"read_only",true},
         {"offsets_auto_enabled",false},{"evidence","UNVERIFIED unique signature and schema candidates"},
         {"bone_array_field",boneArrayField?json(*boneArrayField):json(nullptr)},
-        {"sample_count_limit",6},{"sample_interval_ms",500},
+        {"sample_count_limit",interactiveProbe?json(nullptr):json(6)},
+        {"mode",interactiveProbe?"interactive_until_stopped":"quick_diagnosis"},
+        {"sample_interval_ms",500},
         {"target_coordinates","pawn origin plus 72 units, NOT a bone"}}.dump()<<'\n';
     auto readGlobal=[&](std::optional<std::uint64_t> rva,auto& value)->bool {
         return rva && boundedRead(memory,module->base,*rva,value);
@@ -108,8 +111,27 @@ CandidateLiveSummary captureCandidateResearch(DWORD pid,
             {"status",summary.status},{"no_gameplay_writes",true}}.dump()<<'\n';
         return summary;
     }
-    status(log,"[i] Trying short, bounded read-only ESP/ground/angle/bone candidate observations...",Tone::Muted);
-    for(unsigned tick=0;tick<6 && !cancel.requested();++tick) {
+    if(interactiveProbe) {
+        status(log,"[+] Scan ready. Join a private game; sampling continues until you click Stop.",Tone::Success);
+        status(log,"[i] Move, jump, crouch and test bot takeover. Stop from the FLUX Console when finished.",Tone::Muted);
+    } else status(log,"[i] Capturing six quick read-only candidate snapshots...",Tone::Muted);
+    bool sawPawn=false,gameExited=false,waitFailed=false;
+    for(std::uint64_t tick=0;!cancel.requested() && (interactiveProbe || tick<6);++tick) {
+        // Probe has no sample-count or time cutoff. Check CS2 every ten
+        // seconds so a closed game releases the scanner without user input.
+        if(interactiveProbe && tick>0 && tick%20==0) {
+            const auto processes=observeCs2();
+            if(std::none_of(processes.begin(),processes.end(),
+                [pid](const auto& process){return process.pid==pid;})) {
+                gameExited=true;
+                status(log,"[i] CS2 exited; finalizing capture.",Tone::Warning);
+                break;
+            }
+            status(log,"[i] Scan & Probe active: "+std::to_string(summary.samples)+
+                " samples, "+std::to_string(summary.pawnSamples)+
+                " pawn reads, "+std::to_string(summary.groundSamples)+
+                " ground reads. Click Stop when finished.",Tone::Muted);
+        }
         json sample={{"type","candidate_sample"},{"sample",tick+1},
             {"pawn",nullptr},{"health",nullptr},{"team",nullptr},
             {"origin",nullptr},{"flags",nullptr},{"on_ground_bit0",nullptr},
@@ -123,6 +145,10 @@ CandidateLiveSummary captureCandidateResearch(DWORD pid,
         const bool gotPawn=readGlobal(pawnGlobal,pawn)&&flux::game::userAddress(pawn,8)&&memory.readable(pawn,8);
         if(gotPawn){
             ++summary.pawnSamples;
+            if(interactiveProbe && !sawPawn){
+                sawPawn=true;
+                status(log,"[+] Live pawn detected. Keep playing; click Stop when you have enough evidence.",Tone::Success);
+            }
             sample["pawn"]=hexValue(pawn);
             std::int32_t hp=0;
             if(readField(pawn,health,hp)&&hp>=0&&hp<=1000)sample["health"]=hp;
@@ -227,9 +253,16 @@ CandidateLiveSummary captureCandidateResearch(DWORD pid,
         }
         output<<sample.dump()<<'\n';
         ++summary.samples;
-        if(tick<5 && WaitForSingleObject(cancel.handle(),500)==WAIT_FAILED)break;
+        // Flush throughout long interactive play, not only on Stop.
+        if(interactiveProbe && tick%4==0)output.flush();
+        if((interactiveProbe || tick<5) && WaitForSingleObject(cancel.handle(),500)==WAIT_FAILED) {
+            waitFailed=true;
+            status(log,"[!] Cancellation wait failed; retaining the report.",Tone::Warning);
+            break;
+        }
     }
-    summary.status=cancel.requested()?"cancelled":"candidate_samples_captured";
+    summary.status=waitFailed?"wait_failed":gameExited?"game_exited":
+        cancel.requested()?"stopped_by_user":"quick_candidate_samples_captured";
     output<<json{{"type","summary"},{"status",summary.status},
         {"samples",summary.samples},{"pawn_samples",summary.pawnSamples},
         {"ground_samples",summary.groundSamples},{"target_geometry_samples",summary.geometrySamples},
@@ -237,6 +270,10 @@ CandidateLiveSummary captureCandidateResearch(DWORD pid,
         {"gameplay_changes",false},{"verified_offsets",0}}.dump()<<'\n';
     output.flush();
     if(!output)summary.status="report_write_failed";
+    if(interactiveProbe) status(log,"[i] Probe finalized: "+std::to_string(summary.samples)+
+        " samples, "+std::to_string(summary.pawnSamples)+
+        " pawn reads, "+std::to_string(summary.groundSamples)+
+        " ground reads; status="+summary.status,Tone::Muted);
     return summary;
 }
 } // namespace launcher

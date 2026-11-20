@@ -41,7 +41,7 @@ bool plausible(const Vector3& v,float maxAbs) {
         std::abs(v.x)<maxAbs&&std::abs(v.y)<maxAbs&&std::abs(v.z)<maxAbs;
 }
 }
-int probeCs2(flux::win::Logger& log, Cancellation& cancel) {
+int probeCs2(flux::win::Logger& log,Cancellation& cancel,bool interactiveProbe) {
     using namespace flux::game;
     status(log,"[i] Read-only offset probe. Join a private -insecure practice session; Q/Esc exits.",Tone::Muted);
     DWORD pid=0;
@@ -123,7 +123,7 @@ int probeCs2(flux::win::Logger& log, Cancellation& cancel) {
             {"value",found&&found->value?nlohmann::json(hexValue(*found->value)):nlohmann::json(nullptr)},
             {"profile_status",found?nlohmann::json(found->claimedStatus):nlohmann::json("not_in_profile")}});
     }
-    nlohmann::json session={{"type","session"},{"flux_version","0.2.56"},
+    nlohmann::json session={{"type","session"},{"flux_version","0.2.57"},
         {"schema","probe-v0.2.56"},{"utc",utcStamp()},
         {"steam_build_id",installed.version.steamBuildId},
         {"client_sha256",module?nlohmann::json(module->sha256):nlohmann::json(nullptr)},
@@ -158,7 +158,7 @@ int probeCs2(flux::win::Logger& log, Cancellation& cancel) {
         // v0.2.56: the version mismatch is the *trigger* for a native scan.
         // Stale installed offsets stay blocked. Newly discovered candidates may
         // be sampled in isolated read-only research but never drive gameplay.
-        const auto discovery=autoDiscoverCandidateData(pid,installed,profileLoaded?&profile:nullptr,log,cancel);
+        const auto discovery=autoDiscoverCandidateData(pid,installed,profileLoaded?&profile:nullptr,log,cancel,interactiveProbe);
         out<<nlohmann::json{{"type","auto_discovery"},{"utc",utcStamp()},
             {"status",discovery.status},{"cached",discovery.reused},
             {"candidate_count",discovery.offsetCandidateCount},

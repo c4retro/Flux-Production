@@ -87,8 +87,8 @@ print('PASS removed standalone project, CLI, runtime branch, and test exports')
 # Auto-start launcher contract: the CS2 path must never spawn the owned smoke host.
 main = (root / 'Flux_Launcher_GUI/src/backend/BackendMain.cpp').read_text()
 cs2 = (root / 'Flux_Launcher_GUI/src/backend/Cs2Development.cpp').read_text()
-assert 'if (!observer && !diagnose && !probe) cs2 = true;' in main
-assert 'if (probe) return launcher::probeCs2(log, cancel);' in main
+assert 'if (!observer && !diagnose && !probe && !scanProbe) cs2 = true;' in main
+assert 'if (scanProbe)' in main and 'return launcher::probeCs2(log,cancel,true);' in main
 probe_file=(root / 'Flux_Launcher_GUI/src/backend/ProbeCs2.cpp').read_text()
 assert 'int probeCs2(' in probe_file and 'WindowsReadOnlyMemory memory(pid)' in probe_file
 assert 'loadFlux(' not in probe_file and 'WriteProcessMemory(' not in probe_file, 'read-only probe must not load or write'

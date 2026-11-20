@@ -38,8 +38,7 @@ constexpr UINT kProcessFinished = WM_APP + 2;
 constexpr UINT kRestoreDarkScrollbars = WM_APP + 3;
 constexpr int kLaunchId = 101;
 constexpr int kConsoleId = 102;
-constexpr int kProbeId = 201;
-constexpr int kDiagnosisId = 202;
+constexpr int kScanProbeId = 201;
 constexpr int kStopId = 203;
 constexpr int kClearId = 204;
 constexpr int kCopyId = 205;
@@ -47,7 +46,7 @@ using flux::launcher::RunMode;
 constexpr wchar_t kMainClass[] = L"FluxCompactLauncherV0238";
 constexpr wchar_t kConsoleClass[] = L"FluxCompactConsoleV0238";
 constexpr wchar_t kScrollClass[] = L"FluxConsoleDarkScrollbarV0241";
-constexpr wchar_t kVersion[] = L"v0.2.41b";
+constexpr wchar_t kVersion[] = L"v0.2.57";
 constexpr int kMainClientW = 398;
 constexpr int kMainClientH = 436;
 constexpr int kConsoleClientW = 568;
@@ -71,8 +70,7 @@ HWND gHorizontalScroll = nullptr;
 HWND gScrollCorner = nullptr;
 HWND gLaunchButton = nullptr;
 HWND gConsoleButton = nullptr;
-HWND gProbeButton = nullptr;
-HWND gDiagnosisButton = nullptr;
+HWND gScanProbeButton = nullptr;
 HWND gStopButton = nullptr;
 HWND gClearButton = nullptr;
 HWND gCopyButton = nullptr;
@@ -134,7 +132,7 @@ void refreshWindowsPalette() {
         applyNativeFrame(gConsole);
         InvalidateRect(gConsole, nullptr, TRUE);
     }
-    for (HWND button : {gLaunchButton, gConsoleButton, gProbeButton, gDiagnosisButton,
+    for (HWND button : {gLaunchButton, gConsoleButton, gScanProbeButton,
                          gStopButton, gClearButton, gCopyButton}) {
         if (button) InvalidateRect(button, nullptr, TRUE);
     }
@@ -588,8 +586,7 @@ void updateControls() {
         gStopEvent != nullptr, gStopRequested, !gLog.empty(), gConsole != nullptr);
     if (gLaunchButton) EnableWindow(gLaunchButton, controls.launch);
     if (gConsoleButton) EnableWindow(gConsoleButton, controls.console);
-    if (gProbeButton) EnableWindow(gProbeButton, controls.probe);
-    if (gDiagnosisButton) EnableWindow(gDiagnosisButton, controls.diagnosis);
+    if (gScanProbeButton) EnableWindow(gScanProbeButton, controls.scanProbe);
     if (gStopButton) EnableWindow(gStopButton, controls.stop);
     if (gClearButton) EnableWindow(gClearButton, controls.clear);
     if (gCopyButton) EnableWindow(gCopyButton, controls.copy);
@@ -598,8 +595,7 @@ void updateControls() {
 const wchar_t* modeName(RunMode mode) {
     switch (mode) {
     case RunMode::Launch: return L"Launch";
-    case RunMode::Probe: return L"Probe";
-    case RunMode::Diagnosis: return L"Diagnosis";
+    case RunMode::ScanProbe: return L"Scan & Probe";
     default: return L"Unknown";
     }
 }
@@ -653,8 +649,7 @@ bool startBackend(RunMode mode) {
     startup.hStdError = writePipe;
     PROCESS_INFORMATION child{};
     std::wstring command = L"\"" + executable.wstring() + L"\" --flux-engine";
-    if (mode == RunMode::Probe) command += L" --probe-cs2";
-    if (mode == RunMode::Diagnosis) command += L" --diagnose-cs2";
+    if (mode == RunMode::ScanProbe) command += L" --scan-probe-cs2";
     if (stopEvent) {
         command += L" --flux-cancel-handle=" +
             std::to_wstring(reinterpret_cast<ULONG_PTR>(stopEvent));
@@ -791,10 +786,10 @@ void positionConsoleControls(HWND window) {
     GetClientRect(window, &area);
     constexpr int margin = 14;
     constexpr int gap = 8;
-    const int width = (area.right - 2 * margin - 4 * gap) / 5;
+    constexpr int width = (area.right - 2 * margin - 3 * gap) / 4;
     const int y = area.bottom - 55;
-    const HWND buttons[]{gProbeButton, gDiagnosisButton, gStopButton, gClearButton, gCopyButton};
-    for (int index = 0; index < 5; ++index) {
+    const HWND buttons[]{gScanProbeButton, gStopButton, gClearButton, gCopyButton};
+    for (int index = 0; index < 4; ++index) {
         if (buttons[index]) MoveWindow(buttons[index], margin + index * (width + gap),
                                       y, width, 38, TRUE);
     }
@@ -854,12 +849,11 @@ LRESULT CALLBACK consoleProc(HWND window, UINT message, WPARAM wp, LPARAM lp) {
             applyFluentButton(handle);
             return handle;
         };
-        gProbeButton = button(L"Probe", kProbeId);
-        gDiagnosisButton = button(L"Diagnosis", kDiagnosisId);
+        gScanProbeButton = button(L"Scan & Probe", kScanProbeId);
         gStopButton = button(L"Stop", kStopId);
         gClearButton = button(L"Clear", kClearId);
         gCopyButton = button(L"Copy", kCopyId);
-        if (!gProbeButton || !gDiagnosisButton || !gStopButton || !gClearButton || !gCopyButton) return -1;
+        if (!gScanProbeButton || !gStopButton || !gClearButton || !gCopyButton) return -1;
         // Dark-only scrollbar overlays use the existing EDIT scroll positions.
         // They sit directly over its standard scrollbar strips: no resizing.
         gVerticalScroll = CreateWindowExW(0, kScrollClass, L"", WS_CHILD | WS_VISIBLE,
@@ -874,7 +868,7 @@ LRESULT CALLBACK consoleProc(HWND window, UINT message, WPARAM wp, LPARAM lp) {
         SendMessageW(gConsoleEdit, EM_LIMITTEXT, 1024 * 1024, 0);
         SendMessageW(gConsoleEdit, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN, MAKELPARAM(0, 0));
         SetWindowTextW(gConsoleEdit, gLog.empty() ?
-            L"[i] Console ready. Choose Probe or Diagnosis below.\r\n" : gLog.c_str());
+            L"[i] Console ready. Click Scan & Probe and stop when finished.\r\n" : gLog.c_str());
         positionConsoleControls(window);
         updateControls();
         // WM_CREATE happens before the top-level console becomes visible.
@@ -903,8 +897,7 @@ LRESULT CALLBACK consoleProc(HWND window, UINT message, WPARAM wp, LPARAM lp) {
     case WM_COMMAND:
         if (HIWORD(wp) == BN_CLICKED) {
             switch (LOWORD(wp)) {
-            case kProbeId: startBackend(RunMode::Probe); return 0;
-            case kDiagnosisId: startBackend(RunMode::Diagnosis); return 0;
+            case kScanProbeId: startBackend(RunMode::ScanProbe); return 0;
             case kStopId: requestStop(); return 0;
             case kClearId: clearConsole(); return 0;
             case kCopyId: copyConsole(window); return 0;
@@ -943,8 +936,7 @@ LRESULT CALLBACK consoleProc(HWND window, UINT message, WPARAM wp, LPARAM lp) {
         gHorizontalScroll = nullptr;
         gScrollCorner = nullptr;
         gDraggedScroll = nullptr;
-        gProbeButton = nullptr;
-        gDiagnosisButton = nullptr;
+        gScanProbeButton = nullptr;
         gStopButton = nullptr;
         gClearButton = nullptr;
         gCopyButton = nullptr;
