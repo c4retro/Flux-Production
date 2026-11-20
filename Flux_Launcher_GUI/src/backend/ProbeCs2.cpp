@@ -1,6 +1,7 @@
 // v0.2.16: retained read-only observations. This translation unit does not use the
 // normal DLL loader and never writes to the observed process.
 #include "Cs2Development.h"
+#include "AutoDiscovery.h"
 #include "process/ProcessObserver.h"
 #include "src/game/WindowsGameContext.h"
 #include "src/game/OffsetManager.h"
@@ -122,8 +123,8 @@ int probeCs2(flux::win::Logger& log, Cancellation& cancel) {
             {"value",found&&found->value?nlohmann::json(hexValue(*found->value)):nlohmann::json(nullptr)},
             {"profile_status",found?nlohmann::json(found->claimedStatus):nlohmann::json("not_in_profile")}});
     }
-    nlohmann::json session={{"type","session"},{"flux_version","0.2.55"},
-        {"schema","probe-v0.2.55"},{"utc",utcStamp()},
+    nlohmann::json session={{"type","session"},{"flux_version","0.2.56"},
+        {"schema","probe-v0.2.56"},{"utc",utcStamp()},
         {"steam_build_id",installed.version.steamBuildId},
         {"client_sha256",module?nlohmann::json(module->sha256):nlohmann::json(nullptr)},
         {"engine2_sha256",engineModule?nlohmann::json(engineModule->sha256):nlohmann::json(nullptr)},
@@ -145,23 +146,42 @@ int probeCs2(flux::win::Logger& log, Cancellation& cancel) {
             !fingerprintsMatch?"cs2_build_or_dll_fingerprint_changed":
             !profileLoaded?"offset_profile_unavailable":"offset_profile_mismatch";
         const nlohmann::json incompatible={{"type","compatibility"},{"utc",utcStamp()},
-            {"status","blocked_no_offset_reads"},{"reason",reason},
+            {"status","stale_profile_blocked_candidate_research_only"},{"reason",reason},
             {"new_fingerprint_captured",true},
-            {"esp_probe","blocked_pending_refresh"},
-            {"bhop_probe","blocked_pending_refresh"},
-            {"skeleton_probe","blocked_pending_bone_layout_and_refresh"},
-            {"view_angle_probe","blocked_pending_refresh"},
-            {"dry_run_target_geometry","blocked_pending_refresh"},
-            {"next_step","Refresh build-specific offsets and validate module hashes, then rerun read-only probe"}};
+            {"esp_probe","native_candidate_discovery_and_bounded_read_only_sampling"},
+            {"bhop_probe","candidate_ground_flags_and_movement_services"},
+            {"skeleton_probe","candidate_model_state_and_bounded_transform_hypotheses"},
+            {"view_angle_probe","candidate_view_angles"},
+            {"dry_run_target_geometry","candidate_enemy_origin_based_angular_diagnostics"},
+            {"next_step","Integrated native candidate discovery runs automatically; review recovery.json, then validate offsets before gameplay"}};
         out<<incompatible.dump()<<'\n';
+        // v0.2.56: the version mismatch is the *trigger* for a native scan.
+        // Stale installed offsets stay blocked. Newly discovered candidates may
+        // be sampled in isolated read-only research but never drive gameplay.
+        const auto discovery=autoDiscoverCandidateData(pid,installed,profileLoaded?&profile:nullptr,log,cancel);
+        out<<nlohmann::json{{"type","auto_discovery"},{"utc",utcStamp()},
+            {"status",discovery.status},{"cached",discovery.reused},
+            {"candidate_count",discovery.offsetCandidateCount},
+            {"report",discovery.summaryPath.empty()?nlohmann::json(nullptr):
+                nlohmann::json(flux::win::utf8(discovery.summaryPath.wstring()))},
+            {"failure_reason",discovery.detail.empty()?nlohmann::json(nullptr):nlohmann::json(discovery.detail)},
+            {"gameplay_offsets_updated",false}}.dump()<<'\n';
         out<<nlohmann::json{{"type","summary"},{"utc",utcStamp()},
             {"samples",0},{"reason","build_compatibility_guard_blocked"},
-            {"offset_reads_attempted",0},{"new_fingerprint_captured",true}}.dump()<<'\n';
+            {"offset_reads_attempted",0},{"new_fingerprint_captured",true},
+            {"offset_reads_semantics","zero reads using stale installed profile; new candidates may be sampled in recovery.json"},
+            {"auto_discovery_status",discovery.status},
+            {"auto_discovery_candidates",discovery.offsetCandidateCount}}.dump()<<'\n';
         out.flush();
         if(!out)throw std::runtime_error("probe mismatch report write failed");
-        status(log,"[!] Updated CS2 build or profile mismatch: no offset-based reads performed.",Tone::Warning);
+        status(log,"[!] Previous-build offsets remain blocked. New read-only candidates were researched separately.",Tone::Warning);
         status(log,"[i] Saved new module fingerprints and feature research inventory: "+
             flux::win::utf8(reportPath.wstring()),Tone::Muted);
+        if(cancel.requested())return 0;
+        if(discovery.candidatesWritten) {
+            status(log,"[+] Updated-build research captured. Review recovery.json; gameplay remains blocked.",Tone::Success);
+            return 0;
+        }
         return 4;
     }
     status(log,"[i] Installed build and module hashes match the pinned RESEARCH baseline; offsets remain UNVERIFIED.",Tone::Warning);

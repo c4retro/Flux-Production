@@ -1,4 +1,5 @@
 #include "Cs2Development.h"
+#include "AutoDiscovery.h"
 #include "process/ProcessObserver.h"
 #include "process/ModuleLoader.h"
 #include "src/game/WindowsGameContext.h"
@@ -106,6 +107,7 @@ int cs2Development(bool allowLoad,bool scanSignatures,flux::win::Logger& log,Can
             status(log,"[i] "+m.name+" SHA256: "+m.sha256,Tone::Muted);
     }
     const auto directory=flux::win::moduleDirectory();OffsetProfile profile;std::string why;
+    bool legacyProfileMismatch=false;
     WindowsReadOnlyMemory memory(pid);const GameContext context{installed.version,&memory};
     if(loadOffsets(directory/L"offsets.json",profile,why)){
         status(log,"[i] Offset profile: "+profile.profileId,Tone::Warning);
@@ -166,16 +168,29 @@ int cs2Development(bool allowLoad,bool scanSignatures,flux::win::Logger& log,Can
             std::to_string(structuralCounts[5])+" fields requiring instances, "+
             std::to_string(structuralCounts[1]+structuralCounts[2])+" module data unavailable.",
             structuralCounts[4]?Tone::Error:Tone::Muted);
-        if(compatibility!=Compatibility::Exact)
+        if(compatibility!=Compatibility::Exact) {
+            legacyProfileMismatch=true;
             status(log,"[!] Offset addresses remain unverified for this installed Steam build; do not use for features.",Tone::Warning);
+        }
         if(scanSignatures)for(const auto& s:manager.profile().signatures){
             const auto* module=installed.version.module(s.module);std::vector<std::byte> bytes;std::uint64_t base=0;ScanResult result{ScanStatus::Missing,0,"module or pattern missing"};
             if(module&&!s.pattern.empty()){if(snapshotSection(memory,*module,s.section,bytes,base,why))result=resolveSignature(bytes,base,s,{module->base,module->imageSize});else result={ScanStatus::InvalidResolution,0,why};}
             report["signatures"].push_back({{"name",s.name},{"status",static_cast<int>(result.status)},{"candidate_address",result.address},{"reason",result.reason},{"verified",false}});
             log.write("signature "+s.name+": "+result.reason);
         }
-    }else{status(log,"[!] Offset configuration unavailable/rejected: "+why+". No offset will be used.",Tone::Error);report["offset_error"]=why;}
+    }else{status(log,"[!] Offset configuration unavailable/rejected: "+why+". No offset will be used.",Tone::Error);report["offset_error"]=why;legacyProfileMismatch=true;}
     const auto reportDirectory=flux::win::moduleDirectory()/L"reports";std::filesystem::create_directories(reportDirectory);
+    // Diagnosis is now a single-step recovery workflow. Leave Launch unchanged.
+    if(!allowLoad && moduleInventoryReady && legacyProfileMismatch) {
+        OffsetProfile prior;std::string priorWhy;
+        const auto* old=loadOffsets(directory/L"offsets.json",prior,priorWhy)?&prior:nullptr;
+        const auto recovery=autoDiscoverCandidateData(pid,installed,old,log,cancel);
+        report["auto_discovery"]={{"status",recovery.status},{"cached",recovery.reused},
+            {"candidate_count",recovery.offsetCandidateCount},
+            {"report_path",recovery.summaryPath.empty()?nlohmann::json(nullptr):
+                nlohmann::json(flux::win::utf8(recovery.summaryPath.wstring()))},
+            {"gameplay_offsets_updated",false}};
+    }
     const auto reportPath=reportDirectory/(L"cs2-"+std::to_wstring(pid)+L".json");
     {std::ofstream out(reportPath,std::ios::binary|std::ios::trunc);out<<report.dump(2)<<'\n';if(!out)throw std::runtime_error("cannot save read-only diagnostics report");}
     status(log,"[i] Diagnostic JSON: "+flux::win::utf8(reportPath.wstring()),Tone::Muted);

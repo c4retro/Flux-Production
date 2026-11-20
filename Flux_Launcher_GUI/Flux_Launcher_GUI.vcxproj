@@ -38,6 +38,11 @@
     <ClCompile Include="src\backend\BackendMain.cpp" />
     <ClCompile Include="src\backend\Cs2Development.cpp" />
     <ClCompile Include="src\backend\ProbeCs2.cpp" />
+    <ClCompile Include="src\backend\AutoDiscovery.cpp" />
+    <ClCompile Include="src\backend\CandidateLiveResearch.cpp" />
+    <ClCompile Include="src\backend\dumper\dumper.cpp" />
+    <ClCompile Include="src\backend\dumper\pattern.cpp" />
+    <ClCompile Include="src\backend\dumper\win_memory.cpp" />
     <ClCompile Include="src\backend\process\ModuleLoader.cpp" />
     <ClCompile Include="src\backend\process\ProcessObserver.cpp" />
     <ClCompile Include="..\Shared\Windows\Support.cpp" />
@@ -51,6 +56,12 @@
     <ClInclude Include="src\ConsoleControlState.h" />
     <ClInclude Include="src\backend\BackendMain.h" />
     <ClInclude Include="src\backend\Cs2Development.h" />
+    <ClInclude Include="src\backend\AutoDiscovery.h" />
+    <ClInclude Include="src\backend\CandidateLiveResearch.h" />
+    <ClInclude Include="src\backend\dumper\dumper.hpp" />
+    <ClInclude Include="src\backend\dumper\json.hpp" />
+    <ClInclude Include="src\backend\dumper\pattern.hpp" />
+    <ClInclude Include="src\backend\dumper\win_memory.hpp" />
     <ClInclude Include="src\backend\diagnostics\Console.h" />
     <ClInclude Include="src\backend\process\ModuleLoader.h" />
     <ClInclude Include="src\backend\process\ProcessObserver.h" />

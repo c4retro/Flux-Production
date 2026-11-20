@@ -9,6 +9,11 @@
     <ClCompile Include="src\backend\BackendMain.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="src\backend\Cs2Development.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="src\backend\ProbeCs2.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="src\backend\AutoDiscovery.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="src\backend\CandidateLiveResearch.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="src\backend\dumper\dumper.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="src\backend\dumper\pattern.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="src\backend\dumper\win_memory.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="src\backend\process\ModuleLoader.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="src\backend\process\ProcessObserver.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="..\Shared\Windows\Support.cpp"><Filter>Source Files</Filter></ClCompile>
@@ -22,6 +27,12 @@
     <ClInclude Include="src\ConsoleControlState.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="src\backend\BackendMain.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="src\backend\Cs2Development.h"><Filter>Source Files</Filter></ClInclude>
+    <ClInclude Include="src\backend\AutoDiscovery.h"><Filter>Source Files</Filter></ClInclude>
+    <ClInclude Include="src\backend\CandidateLiveResearch.h"><Filter>Source Files</Filter></ClInclude>
+    <ClInclude Include="src\backend\dumper\dumper.hpp"><Filter>Source Files</Filter></ClInclude>
+    <ClInclude Include="src\backend\dumper\json.hpp"><Filter>Source Files</Filter></ClInclude>
+    <ClInclude Include="src\backend\dumper\pattern.hpp"><Filter>Source Files</Filter></ClInclude>
+    <ClInclude Include="src\backend\dumper\win_memory.hpp"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="src\backend\diagnostics\Console.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="src\backend\process\ModuleLoader.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="src\backend\process\ProcessObserver.h"><Filter>Source Files</Filter></ClInclude>
