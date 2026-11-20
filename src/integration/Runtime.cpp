@@ -78,7 +78,7 @@ struct Runtime {
     FluxBootstrapV2 request;
     flux::win::Logger log;
     flux::win::UniqueHandle stop,worker,rendererEvent,frameEvent,stoppedEvent,failedEvent;
-    std::atomic<unsigned> calls{0};std::atomic<bool> stopping{false},firstFrame{false};
+    std::atomic<unsigned> calls{0};std::atomic<bool> stopping{false},firstFrame{false},rendererEverReady{false};
     std::mutex renderMutex;
     FluxApiV1 api{};FluxHandle session=nullptr;DWORD renderThread=0;
     IDXGISwapChain* chainIdentity=nullptr;
@@ -189,6 +189,7 @@ struct Runtime {
             chainIdentity=chain;
             log.write("renderer initialized; cached DXGI device/RTV and isolated D3D11.1 state");
             signal(rendererEvent.get());
+            rendererEverReady.store(true, std::memory_order_release); // Rendering may be intentionally hidden.
         }
         input();if(stopping.load())return false;
         FluxStateV1 menu{};menu.struct_size=sizeof(menu);check(api.get_state(session,&menu),"menu visibility");
@@ -282,7 +283,13 @@ struct Runtime {
             checkHook(MH_EnableHook(MH_ALL_HOOKS),"enable DXGI callbacks");
             log.write("DXGI callbacks installed; waiting for matching window/device; no VTable changed");
             const auto start=GetTickCount64();
-            while(WaitForSingleObject(stop.get(),100)==WAIT_TIMEOUT){if(!firstFrame.load()&&GetTickCount64()-start>30000)throw std::runtime_error("no confirmed menu frame within 30 seconds");}
+            while(WaitForSingleObject(stop.get(),100)==WAIT_TIMEOUT){
+                // Renderer setup must complete, but an invisible menu and disabled Box
+                // legitimately submit no overlay frames. Do not kill a healthy DLL.
+                if(!rendererEverReady.load(std::memory_order_acquire) &&
+                   GetTickCount64()-start>30000)
+                    throw std::runtime_error("no confirmed DX11 renderer within 30 seconds");
+            }
         }catch(const std::exception& e){fail(e.what());}catch(...){fail("unknown integration setup failure");}
         stopping=true;
         if(hooksInitialized){

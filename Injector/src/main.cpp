@@ -17,7 +17,7 @@
 
 namespace {
 constexpr wchar_t kClass[] = L"FluxAutomaticInjectorV0259";
-constexpr wchar_t kVersion[] = L"v0.2.59";
+constexpr wchar_t kVersion[] = L"v0.2.59.1";
 constexpr int kClientW = 398;
 constexpr int kClientH = 383;
 constexpr UINT_PTR kStatusTimer = 1;

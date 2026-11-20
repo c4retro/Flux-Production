@@ -1,16 +1,16 @@
 {
-  "checkpoint": "FLUX v0.2.59 owner-approved separate Injector and FLUX Research GUIs",
-  "note": "New Injector auto-wait status interface and existing approved Research console moved without changing DLL rendering; old v0.2.58 source preserved separately.",
+  "checkpoint": "FLUX v0.2.59.1: preserve approved Injector/Research GUIs and restore CS2 focus after Scan & Probe",
+  "note": "Identical GUI layout and styling; one-shot return to game on scan start, correct injector status and runtime renderer readiness guard.",
   "files": {
     "Flux_DLL/src/menu/MenuLayout.cpp": "032947c0dc06770c6261bac0b5f3fd9602d841978a5d8508ff198dc91288bbbb",
     "Flux_DLL/src/menu/MenuLayout.h": "00df22747946d6314417317f71241d59e58f50ee0d8c7c55d00df957b1ed40c7",
     "Flux_DLL/src/renderer/Dx11Renderer.cpp": "2e0da24d2e7050237302801ad9858dc3559e5dce233a363eacf63021797adf33",
     "Flux_DLL/src/renderer/Dx11Renderer.h": "e41cb9a5c5e27f34ec38c787e3b4cdd25333a7c0b5d17800c9078001698d41ae",
-    "Injector/src/main.cpp": "cacdfd22da1fb5645559fed74fa4e53a67ae40b4c44da24960b42d9637776e5c",
+    "Injector/src/main.cpp": "d2147734c32669debe0d6c7842975a19e1d071bfdfe7717647ab6c4ddabe9366",
     "Injector/resources/Flux.rc": "ec94fcb78b4e2f9dff2334ad678e02e46a6c290a0f203f9fc97c3597b6d66113",
     "Injector/resources/Flux.ico": "10a46fe9df03d17265be82c3d69f922f7e8493057b5e52a5908b34807930a94d",
     "Injector/resources/FluxLogo.png": "aa47a052a3c3442ef9828bce2fd1aeee847c565583e838706d628395df54cd8d",
-    "FLUX_Research/src/main.cpp": "d7397a076646dd0d54a5ada04dc215d2d8ad08e4534763d5d60ee665cd678329",
+    "FLUX_Research/src/main.cpp": "0baba8c3eb92a4769dd62cccc9eaa382fb6f4f23d242856891de46db65c75ab3",
     "FLUX_Research/resources/Flux.rc": "ec94fcb78b4e2f9dff2334ad678e02e46a6c290a0f203f9fc97c3597b6d66113",
     "FLUX_Research/resources/Flux.ico": "10a46fe9df03d17265be82c3d69f922f7e8493057b5e52a5908b34807930a94d",
     "FLUX_Research/resources/FluxLogo.png": "aa47a052a3c3442ef9828bce2fd1aeee847c565583e838706d628395df54cd8d"

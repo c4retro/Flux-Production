@@ -5,6 +5,7 @@
 // WIN32_LEAN_AND_MEAN and NOMINMAX are already defined in Flux.Common.props.
 #include "ConsoleControlState.h"
 #include "backend/BackendMain.h"
+#include "backend/process/ProcessObserver.h"
 #include <windows.h>
 #include <windowsx.h> // GET_X_LPARAM / GET_Y_LPARAM for custom dark scrollbar dragging
 #include <shellapi.h> // CommandLineToArgvW for hidden worker-mode dispatch
@@ -46,7 +47,7 @@ using flux::launcher::RunMode;
 constexpr wchar_t kMainClass[] = L"FluxResearchHiddenHostV0259";
 constexpr wchar_t kConsoleClass[] = L"FluxResearchV0259";
 constexpr wchar_t kScrollClass[] = L"FluxConsoleDarkScrollbarV0241";
-constexpr wchar_t kVersion[] = L"v0.2.59";
+constexpr wchar_t kVersion[] = L"v0.2.59.1";
 constexpr int kMainClientW = 398;
 constexpr int kMainClientH = 436;
 constexpr int kConsoleClientW = 568;
@@ -600,6 +601,31 @@ const wchar_t* modeName(RunMode mode) {
     }
 }
 
+// Only once when the user explicitly clicks Scan & Probe. Never steal focus
+// repeatedly while collecting samples, and never read global menu keystrokes.
+bool returnFocusToCs2AfterScanClick() noexcept {
+    try {
+        const auto games = observeCs2();
+        if (games.size() != 1 || !games.front().visibleWindow) return false;
+        struct GameWindow { DWORD pid; HWND best = nullptr; std::int64_t area = 0; } game{games.front().pid};
+        EnumWindows([](HWND hwnd, LPARAM param) -> BOOL {
+            auto& found = *reinterpret_cast<GameWindow*>(param);
+            DWORD ownerPid = 0;
+            GetWindowThreadProcessId(hwnd, &ownerPid);
+            RECT client{};
+            if (ownerPid == found.pid && IsWindowVisible(hwnd) &&
+                GetWindow(hwnd, GW_OWNER) == nullptr && GetClientRect(hwnd, &client)) {
+                const auto area = static_cast<std::int64_t>(client.right) * client.bottom;
+                if (area > found.area) { found.area = area; found.best = hwnd; }
+            }
+            return TRUE;
+        }, reinterpret_cast<LPARAM>(&game));
+        if (!game.best) return false;
+        if (GetForegroundWindow() == game.best) return true;
+        return SetForegroundWindow(game.best) != 0;
+    } catch (...) { return false; } // Auto-scan must not depend on focus transfer.
+}
+
 bool startBackend(RunMode mode) {
     // The atomic lock and disabled buttons both prevent overlap, including
     // keyboard activation or a queued BN_CLICKED while another task is running.
@@ -684,6 +710,11 @@ bool startBackend(RunMode mode) {
     updateControls();
     if (gConsole) InvalidateRect(gConsole, nullptr, FALSE);
     gReader = std::thread(readBackend, readPipe, child.hProcess);
+    if (mode == RunMode::ScanProbe) {
+        postOutput(L"[FLUX] Scan & Probe runs in the background. Insert only works while CS2 has focus.\r\n");
+        if (!returnFocusToCs2AfterScanClick())
+            postOutput(L"[FLUX] Switch to CS2 (Alt+Tab), release Insert, then press Insert again.\r\n");
+    }
     return true;
 }
 

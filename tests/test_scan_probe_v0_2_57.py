@@ -15,7 +15,7 @@ assert 'kDiagnosisId' not in ui and 'kProbeId' not in ui
 assert 'gScanProbeButton, gStopButton, gClearButton, gCopyButton' in ui
 assert 'const int width = (area.right - 2 * margin - 3 * gap) / 4;' in ui
 assert 'constexpr int width = (area.right - 2 * margin - 3 * gap) / 4;' not in ui
-assert 'constexpr wchar_t kVersion[] = L"v0.2.59";' in ui
+assert 'constexpr wchar_t kVersion[] = L"v0.2.59.1";' in ui
 assert 'RunMode::ScanProbe' in ui and '--scan-probe-cs2' in ui
 assert 'SetEvent(gStopEvent)' in ui
 assert 'scanProbe = false' in backend

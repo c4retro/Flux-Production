@@ -155,8 +155,9 @@ void injectOnce(DWORD pid, HANDLE stop, const std::filesystem::path& output,
     }
     if (!stopped(stop)) {
         emit(log, onStatus,
-             rendererReady ? L"FLUX loaded. Awaiting menu frame..." : L"FLUX loaded. Check game renderer...",
-             "No first-frame signal within 12 seconds; no second injection attempted");
+             rendererReady ? L"FLUX ready. Press Insert in CS2." : L"FLUX loaded. Check game renderer...",
+             rendererReady ? "Renderer ready; overlay frame may be absent while menu and Box are hidden" :
+                             "Renderer not yet confirmed within 12 seconds; no second injection attempted");
     }
 }
 }

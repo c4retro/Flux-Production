@@ -44,6 +44,6 @@ assert 'SendInput(' not in probe and 'WriteProcessMemory(' not in probe
 ui=json.loads((root/'docs/UI_LOCK_SHA256.json').read_text())
 for path,hashval in ui['files'].items():
     assert hashlib.sha256((root/path).read_bytes()).hexdigest()==hashval,path
-assert 'constexpr wchar_t kVersion[] = L"v0.2.59"' in (root/'FLUX_Research/src/main.cpp').read_text()
+assert 'constexpr wchar_t kVersion[] = L"v0.2.59.1"' in (root/'FLUX_Research/src/main.cpp').read_text()
 assert 'VERSION 0.2.59' in (root/'FLUX_Research/src/backend/diagnostics/Console.h').read_text()
 print('PASS build 26798866 pinned research, 49 unchanged/14 changed/2 missing candidates, runtime guards, unified reports, UI integrity')
