@@ -1,5 +1,6 @@
 #include "Cs2Development.h"
 #include "AutoDiscovery.h"
+#include "ResearchCandidateReport.h"
 #include "process/ProcessObserver.h"
 #include "src/game/WindowsGameContext.h"
 #include "src/game/OffsetManager.h"
@@ -101,6 +102,7 @@ int cs2Development(bool allowLoad,bool scanSignatures,flux::win::Logger& log,Can
             status(log,"[i] "+m.name+" SHA256: "+m.sha256,Tone::Muted);
     }
     const auto directory=flux::win::moduleDirectory();OffsetProfile profile;std::string why;
+    report["research_candidate_profile"]=reportResearchCandidate(directory,installed.version,log);
     bool legacyProfileMismatch=false;
     WindowsReadOnlyMemory memory(pid);const GameContext context{installed.version,&memory};
     if(loadOffsets(directory/L"offsets.json",profile,why)){
@@ -174,6 +176,14 @@ int cs2Development(bool allowLoad,bool scanSignatures,flux::win::Logger& log,Can
         }
     }else{status(log,"[!] Offset configuration unavailable/rejected: "+why+". No offset will be used.",Tone::Error);report["offset_error"]=why;legacyProfileMismatch=true;}
     const auto reportDirectory=flux::win::moduleDirectory()/L"reports";std::filesystem::create_directories(reportDirectory);
+    const auto reportPath=reportDirectory/(L"cs2-"+std::to_wstring(pid)+L".json");
+    const auto saveReport=[&] {
+        std::ofstream out(reportPath,std::ios::binary|std::ios::trunc);
+        out<<report.dump(2)<<'\n';
+        if(!out)throw std::runtime_error("cannot save read-only diagnostics report");
+    };
+    // Save this run before automatic discovery embeds the diagnostic snapshot.
+    saveReport();
     // Research-only compatibility snapshot; no module loading is linked here.
     if(!allowLoad && autoDiscoverOnMismatch && moduleInventoryReady && legacyProfileMismatch) {
         OffsetProfile prior;std::string priorWhy;
@@ -185,8 +195,7 @@ int cs2Development(bool allowLoad,bool scanSignatures,flux::win::Logger& log,Can
                 nlohmann::json(flux::win::utf8(recovery.summaryPath.wstring()))},
             {"gameplay_offsets_updated",false}};
     }
-    const auto reportPath=reportDirectory/(L"cs2-"+std::to_wstring(pid)+L".json");
-    {std::ofstream out(reportPath,std::ios::binary|std::ios::trunc);out<<report.dump(2)<<'\n';if(!out)throw std::runtime_error("cannot save read-only diagnostics report");}
+    saveReport();
     status(log,"[i] Diagnostic JSON: "+flux::win::utf8(reportPath.wstring()),Tone::Muted);
     return moduleInventoryReady ? 0 : 3;
 }
