@@ -55,6 +55,7 @@
     <ClInclude Include="src\ConsoleControlState.h" />
     <ClInclude Include="src\backend\BackendMain.h" />
     <ClInclude Include="src\backend\Cs2Development.h" />
+    <ClInclude Include="src\backend\ResearchCandidateReport.h" />
     <ClInclude Include="src\backend\AutoDiscovery.h" />
     <ClInclude Include="src\backend\CandidateLiveResearch.h" />
     <ClInclude Include="src\backend\dumper\dumper.hpp" />
@@ -86,6 +87,7 @@
   </ItemGroup>
   <Target Name="CopyInitialOffsetProfile" AfterTargets="Build">
     <Copy SourceFiles="$(FluxRoot)offsets.json" DestinationFiles="$(OutDir)offsets.json" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(FluxRoot)docs\research\offsets-build26879581-20261128-candidate.json" DestinationFiles="$(OutDir)research-candidate.json" SkipUnchangedFiles="true" />
   </Target>
   <Target Name="CopyFluxResearchArtwork" AfterTargets="Build">
     <ItemGroup>
