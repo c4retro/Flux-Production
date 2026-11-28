@@ -45,3 +45,10 @@ existing diagnostic path.
 
 Rollback: retain or return to the review checkpoint `4b02a1f78df46f969192469738b200dfed4efa79`
 or the unchanged original source branch. Do not merge into main before review.
+
+## Owner-reported Windows build checkpoint — 2026-11-28, 4:19 PM
+
+- Visual Studio solution build, Debug | x64: **PASS** (3 succeeded, 0 failed, 0 up-to-date, 0 skipped; 17.562 seconds).
+- Flux_DLL, FLUX_Research and Injector each produced the expected binary in the review-branch-named local directory.
+- Source: owner-provided build output. The exact local commit and binary hashes were not independently verified.
+- Native application behavior and standalone research-candidate reporting remain pending; successful compilation alone does not establish runtime compatibility.
