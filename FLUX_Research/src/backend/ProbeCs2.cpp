@@ -2,6 +2,7 @@
 // normal DLL loader and never writes to the observed process.
 #include "Cs2Development.h"
 #include "AutoDiscovery.h"
+#include "ResearchCandidateReport.h"
 #include "process/ProcessObserver.h"
 #include "src/game/WindowsGameContext.h"
 #include "src/game/OffsetManager.h"
@@ -139,6 +140,7 @@ int probeCs2(flux::win::Logger& log,Cancellation& cancel,bool interactiveProbe) 
         {"read_only",true},{"offset_reads_allowed",offsetReadsAllowed},
         {"sample_period_ms",1000},{"local_link_diagnostics_schema","local-link-v1"},
         {"evidence_status","research_only_not_runtime_verified"}};
+    session["research_candidate_profile"]=reportResearchCandidate(flux::win::moduleDirectory(),installed.version,log);
     out<<session.dump()<<'\n';
     if(!out)throw std::runtime_error("probe session JSONL write failed");
     // Scan & Probe remains a single continuous interactive workflow even
@@ -166,6 +168,9 @@ int probeCs2(flux::win::Logger& log,Cancellation& cancel,bool interactiveProbe) 
         const std::string reason=!module||!engineModule?"module_inventory_missing":
             !fingerprintsMatch?"cs2_build_or_dll_fingerprint_changed":
             !profileLoaded?"offset_profile_unavailable":"offset_profile_mismatch";
+        status(log,"[!] Active legacy profile blocked: "+reason+"; installed="+
+            installed.version.steamBuildId+" expected="+std::string(research::kProbeSteamBuild)+
+            ". Separate candidate metadata does not authorize runtime reads.",Tone::Warning);
         const nlohmann::json incompatible={{"type","compatibility"},{"utc",utcStamp()},
             {"status","stale_profile_blocked_candidate_research_only"},{"reason",reason},
             {"new_fingerprint_captured",true},
