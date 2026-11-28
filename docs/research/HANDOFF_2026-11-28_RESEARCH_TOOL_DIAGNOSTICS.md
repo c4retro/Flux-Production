@@ -52,3 +52,12 @@ or the unchanged original source branch. Do not merge into main before review.
 - Flux_DLL, FLUX_Research and Injector each produced the expected binary in the review-branch-named local directory.
 - Source: owner-provided build output. The exact local commit and binary hashes were not independently verified.
 - Native application behavior and standalone research-candidate reporting remain pending; successful compilation alone does not establish runtime compatibility.
+
+## Owner-supplied research diagnostics checkpoint — 2026-11-28
+
+Reviewed the supplied reports.zip locally (raw reports not committed). Diagnosis and Probe both identify installed Steam build 26879581 and report the separate candidate profile as `fingerprint_match`, with 63 populated entries and two missing entries. The prior configuration parse error is absent. The consolidated recovery report embeds the current Diagnosis snapshot, and reports `candidate_capture_complete` with 33 signature candidates. Both tools report the legacy active profile as stale or blocked, as intended. Candidate metadata remains explicitly `metadata_only: true` and `runtime_approved: false`.
+
+- Research diagnostics and report packaging: **PASS**, based on supplied native execution reports.
+- Runtime compatibility and independent semantic verification: **NOT ESTABLISHED**.
+- Active profile, shared guard, gameplay source and approved UI: unchanged.
+- No raw local process reports or binaries added to Git. Exact local executable hashes were not independently verified.
