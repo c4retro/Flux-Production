@@ -26,6 +26,7 @@
     <ClInclude Include="src\ConsoleControlState.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="src\backend\BackendMain.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="src\backend\Cs2Development.h"><Filter>Source Files</Filter></ClInclude>
+    <ClInclude Include="src\backend\ResearchCandidateReport.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="src\backend\AutoDiscovery.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="src\backend\CandidateLiveResearch.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="src\backend\dumper\dumper.hpp"><Filter>Source Files</Filter></ClInclude>
