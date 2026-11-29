@@ -79,7 +79,9 @@ ExperimentalEsp::ExperimentalEsp(const std::filesystem::path& path) noexcept {
     try {
         game::OffsetProfile profile;
         std::string error;
-        if(!game::loadOffsets(path,profile,error))return;
+        if(!game::loadOffsets(path,profile,error) ||
+           profile.profileId!=game::research::kProbeProfileId)return;
+        expectedVersion_=profile.expectedVersion;
         auto get=[&](const char* name,game::OffsetKind kind)->std::uint64_t {
             for(const auto& o:profile.offsets)
                 if(o.name==name&&o.kind==kind&&o.value)return *o.value;
@@ -106,7 +108,9 @@ void ExperimentalEsp::initialize() noexcept {
         const auto installed=game::inspectInstalledGame(GetCurrentProcessId());
         const auto* client=installed.version.module("client.dll");
         const auto* engine=installed.version.module("engine2.dll");
+        std::string compatibilityReason;
         if(!client||!engine||
+           game::compareVersions(expectedVersion_,installed.version,compatibilityReason)!=game::Compatibility::Exact||
            !game::research::probeFingerprintMatches(installed.version.steamBuildId,
                                                      client->sha256,engine->sha256)||
            !game::userAddress(client->base,static_cast<std::size_t>(client->imageSize))) {

@@ -34,7 +34,7 @@ assert 'std::optional<ProbeAimGeometry> probeAimGeometry' in geometry
 assert 'std::remainder(yaw,360.0)' in geometry
 assert 'ProbeAimDiagnostics.h' in project
 profile=json.loads((root/'offsets.json').read_text())
-assert profile['game_version']['steam_build_id']=='26798866'
+assert profile['game_version']['steam_build_id']=='26879581'
 bone=next(x for x in profile['offsets'] if x['name']=='CModelState.bone_array')
 assert bone['value'] is None and bone['verification_status']=='missing'
 for path in ['Flux_DLL/src/features/esp/ExperimentalEsp.cpp',

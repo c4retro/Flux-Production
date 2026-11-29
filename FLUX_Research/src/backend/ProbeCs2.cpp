@@ -101,9 +101,10 @@ int probeCs2(flux::win::Logger& log,Cancellation& cancel,bool interactiveProbe) 
     const bool fingerprintsMatch=module && engineModule &&
         research::probeFingerprintMatches(installed.version.steamBuildId,
             module->sha256,engineModule->sha256);
+    std::string profileCompatibilityReason;
     const bool profileMatches=profileLoaded &&
-        profile.expectedVersion.steamBuildId==research::kProbeSteamBuild &&
-        profile.profileId=="flux-native-user-research-20261120-build26798866";
+        profile.profileId==research::kProbeProfileId &&
+        compareVersions(profile.expectedVersion,installed.version,profileCompatibilityReason)==Compatibility::Exact;
     const bool offsetReadsAllowed=fingerprintsMatch && profileMatches;
     nlohmann::json moduleInventory=nlohmann::json::array();
     for(const auto& m:installed.version.modules)

@@ -10,11 +10,11 @@
 
 namespace flux {
 namespace {
-// Refreshed read-only candidates from the 2026-11-20 user capture.
+// Refreshed read-only candidates from the 2026-11-28 user capture.
 // Fingerprints are pinned in ProbeBuildGate.h; unexpected builds fail closed.
-constexpr std::uint64_t kLocalPawnRva = 0x2557AB8;
-constexpr std::uint64_t kLocalControllerRva = 0x252F300;
-constexpr std::uint64_t kEntityListRva = 0x270D5B0;
+constexpr std::uint64_t kLocalPawnRva = 0x255EAB8;
+constexpr std::uint64_t kLocalControllerRva = 0x2536300;
+constexpr std::uint64_t kEntityListRva = 0x27145B0;
 constexpr std::uint64_t kPawnHandleField = 0x92C;
 constexpr std::uint64_t kHealthField = 0x34C;
 constexpr std::uint64_t kLifeStateField = 0x354;

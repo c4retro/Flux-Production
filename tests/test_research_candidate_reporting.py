@@ -15,7 +15,10 @@ candidate_path = "docs/research/offsets-build26879581-20261128-candidate.json"
 candidate = json.loads(read(candidate_path))
 active = json.loads(read("offsets.json"))
 assert candidate["game_version"]["steam_build_id"] == "26879581"
-assert active["game_version"]["steam_build_id"] == "26798866"
+assert active["game_version"]["steam_build_id"] == "26879581"
+assert active["profile_id"] != candidate["profile_id"]
+assert [(x["name"], x["value"], x["verification_status"]) for x in active["offsets"]] == [(x["name"], x["value"], x["verification_status"]) for x in candidate["offsets"]]
+assert all(x["verified_at"] is None and x["verification_evidence"] is None for x in active["offsets"])
 assert len(candidate["offsets"]) == 65
 assert sum(e["verification_status"] == "unverified" for e in candidate["offsets"]) == 63
 assert sum(e["verification_status"] == "missing" for e in candidate["offsets"]) == 2
@@ -43,11 +46,12 @@ assert diagnosis.index("    saveReport();") < diagnosis.index("const auto recove
 assert 'const bool offsetReadsAllowed=fingerprintsMatch && profileMatches;' in probe
 assert 'Active legacy profile blocked:' in probe
 
-base = "d2943b9375bae65032d28ad94ba538b00adbfd13"
-protected = ["offsets.json", "src/game/ProbeBuildGate.h",
-             "Flux_DLL/src/features/esp/ExperimentalEsp.cpp",
-             "src/integration/BunnyHopRuntime.cpp",
-             "docs/UI_LOCK_SHA256.json"]
+base = "0bafac456344cc7dad3b74575632cb3569faaf48"
+# Experimental compatibility checkpoint deliberately changes the active profile
+# and build pins. The archive, research metadata boundary, injection mechanism,
+# and approved UI remain protected against changes.
+protected = [candidate_path, "FLUX_Research/src/backend/ResearchCandidateReport.h",
+             "Injector/src/process/ModuleLoader.cpp", "docs/UI_LOCK_SHA256.json"]
 protected += list(json.loads(read("docs/UI_LOCK_SHA256.json"))["files"])
 for path in dict.fromkeys(protected):
     old = subprocess.check_output(["git", "show", f"{base}:{path}"], cwd=root)
@@ -57,4 +61,4 @@ for path in dict.fromkeys(protected):
     if Path(path).suffix.lower() not in (".png", ".ico"):
         old, new = old.replace(b"\r\n", b"\n"), new.replace(b"\r\n", b"\n")
     assert old == new, f"protected file changed: {path}"
-print("PASS separate candidate metadata, project packaging, snapshot ordering, legacy guard and protected source/UI")
+print("PASS separate candidate metadata, project packaging, snapshot ordering, exact guard and protected archive/UI")

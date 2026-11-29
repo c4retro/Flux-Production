@@ -110,24 +110,24 @@ std::pair<int,int> runGameTests(){
         require(loadOffsets(config(),profile,error),error.c_str());
         require(profile.offsets.size()==65 && profile.signatures.size()==3,
                 "research inventory count mismatch");
-        require(!profile.sourceBuildNumber && profile.expectedVersion.steamBuildId=="26798866",
+        require(!profile.sourceBuildNumber && profile.expectedVersion.steamBuildId=="26879581",
                 "installed research baseline is stale");
         const auto* client=profile.expectedVersion.module("client.dll");
         const auto* engine=profile.expectedVersion.module("engine2.dll");
         require(client && engine &&
             client->sha256==research::kProbeClientSha256 &&
             engine->sha256==research::kProbeEngineSha256 &&
-            client->imageSize==43573248 && engine->imageSize==10526720,
+            client->imageSize==43606016 && engine->imageSize==10526720,
             "expected game module fingerprints not bound to captured version");
         OffsetManager manager(profile);GameContext unknown;
-        unknown.version.steamBuildId="26798866";
+        unknown.version.steamBuildId="26879581";
         std::string why;
         require(compareVersions(profile.expectedVersion,unknown.version,why)==Compatibility::Unsupported,
                 "missing runtime module fingerprints accepted");
         int missing=0;
         for(const auto& d:profile.offsets){
             require(d.claimedStatus!="verified" && d.verifiedDate.empty() &&
-                    d.sourceRevision=="user-integrated-auto-recovery-2026-11-20-build26798866",
+                    d.sourceRevision=="user-local-dump-2026-11-28T20:27:46Z",
                     "candidate improperly promoted or provenance lost");
             const auto r=manager.inspect(d.name,unknown);
             require(!r.address && !manager.validatedAddress(d.name,unknown),
@@ -140,15 +140,15 @@ std::pair<int,int> runGameTests(){
     });
     test("user_integrated_research_candidates_current_build_only",[]{
         using namespace flux::game::research;
-        require(kProbeSteamBuild=="26798866" &&
-            kProbeClientSha256=="07103341bc9e0ae2c596b2929075c5094cb397d7e370ea00986c720ed72414e1" &&
-            kProbeEngineSha256=="edb6ab58c84727ce6f1ec0edbffd8155c16bebeb4ec641449a7eab5d83dfea0e",
-            "guard does not match user 2026-11-20 diagnostic evidence");
-        require(!probeFingerprintMatches("26772654",kProbeClientSha256,kProbeEngineSha256),
+        require(kProbeSteamBuild=="26879581" &&
+            kProbeClientSha256=="afe9cf1ffd9770831bedb0e6fc51e3f217b77358b8b537539ba1a1cd38502493" &&
+            kProbeEngineSha256=="c525a3f56b3eb6be6de5efaeb4fed753c11689cc60cf7eb3bfa6e38730611c74",
+            "guard does not match user 2026-11-28 diagnostic evidence");
+        require(!probeFingerprintMatches("26798866",kProbeClientSha256,kProbeEngineSha256),
             "previous build accepted by current research guard");
         OffsetProfile profile;std::string error;
         require(loadOffsets(config(),profile,error),error.c_str());
-        require(profile.profileId=="flux-native-user-research-20261120-build26798866",
+        require(profile.profileId=="flux-experimental-local-dump-20261128-build26879581-unverified",
                 "unexpected research profile ID");
         auto candidate=[&](std::string_view name){
             const auto it=std::find_if(profile.offsets.begin(),profile.offsets.end(),
@@ -156,12 +156,12 @@ std::pair<int,int> runGameTests(){
             require(it!=profile.offsets.end(),"expected native candidate missing");
             return *it;
         };
-        require(candidate("dwGameRules").value==0x25573f8 &&
-                candidate("dwSensitivity").value==0x2554bc8 &&
-                candidate("dwEntityList").value==0x270d5b0 &&
-                candidate("dwLocalPlayerPawn").value==0x2557ab8 &&
-                candidate("dwLocalPlayerController").value==0x252f300 &&
-                candidate("dwViewMatrix").value==0x255d3d0,
+        require(candidate("dwGameRules").value==0x255e3f8 &&
+                candidate("dwSensitivity").value==0x255bbc8 &&
+                candidate("dwEntityList").value==0x27145b0 &&
+                candidate("dwLocalPlayerPawn").value==0x255eab8 &&
+                candidate("dwLocalPlayerController").value==0x2536300 &&
+                candidate("dwViewMatrix").value==0x25643d0,
                 "new-build native scan did not update expected candidate RVAs");
         require(candidate("C_BaseEntity.m_fFlags").value==0x3f4 &&
                 candidate("C_BaseEntity.m_iHealth").value==0x34c,

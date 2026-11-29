@@ -3,6 +3,7 @@
 // DX11 renders geometry; it does not supply CS2 player/entity state.
 // Expensive disk/module fingerprint validation happens once off the render thread.
 #include "Flux_DLL/src/menu/MenuLayout.h"
+#include "src/game/GameVersion.h"
 #include <atomic>
 #include <cstdint>
 #include <filesystem>
@@ -23,6 +24,7 @@ private:
         std::uint64_t localPawn=0, localController=0, list=0, matrix=0;
         std::uint64_t health=0, team=0, pawnHandle=0, scene=0, origin=0;
     } o_;
+    game::GameVersion expectedVersion_;
     enum class Init : std::uint8_t { NoOffsets, Idle, Starting, Ready, Rejected };
     void initialize() noexcept;
     std::vector<DrawCommand> drawLive(std::uint32_t width, std::uint32_t height,
