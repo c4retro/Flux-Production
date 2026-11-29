@@ -1,5 +1,13 @@
 # FLUX v0.2.54 | Two-project build structure (experimental)
 
+## Intended use — private LAN only
+
+The repository owner has explicitly stated (November 29, 2026) that FLUX is intended exclusively for private, non-VAC Counter-Strike 2 LAN sessions with a small group of friends. It is not intended for online play, public matchmaking, or VAC-protected servers.
+
+Do not develop or request anti-cheat bypass, evasion, or concealment. Preserve existing build and fingerprint compatibility checks. Keep this intended-use boundary in future development handoffs and documentation.
+
+This is the owner's declared project scope, not a claim that the software technically enforces LAN-only use.
+
 **Current source arrangement**: open `FLUX.sln` in Visual Studio 2026 and build
 **Debug | x64**. The only Visual Studio projects are `Flux_DLL` (produces
 `flux.dll`) and `Flux_Launcher_GUI` (produces `FluxLauncher.exe`). The native
