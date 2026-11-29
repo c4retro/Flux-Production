@@ -6,6 +6,8 @@ The repository owner has explicitly stated (November 29, 2026) that FLUX is inte
 
 Do not develop or request anti-cheat bypass, evasion, or concealment. Preserve existing build and fingerprint compatibility checks. Keep this intended-use boundary in future development handoffs and documentation.
 
+The owner's longer-term educational goal is to learn about game security and develop defensive anti-cheat technology. The research group consists of three people, including the owner. Source code, binaries, and research material are intended to remain within this group and must not be shared outside it. The owner has expressly stated that anti-cheat bypass is neither desired nor needed.
+
 This is the owner's declared project scope, not a claim that the software technically enforces LAN-only use.
 
 - Continue the **existing** Windows Visual Studio 2026 C++20 codebase. Never rebuild from scratch.
