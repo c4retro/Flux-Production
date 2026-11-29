@@ -1,5 +1,13 @@
 # FLUX source preservation contract · current v0.2.48
 
+## Intended use — private LAN only
+
+The repository owner has explicitly stated (November 29, 2026) that FLUX is intended exclusively for private, non-VAC Counter-Strike 2 LAN sessions with a small group of friends. It is not intended for online play, public matchmaking, or VAC-protected servers.
+
+Do not develop or request anti-cheat bypass, evasion, or concealment. Preserve existing build and fingerprint compatibility checks. Keep this intended-use boundary in future development handoffs and documentation.
+
+This is the owner's declared project scope, not a claim that the software technically enforces LAN-only use.
+
 - Continue the **existing** Windows Visual Studio 2026 C++20 codebase. Never rebuild from scratch.
 - User approved the **exact in-game menu style and launcher appearance** on Nov 19, 2026.
   Do not redesign them, change colors/layout/nav aesthetics, or replace assets unless the owner explicitly requests it.
