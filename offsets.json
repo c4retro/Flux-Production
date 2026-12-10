@@ -203,6 +203,60 @@
       "verification_evidence": null
     },
     {
+      "name": "CCSPlayerController.m_bControllingBot",
+      "module": "client.dll",
+      "structure": "CCSPlayerController",
+      "kind": "field_offset",
+      "data_type": "uint8",
+      "value": "0x920",
+      "source": {
+        "url": "https://github.com/c4retro/Cs2Dumper",
+        "revision": "user-local-dump-2026-11-28T20:27:46Z",
+        "method": "User-supplied read-only schema extraction; generated-profile feature dependency",
+        "retrieved_at": "2026-11-28"
+      },
+      "compatibility_note": "Experimental private LAN build 26879581 candidate, pinned to observed client/engine fingerprints. Independent semantic verification remains pending; this branch is for controlled compatibility testing, not a verified release.",
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_evidence": null
+    },
+    {
+      "name": "CCSPlayerController.m_bPawnIsAlive",
+      "module": "client.dll",
+      "structure": "CCSPlayerController",
+      "kind": "field_offset",
+      "data_type": "uint8",
+      "value": "0x934",
+      "source": {
+        "url": "https://github.com/c4retro/Cs2Dumper",
+        "revision": "user-local-dump-2026-11-28T20:27:46Z",
+        "method": "User-supplied read-only schema extraction; generated-profile feature dependency",
+        "retrieved_at": "2026-11-28"
+      },
+      "compatibility_note": "Experimental private LAN build 26879581 candidate, pinned to observed client/engine fingerprints. Independent semantic verification remains pending; this branch is for controlled compatibility testing, not a verified release.",
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_evidence": null
+    },
+    {
+      "name": "CCSPlayerController.m_hOriginalControllerOfCurrentPawn",
+      "module": "client.dll",
+      "structure": "CCSPlayerController",
+      "kind": "field_offset",
+      "data_type": "handle32",
+      "value": "0x950",
+      "source": {
+        "url": "https://github.com/c4retro/Cs2Dumper",
+        "revision": "user-local-dump-2026-11-28T20:27:46Z",
+        "method": "User-supplied read-only schema extraction; generated-profile feature dependency",
+        "retrieved_at": "2026-11-28"
+      },
+      "compatibility_note": "Experimental private LAN build 26879581 candidate, pinned to observed client/engine fingerprints. Independent semantic verification remains pending; this branch is for controlled compatibility testing, not a verified release.",
+      "verification_status": "unverified",
+      "verified_at": null,
+      "verification_evidence": null
+    },
+    {
       "name": "CBasePlayerController.m_hPawn",
       "module": "client.dll",
       "structure": "CBasePlayerController",
