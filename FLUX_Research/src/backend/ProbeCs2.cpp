@@ -208,7 +208,7 @@ int probeCs2(flux::win::Logger& log,Cancellation& cancel,bool interactiveProbe) 
         }
         return 4;
     }
-    status(log,"[i] Installed build and module hashes match the pinned RESEARCH baseline; offsets remain UNVERIFIED.",Tone::Warning);
+    status(log,"[i] Generated profile matches the installed build/module fingerprints; offsets remain UNVERIFIED.",Tone::Warning);
     auto candidate=[&](std::string_view name,OffsetKind kind,DataType type)->std::optional<std::uint64_t> {
         for (const auto& d:profile.offsets)
             if (d.name==name && d.module=="client.dll" && d.kind==kind && d.type==type)
@@ -216,7 +216,7 @@ int probeCs2(flux::win::Logger& log,Cancellation& cancel,bool interactiveProbe) 
         return std::nullopt;
     };
     struct Candidate {const char* name;OffsetKind kind;DataType type;bool moduleRva;std::uint64_t value=0;};
-    std::array<Candidate,14> fields{{
+    std::array<Candidate,17> fields{{
         {"dwLocalPlayerPawn",OffsetKind::ModuleRva,DataType::Pointer64,true},
         {"C_BaseEntity.m_iHealth",OffsetKind::FieldOffset,DataType::Int32,false},
         {"C_BaseEntity.m_iTeamNum",OffsetKind::FieldOffset,DataType::UInt8,false},
@@ -230,7 +230,10 @@ int probeCs2(flux::win::Logger& log,Cancellation& cancel,bool interactiveProbe) 
         {"dwViewMatrix",OffsetKind::ModuleRva,DataType::Matrix4x4,true},
         {"dwEntityList",OffsetKind::ModuleRva,DataType::Pointer64,true},
         {"CCSPlayerController.m_hPlayerPawn",OffsetKind::FieldOffset,DataType::Handle32,false},
-        {"CBasePlayerController.m_bIsLocalPlayerController",OffsetKind::FieldOffset,DataType::UInt8,false}
+        {"CBasePlayerController.m_bIsLocalPlayerController",OffsetKind::FieldOffset,DataType::UInt8,false},
+        {"CCSPlayerController.m_bControllingBot",OffsetKind::FieldOffset,DataType::UInt8,false},
+        {"CCSPlayerController.m_bPawnIsAlive",OffsetKind::FieldOffset,DataType::UInt8,false},
+        {"CCSPlayerController.m_hOriginalControllerOfCurrentPawn",OffsetKind::FieldOffset,DataType::Handle32,false}
     }};
     for (auto& c:fields) {
         const auto value=candidate(c.name,c.kind,c.type);
@@ -550,19 +553,19 @@ int probeCs2(flux::win::Logger& log,Cancellation& cancel,bool interactiveProbe) 
                     local["index_lookup_failure"]="local_controller_handle_read_failed";
                 }
             }
-            // Bot takeover fields are pinned-schema candidates, not current
-            // build guarantees; they remain behind the fingerprint gate.
+            // Bot takeover fields come from the same exact-build generated
+            // profile as the rest of the research candidates.
             local["controlling_bot_candidate"]=nullptr;
             local["controller_alive_candidate"]=nullptr;
             local["original_bot_controller_handle_candidate"]=nullptr;
             if(frame.controllerAvailable){
                 std::uint8_t controlling=0,alive=0;
                 std::uint32_t original=0;
-                if(readField(controller,flux::features::kControllingBotFieldCandidate,controlling)&&controlling<=1)
+                if(readField(controller,fields[14].value,controlling)&&controlling<=1)
                     local["controlling_bot_candidate"]=controlling;
-                if(readField(controller,flux::features::kControllerPawnAliveFieldCandidate,alive)&&alive<=1)
+                if(readField(controller,fields[15].value,alive)&&alive<=1)
                     local["controller_alive_candidate"]=alive;
-                if(readField(controller,flux::features::kOriginalBotControllerFieldCandidate,original))
+                if(readField(controller,fields[16].value,original))
                     local["original_bot_controller_handle_candidate"]=hexValue(original);
             }
             const auto localOutcome=flux::game::research::diagnoseLocalLink(linkEvidence);
