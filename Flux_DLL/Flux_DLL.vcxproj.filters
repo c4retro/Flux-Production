@@ -20,7 +20,7 @@
     <ClCompile Include="..\Shared\Windows\Support.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="src\features\esp\ExperimentalEsp.cpp">
+    <ClCompile Include="src\features\esp\Esp.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="src\core\FluxApi.cpp">
@@ -32,7 +32,7 @@
     <ClCompile Include="src\renderer\Dx11Renderer.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClInclude Include="src\features\esp\ExperimentalEsp.h">
+    <ClInclude Include="src\features\esp\Esp.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="src\features\FeatureInterfaces.h">
@@ -41,7 +41,7 @@
     <ClInclude Include="src\input\KeyGate.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="..\src\integration\BunnyHopRuntime.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="src\features\misc\BunnyHop.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="src\features\misc\BunnyHopDecision.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="..\src\integration\ShutdownShortcut.h">
       <Filter>Header Files</Filter>
@@ -93,7 +93,7 @@
     <ClCompile Include="..\src\game\WindowsGameContext.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="..\src\integration\BunnyHopRuntime.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="src\features\misc\BunnyHop.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="..\src\integration\Runtime.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
