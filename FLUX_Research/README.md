@@ -3,6 +3,18 @@
 A dedicated, read-only research application in the same Visual Studio solution as
 `Injector` and `Flux_DLL`. It does not load the DLL or modify CS2 memory.
 
+## Generated profile compatibility
+
+The Research probe now uses the same `offsets.json` generated-profile binding as
+the runtime features. It loads the profile beside `FluxResearch.exe` and requires
+`compareVersions(profile.expectedVersion, installed.version) == Exact`.
+
+There is no fixed November Steam build/profile-ID gate in the Research executable.
+When CS2 updates, run the native dumper, replace the canonical FLUX `offsets.json`,
+rebuild, and Scan & Probe evaluates that generated profile against the installed
+build. A matching build/fingerprint permits read-only research; it does not by
+itself semantically verify every offset.
+
 ## One Scan & Probe action
 
 Run `FluxResearch.exe` beside the compiled output in a private/offline `-insecure`
@@ -10,7 +22,7 @@ practice session. Click **Scan & Probe** and play normally; click **Stop** to
 finalize the report. The Research app performs the version/fingerprint check,
 unique signature matching, all supported Source 2 schema exports, full feature
 coverage inventory (99 target dependencies / 13 groups), and bounded gameplay
-observations. It reuses fingerprint-matched discovery output when possible.
+observations. It reuses compatible discovery output when possible.
 
 The live sampler records player/entity ownership, team, health, life state,
 movement/ground/duck state, eye/view angles, weapons, observer and bot-control
