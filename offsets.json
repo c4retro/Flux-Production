@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "profile_id": "flux-experimental-local-dump-20261128-build26879581-unverified",
+  "profile_id": "flux-generated-profile-wiring-20261209-build26879581-candidate",
   "game": "cs2",
   "platform": "windows-x64",
   "game_version": {
@@ -36,6 +36,12 @@
         "sha256": null,
         "pe_timestamp": null,
         "image_size": 7053312
+      },
+      {
+        "name": "navsystem.dll",
+        "sha256": null,
+        "pe_timestamp": null,
+        "image_size": null
       }
     ]
   },
@@ -820,32 +826,32 @@
       "structure": "CModelState",
       "kind": "field_offset",
       "data_type": "opaque",
-      "value": null,
+      "value": "0x80",
       "source": {
         "url": "https://github.com/c4retro/Cs2Dumper",
-        "revision": "user-local-dump-2026-11-28T20:27:46Z",
-        "method": "No usable candidate established by supplied data",
-        "retrieved_at": "2026-11-28"
+        "revision": "feature/feature-offset-dependencies",
+        "method": "Derived CModelState layout candidate (+0x80) gated by discovered CSkeletonInstance.m_modelState",
+        "retrieved_at": "2026-12-09"
       },
-      "compatibility_note": "Still missing on Steam build 26879581. The native dumper did not provide a validated bone-array layout or transform pointer. Do not infer a value from historical external patterns.",
-      "verification_status": "missing",
+      "compatibility_note": "Derived non-reflected bone-array candidate for the staged build. Runtime semantic proof remains required before bone-based feature use.",
+      "verification_status": "unverified",
       "verified_at": null,
       "verification_evidence": null
     },
     {
-      "name": "Navigation.navmesh",
-      "module": "client.dll",
+      "name": "Navigation.NavSystem001",
+      "module": "navsystem.dll",
       "structure": "Navigation",
-      "kind": "field_offset",
-      "data_type": "opaque",
+      "kind": "module_rva",
+      "data_type": "pointer64",
       "value": null,
       "source": {
         "url": "https://github.com/c4retro/Cs2Dumper",
-        "revision": "user-local-dump-2026-11-28T20:27:46Z",
-        "method": "No usable candidate established by supplied data",
-        "retrieved_at": "2026-11-28"
+        "revision": "feature/feature-offset-dependencies",
+        "method": "Awaiting native CreateInterface enumeration from navsystem.dll",
+        "retrieved_at": "2026-12-09"
       },
-      "compatibility_note": "Still missing on Steam build 26879581. No supported navmesh definition in the native dumper output; keep disabled.",
+      "compatibility_note": "The old Navigation.navmesh placeholder was removed. Run the native dumper to populate the real NavSystem001 interface RVA for this installed build.",
       "verification_status": "missing",
       "verified_at": null,
       "verification_evidence": null
