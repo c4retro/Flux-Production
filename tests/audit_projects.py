@@ -73,7 +73,7 @@ recovery=json.loads((root/'docs/BASELINE_v0.2.52_ESP_SHA256.json').read_text())
 for rel,expected in protected.items():
     expected=recovery.get(rel,approved.get(rel,expected))
     assert hashlib.sha256((root/rel).read_bytes()).hexdigest()==expected,rel
-for name in ['Flux_DLL/src/menu/MenuLayout.cpp','src/integration/BunnyHopRuntime.cpp','src/integration/Runtime.cpp']:
+for name in ['Flux_DLL/src/menu/MenuLayout.cpp','Flux_DLL/src/features/misc/BunnyHop.cpp','src/integration/Runtime.cpp']:
     assert (root/name).is_file()
 assert 'if(!offsetReadsAllowed)' in research_probe
 assert 'offsets.json' in (root/'Injector/Injector.vcxproj').read_text()
