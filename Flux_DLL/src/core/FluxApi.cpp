@@ -7,7 +7,7 @@
 #include "Flux_DLL/src/menu/MenuModel.h"
 #include "Flux_DLL/src/menu/MenuLayout.h"
 #include "Flux_DLL/src/renderer/Dx11Renderer.h"
-#include "Flux_DLL/src/features/esp/ExperimentalEsp.h"
+#include "Flux_DLL/src/features/esp/Esp.h"
 #include <cstdio>
 #include <memory>
 #include <algorithm>
@@ -53,13 +53,13 @@ struct Session {
     }
     std::filesystem::path profilePath(const std::string& name) const {return profilesDirectory / (name + ".json");}
     std::unique_ptr<flux::Dx11Renderer> renderer;
-    flux::ExperimentalEsp experimentalEsp;
+    flux::Esp esp;
     std::vector<flux::DrawCommand> layoutCache;
     flux::Settings layoutSettings;
     std::size_t layoutSelection = 0;
     bool layoutValid = false, layoutVisible = false, layoutSaved = false;
     Session(const std::filesystem::path& path, const std::filesystem::path& logs)
-        : store(path), experimentalEsp(path.parent_path() / L"offsets.json") {
+        : store(path), esp(path.parent_path() / L"offsets.json") {
         profilesDirectory = path.parent_path() / L"profiles";
         log.open(logs, "flux");
         std::string why;
@@ -234,7 +234,7 @@ FluxResult FLUX_CALL render(FluxHandle handle, std::uint32_t width, std::uint32_
             }
             // Preserve the existing opt-in experimental read-only box ESP.
             if (s.settings.box) {
-                auto boxes = s.experimentalEsp.draw(width, height, s.settings.espPlayers);
+                auto boxes = s.esp.draw(width, height, s.settings.espPlayers);
                 commands.insert(commands.end(), boxes.begin(), boxes.end());
             }
             s.renderer->draw(commands, width, height);
