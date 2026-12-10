@@ -58,6 +58,9 @@ assert 'FluxResearch.exe' in research_ui and '--scan-probe-cs2' in research_entr
 assert 'loadFlux(' not in research_entry and 'loadFlux(' not in research_diag
 assert 'CreateRemoteThread(' not in research_entry and 'WriteProcessMemory(' not in research_diag
 assert 'loadFlux(' not in research_probe and 'WriteProcessMemory(' not in research_probe
+assert 'ProbeBuildGate' not in research_probe
+assert 'probeFingerprintMatches' not in research_probe
+assert 'compareVersions(profile.expectedVersion,installed.version,profileCompatibilityReason)==Compatibility::Exact' in research_probe
 assert 'return launcher::probeCs2(log,cancel,true);' in research_entry
 assert 'FluxInjector' in (root/'Injector/Injector.vcxproj').read_text()
 assert 'FluxResearch' in (root/'FLUX_Research/FLUX_Research.vcxproj').read_text()
