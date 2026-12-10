@@ -107,7 +107,7 @@ inline constexpr std::array<ResearchTarget,99> kResearchTargets{{
     {"inputs_and_options","dwSensitivity","client.dll",false,false},
     {"inputs_and_options","dwSensitivity_sensitivity","client.dll",false,false},
     {"radar_and_navigation","C_CSPlayerPawn.m_entitySpottedState","client.dll",false,true},
-    {"radar_and_navigation","Navigation.navmesh","client.dll",true,true},
+    {"radar_and_navigation","Navigation.NavSystem001","navsystem.dll",true,false},
     {"world_and_objectives","dwGameRules","client.dll",false,false},
     {"world_and_objectives","dwPlantedC4","client.dll",false,false},
     {"world_and_objectives","dwWeaponC4","client.dll",false,false},
