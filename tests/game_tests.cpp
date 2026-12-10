@@ -388,9 +388,8 @@ std::pair<int,int> runGameTests(){
     });
     test("bot_takeover_direct_pawn_follows_probed_bot_ownership",[]{
         using namespace flux::features;
-        require(kControllingBotFieldCandidate==0x920,"bot flag offset changed");
-        require(kControllerPawnAliveFieldCandidate==0x934,"controller alive flag changed");
-        require(kOriginalBotControllerFieldCandidate==0x950,"bot owner offset changed");
+        // Bot-control field addresses now come from the generated offsets.json
+        // profile. This unit test covers only the pure selection logic.
         const auto own=chooseControlledPawn(0x110000,0x110000,0,0,1,false);
         require(own.pawn==0x110000&&own.mode==ControlledPawnMode::OwnPawn,"normal state rejected");
         require(!chooseControlledPawn(0x110000,0x110000,0,0,0,false).pawn,"dead original accepted");
