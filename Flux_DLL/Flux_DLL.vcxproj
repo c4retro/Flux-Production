@@ -50,7 +50,7 @@
     <ClCompile Include="src\core\FluxApi.cpp" />
     <ClCompile Include="src\core\DllMain.cpp" />
     <ClCompile Include="src\renderer\Dx11Renderer.cpp" />
-    <ClCompile Include="src\features\esp\ExperimentalEsp.cpp" />
+    <ClCompile Include="src\features\esp\Esp.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\features\FeatureInterfaces.h" />
@@ -59,7 +59,7 @@
     <ClInclude Include="src\menu\MenuLayout.h" />
     <ClInclude Include="src\menu\MenuModel.h" />
     <ClInclude Include="src\renderer\Dx11Renderer.h" />
-    <ClInclude Include="src\features\esp\ExperimentalEsp.h" />
+    <ClInclude Include="src\features\esp\Esp.h" />
     <ClInclude Include="src\settings\ConfigStore.h" />
     <ClInclude Include="src\settings\SaveState.h" />
     <ClInclude Include="..\Shared\Interfaces\FluxApi.h" />
@@ -76,7 +76,7 @@
     <ClCompile Include="..\src\game\OffsetPreflight.cpp" />
     <ClCompile Include="..\src\game\WindowsGameContext.cpp" />
     <ClCompile Include="..\src\integration\Runtime.cpp" />
-    <ClCompile Include="..\src\integration\BunnyHopRuntime.cpp" />
+    <ClCompile Include="src\features\misc\BunnyHop.cpp" />
     <ClCompile Include="..\src\integration\DxgiMethods.cpp" />
     <ClCompile Include="..\third_party\minhook\src\buffer.c">
       <LanguageStandard>Default</LanguageStandard>
@@ -108,7 +108,7 @@
     <ClInclude Include="..\src\game\SignatureScanner.h" />
     <ClInclude Include="..\src\game\WindowsGameContext.h" />
     <ClInclude Include="..\src\integration\DxgiMethods.h" />
-    <ClInclude Include="..\src\integration\BunnyHopRuntime.h" />
+    <ClInclude Include="src\features\misc\BunnyHop.h" />
     <ClInclude Include="src\features\misc\BunnyHopDecision.h" />
     <ClInclude Include="..\src\integration\SessionRelease.h" />
     <ClInclude Include="..\Shared\Interfaces\IntegrationApi.h" />
