@@ -1,12 +1,38 @@
-# v0.2.14 opt-in experimental Box ESP
+# ESP feature
 
-`ESP` remains a heading. `Box` now enables a **read-only** and **research-only** visual test inside a private `-insecure` DX11 practice session. All other feature settings remain inert.
+`Esp.cpp` / `Esp.h` own the runtime Box ESP logic. Build-specific offsets and
+fingerprints are not compiled into the feature.
 
-* Reads offsets from the `offsets.json` beside `FluxLauncher.exe`, not from CS2's directory.
-* Requires a plausible local pawn/controller linkage through the candidate entity list before processing others.
-* Draws approximate 2D outlines around **opposing** alive pawn candidates. No bones, visibility checks, or aim changes.
-* Displays an on-screen `ESP TEST / ...` diagnostic line even when the menu is hidden. `boxes=0` does not imply render failure.
-* Samples at most once per 100ms; uses read-only process access, pointer/range checks and bounded slots.
-* **Not validated in-game.** The entity-list/handle assumptions and matrix convention are research candidates; boxes may not show or may be displaced.
+The feature loads the generated `offsets.json` beside the FLUX runtime files and
+requires the profile's Steam build plus client.dll / engine2.dll fingerprints to
+match the installed game through the shared `compareVersions()` gate.
 
-Reset `Box` to OFF if there are anomalies; restore v0.2.13 if the new DLL misbehaves. Never use this experimental branch in public/protected matches.
+Required generated definitions currently include:
+
+- `dwLocalPlayerPawn`
+- `dwLocalPlayerController`
+- `dwEntityList`
+- `dwViewMatrix`
+- `CCSPlayerController.m_hPlayerPawn`
+- `CCSPlayerController.m_bControllingBot`
+- `CCSPlayerController.m_bPawnIsAlive`
+- `CCSPlayerController.m_hOriginalControllerOfCurrentPawn`
+- `C_BaseEntity.m_iHealth`
+- `C_BaseEntity.m_iTeamNum`
+- `C_BaseEntity.m_pGameSceneNode`
+- `CGameSceneNode.m_vecAbsOrigin`
+
+The current Box visualizer remains read-only and uses bounded player/entity reads.
+The Players selector (ALL / ENEMY / TEAM) is wired. Health, Weapon, Glow and X-Ray
+remain separate menu placeholders on this branch.
+
+Box height still uses the preserved +72 unit candidate. The generated profile now
+also contains `CSkeletonInstance.m_modelState` and `CModelState.bone_array` for
+future bone-based geometry, but this refactor does not silently promote those
+candidates into a new visual behavior.
+
+A profile match is necessary but does not by itself prove every field semantically.
+The live ESP path continues to reject implausible pointers, health, teams, handles,
+origins and matrix values before drawing.
+
+Use only in the project's private `-insecure` test scope.
