@@ -5,7 +5,7 @@
 #include "Flux_DLL/src/menu/MenuModel.h"
 #include "SessionRelease.h"
 #include "DxgiMethods.h"
-#include "BunnyHopRuntime.h"
+#include "Flux_DLL/src/features/misc/BunnyHop.h"
 #include "src/game/WindowsGameContext.h"
 #include "src/game/OffsetManager.h"
 #include "src/integration/ShutdownShortcut.h"
@@ -86,10 +86,10 @@ struct Runtime {
     ComPtr<ID3D11Device1> device1;ComPtr<ID3D11DeviceContext1> context1;
     ComPtr<ID3DDeviceContextState> cleanState;ComPtr<ID3D11RenderTargetView> target;
     std::uint32_t targetWidth=0,targetHeight=0;
-    flux::KeyGate keys;flux::BunnyHopRuntime bunnyHop;bool hadFocus=false;bool hooksInitialized=false;FluxDxgiMethods methods{};
+    flux::KeyGate keys;flux::BunnyHop bunnyHop;bool hadFocus=false;bool hooksInitialized=false;FluxDxgiMethods methods{};
     unsigned deviceLosses=0;
     static flux::win::UniqueHandle event(const wchar_t* name){if(!*name)return {};flux::win::UniqueHandle e(OpenEventW(EVENT_MODIFY_STATE,FALSE,name));if(!e)throw std::runtime_error(flux::win::win32Error("open integration event",GetLastError()));return e;}
-    explicit Runtime(const FluxBootstrapV2& r):request(r){
+    explicit Runtime(const FluxBootstrapV2& r):request(r),bunnyHop(std::filesystem::path(r.settings_path).parent_path()/L"offsets.json"){
         log.open(flux::win::appDirectory()/L"logs","integration");stop.reset(CreateEventW(nullptr,TRUE,FALSE,nullptr));if(!stop)throw std::runtime_error("create stop event failed");
         rendererEvent=event(r.renderer_event);frameEvent=event(r.frame_event);stoppedEvent=event(r.stopped_event);failedEvent=event(r.failed_event);
         api.struct_size=sizeof(api);if(FluxGetApi(FLUX_API_VERSION,&api)!=FluxResult::Ok)throw std::runtime_error("integration API v1 unavailable");
