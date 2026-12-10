@@ -44,8 +44,7 @@
     <ClInclude Include="..\src\game\OffsetManager.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="..\src\game\OffsetPreflight.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="..\src\game\WindowsGameContext.h"><Filter>Source Files</Filter></ClInclude>
-    <ClInclude Include="..\src\game\ProbeBuildGate.h"><Filter>Source Files</Filter></ClInclude>
-    <ClInclude Include="..\src\game\ProbeEvents.h"><Filter>Source Files</Filter></ClInclude>
+<ClInclude Include="..\src\game\ProbeEvents.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="..\src\game\EntityProjection.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="..\src\game\EntityProbeDiagnostics.h"><Filter>Source Files</Filter></ClInclude>
     <ClInclude Include="..\src\integration\SessionRelease.h"><Filter>Source Files</Filter></ClInclude>
