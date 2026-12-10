@@ -70,12 +70,38 @@ for file in [*root.rglob('*.cpp'),*root.rglob('*.h')]:
 protected=json.loads((root/'docs/BASELINE_v0.2.46_PROTECTED_SHA256.json').read_text())
 approved=json.loads((root/'docs/BASELINE_v0.2.51_ESP_SHA256.json').read_text())
 recovery=json.loads((root/'docs/BASELINE_v0.2.52_ESP_SHA256.json').read_text())
+relocated_esp={
+    'Flux_DLL/src/features/esp/ExperimentalEsp.cpp':'Flux_DLL/src/features/esp/Esp.cpp',
+    'Flux_DLL/src/features/esp/ExperimentalEsp.h':'Flux_DLL/src/features/esp/Esp.h',
+}
 for rel,expected in protected.items():
     expected=recovery.get(rel,approved.get(rel,expected))
+    if rel in relocated_esp:
+        assert not (root/rel).exists(),rel
+        assert (root/relocated_esp[rel]).is_file(),relocated_esp[rel]
+        continue
     assert hashlib.sha256((root/rel).read_bytes()).hexdigest()==expected,rel
-for name in ['Flux_DLL/src/menu/MenuLayout.cpp','Flux_DLL/src/features/misc/BunnyHop.cpp','src/integration/Runtime.cpp']:
+for name in ['Flux_DLL/src/menu/MenuLayout.cpp','Flux_DLL/src/features/esp/Esp.cpp',
+             'Flux_DLL/src/features/misc/BunnyHop.cpp','src/integration/Runtime.cpp']:
     assert (root/name).is_file()
+esp=(root/'Flux_DLL/src/features/esp/Esp.cpp').read_text()
+bunny=(root/'Flux_DLL/src/features/misc/BunnyHop.cpp').read_text()
+dll_project=(root/'Flux_DLL/Flux_DLL.vcxproj').read_text()
+assert 'src\\features\\esp\\Esp.cpp' in dll_project
+assert 'src\\features\\misc\\BunnyHop.cpp' in dll_project
+assert 'ExperimentalEsp.cpp' not in dll_project and 'BunnyHopRuntime.cpp' not in dll_project
+assert 'loadOffsets(path,profile,error)' in esp and 'compareVersions(expectedVersion_' in esp
+assert 'ProbeBuildGate' not in esp and 'probeFingerprintMatches' not in esp
+assert 'loadOffsets(offsetPath, profile, error)' in bunny and 'compareVersions(expectedVersion_' in bunny
+assert 'ProbeBuildGate' not in bunny and 'probeFingerprintMatches' not in bunny
+for stale in ['0x255EAB8','0x2536300','0x27145B0','0x92C','0x34C','0x354','0x3F4']:
+    assert stale not in bunny
+profile=json.loads((root/'offsets.json').read_text())
+profile_names={x['name'] for x in profile['offsets']}
+for required in ['CCSPlayerController.m_bControllingBot','CCSPlayerController.m_bPawnIsAlive',
+                 'CCSPlayerController.m_hOriginalControllerOfCurrentPawn','C_BaseEntity.m_fFlags']:
+    assert required in profile_names,required
 assert 'if(!offsetReadsAllowed)' in research_probe
 assert 'offsets.json' in (root/'Injector/Injector.vcxproj').read_text()
 assert 'offsets.json' in (root/'FLUX_Research/FLUX_Research.vcxproj').read_text()
-print('PASS three-project split, injector-only process writing, research-only scanning, gameplay baselines unchanged')
+print('PASS project split, generated-profile ESP/Bunny Hop wiring, and unrelated gameplay baselines preserved')
