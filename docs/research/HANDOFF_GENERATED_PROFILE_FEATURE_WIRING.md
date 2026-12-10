@@ -68,6 +68,17 @@ feature source.
 The existing Space release/press behavior, landing sampler, pawn consistency
 checks and fail-closed behavior are preserved.
 
+## FLUX Research
+
+`FluxResearch.exe` now uses the same generated profile compatibility gate.
+`ProbeCs2.cpp` no longer includes `ProbeBuildGate.h`, checks a fixed
+`kProbeProfileId`, or compares against hard-coded November fingerprints.
+
+The probe loads the runtime `offsets.json` and permits offset-based read-only
+sampling only when `compareVersions(profile.expectedVersion, installed.version)`
+returns `Exact`. A stale or missing generated profile still fails closed and
+triggers candidate recovery/research instead of gameplay reads.
+
 ## Dumper inventory
 
 The companion C++20 dumper exporter now emits 68 offset definitions and 3
@@ -102,6 +113,7 @@ OLD_BUNNYHOP_RUNTIME_FILES=REMOVED
 BUNNYHOP_BUILD_SPECIFIC_ADDRESS_CONSTANTS=REMOVED
 ESP_FIXED_PROBE_GATE=REMOVED
 BUNNYHOP_FIXED_PROBE_GATE=REMOVED
+RESEARCH_FIXED_PROBE_GATE=REMOVED
 ```
 
 Windows/MSVC compilation and live CS2 operation were not run in the authoring
