@@ -1,16 +1,9 @@
 #pragma once
-// FLUX bot-control candidates: original build 26772654; same schema fields
-// independently observed in the user's 26798866 read-only schema dump.
-// The client CCSPlayerController schema separates current player control from
-// direct local pawn identity during a bot takeover. These are research field
-// candidates, not offsets validated across game builds.
+// Pure controlled-pawn selection logic. Build-specific field offsets are supplied
+// by the generated offsets.json profile and owned by Esp.cpp.
 #include <cstdint>
 
 namespace flux::features {
-inline constexpr std::uint64_t kControllingBotFieldCandidate = 0x920;
-inline constexpr std::uint64_t kControllerPawnAliveFieldCandidate = 0x934;
-inline constexpr std::uint64_t kOriginalBotControllerFieldCandidate = 0x950;
-
 enum class ControlledPawnMode : std::uint8_t { Unavailable, OwnPawn, BotTakeover };
 struct ControlledPawnSelection {
     std::uint64_t pawn = 0;
