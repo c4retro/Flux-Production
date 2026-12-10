@@ -9,7 +9,6 @@
 #include "src/game/ProbeEvents.h"
 #include "src/game/EntityProjection.h"
 #include "src/game/EntityProbeDiagnostics.h"
-#include "src/game/ProbeBuildGate.h"
 #include "src/game/ProbeAimDiagnostics.h"
 #include "Flux_DLL/src/features/esp/EspControlledPawn.h"
 #include <nlohmann/json.hpp>
@@ -98,14 +97,10 @@ int probeCs2(flux::win::Logger& log,Cancellation& cancel,bool interactiveProbe) 
     const auto profilePath=flux::win::moduleDirectory()/L"offsets.json";
     OffsetProfile profile;std::string why;
     const bool profileLoaded=loadOffsets(profilePath,profile,why);
-    const bool fingerprintsMatch=module && engineModule &&
-        research::probeFingerprintMatches(installed.version.steamBuildId,
-            module->sha256,engineModule->sha256);
     std::string profileCompatibilityReason;
     const bool profileMatches=profileLoaded &&
-        profile.profileId==research::kProbeProfileId &&
         compareVersions(profile.expectedVersion,installed.version,profileCompatibilityReason)==Compatibility::Exact;
-    const bool offsetReadsAllowed=fingerprintsMatch && profileMatches;
+    const bool offsetReadsAllowed=profileMatches;
     nlohmann::json moduleInventory=nlohmann::json::array();
     for(const auto& m:installed.version.modules)
         moduleInventory.push_back({{"name",m.name},{"sha256",m.sha256},
@@ -135,9 +130,10 @@ int probeCs2(flux::win::Logger& log,Cancellation& cancel,bool interactiveProbe) 
         {"offset_profile_error",profileLoaded?nlohmann::json(nullptr):nlohmann::json(why)},
         {"offset_profile_steam_build_id",profileLoaded?nlohmann::json(profile.expectedVersion.steamBuildId):nlohmann::json(nullptr)},
         {"research_offset_inventory",featureOffsetInventory},
-        {"baseline_fingerprint",{{"steam_build_id",std::string(research::kProbeSteamBuild)},
-            {"client_sha256",std::string(research::kProbeClientSha256)},
-            {"engine2_sha256",std::string(research::kProbeEngineSha256)}}},
+        {"profile_binding",profileLoaded?nlohmann::json{
+            {"steam_build_id",profile.expectedVersion.steamBuildId},
+            {"compatibility_reason",profileCompatibilityReason}
+        }:nlohmann::json(nullptr)},
         {"read_only",true},{"offset_reads_allowed",offsetReadsAllowed},
         {"sample_period_ms",1000},{"local_link_diagnostics_schema","local-link-v1"},
         {"evidence_status","research_only_not_runtime_verified"}};
@@ -149,7 +145,7 @@ int probeCs2(flux::win::Logger& log,Cancellation& cancel,bool interactiveProbe) 
     // scan and write the consolidated recovery.json while keeping reads
     // separate from in-game ESP/Bunny Hop behavior.
     if (offsetReadsAllowed && interactiveProbe) {
-        status(log,"[i] Current CS2 fingerprint and local research profile match; collecting continuous read-only gameplay evidence.",Tone::Muted);
+        status(log,"[i] Generated profile matches the installed CS2 build/fingerprints; collecting continuous read-only gameplay evidence.",Tone::Muted);
         const auto discovery=autoDiscoverCandidateData(pid,installed,&profile,log,cancel,true);
         out<<nlohmann::json{{"type","auto_discovery"},
             {"status",discovery.status},{"cached",discovery.reused},
@@ -158,7 +154,7 @@ int probeCs2(flux::win::Logger& log,Cancellation& cancel,bool interactiveProbe) 
                 nlohmann::json(flux::win::utf8(discovery.summaryPath.wstring()))},
             {"gameplay_offsets_updated",false}}.dump()<<'\n';
         out<<nlohmann::json{{"type","summary"},
-            {"compatibility","fingerprints_match_research_profile"},
+            {"compatibility","generated_profile_exact_match"},
             {"candidate_research_status",discovery.status},
             {"note","Gameplay research is in recovery.json, not a runtime feature verification"}}.dump()<<'\n';
         out.flush();
@@ -167,10 +163,11 @@ int probeCs2(flux::win::Logger& log,Cancellation& cancel,bool interactiveProbe) 
     }
     if(!offsetReadsAllowed) {
         const std::string reason=!module||!engineModule?"module_inventory_missing":
-            !fingerprintsMatch?"cs2_build_or_dll_fingerprint_changed":
-            !profileLoaded?"offset_profile_unavailable":"offset_profile_mismatch";
-        status(log,"[!] Active legacy profile blocked: "+reason+"; installed="+
-            installed.version.steamBuildId+" expected="+std::string(research::kProbeSteamBuild)+
+            !profileLoaded?"offset_profile_unavailable":"generated_profile_mismatch";
+        const std::string expected=profileLoaded?profile.expectedVersion.steamBuildId:std::string("unavailable");
+        status(log,"[!] Generated profile blocked: "+reason+"; installed="+
+            installed.version.steamBuildId+" expected="+expected+
+            "; "+profileCompatibilityReason+
             ". Separate candidate metadata does not authorize runtime reads.",Tone::Warning);
         const nlohmann::json incompatible={{"type","compatibility"},{"utc",utcStamp()},
             {"status","stale_profile_blocked_candidate_research_only"},{"reason",reason},
