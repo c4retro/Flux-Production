@@ -1,5 +1,23 @@
 # FLUX | Build 26879581 experimental compatibility checkpoint
 
+## Generated-profile feature refactor — December 9, 2026
+
+Active branch for this work: `feature/generated-profile-feature-wiring`.
+
+Companion native dumper branch:
+`c4retro/Cs2Dumper:feature/feature-offset-dependencies`.
+
+This branch moves Box ESP to `Flux_DLL/src/features/esp/Esp.{h,cpp}` and Bunny Hop
+to `Flux_DLL/src/features/misc/BunnyHop.{h,cpp}`. Both features load
+`offsets.json` and use the shared exact-build Steam/module fingerprint comparison
+instead of fixed November build constants. Bunny Hop no longer embeds its
+client/schema addresses. ESP bot-takeover fields are also supplied by the profile.
+
+The staged compatibility profile contains 68 definitions after adding the three
+bot-control schema dependencies. A fresh native dumper run is the intended source
+for future profiles. Windows/MSVC compilation and a live CS2 regression of this
+refactor remain pending.
+
 ## Intended use — private LAN only
 
 The repository owner has explicitly stated (November 29, 2026) that FLUX is intended exclusively for private, non-VAC Counter-Strike 2 LAN sessions with a small group of friends. It is not intended for online play, public matchmaking, or VAC-protected servers.
