@@ -1,6 +1,7 @@
 #include "BunnyHop.h"
 #include "src/game/EntityProjection.h"
 #include "src/game/GameContext.h"
+#include "src/game/Offsets.h"
 #include <array>
 #include <chrono>
 #include <thread>
