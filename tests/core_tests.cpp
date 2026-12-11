@@ -136,20 +136,20 @@ int main() {
     });
     test("menu_preserves_approved_rows_and_adds_bunny_hop_in_misc", [] {
         const auto& rows = menuRows();
-        const std::array<std::string_view, 29> names{{
+        const std::array<std::string_view, 31> names{{
             "Aimbot", "Bone", "Fire Key", "Auto Fire", "Triggerbot", "No Spread", "No Recoil", "FOV", "Smoothing", "",
-            "ESP", "Box", "X-Ray", "Glow", "Health", "Weapon", "Range", "Players", "", "Tools", "Radar", "Anti-Aim", "Resolver", "",
+            "ESP", "Box", "X-Ray", "Glow", "Health", "Armor", "Player Name", "Weapon", "Range", "Players", "", "Tools", "Radar", "Anti-Aim", "Resolver", "",
             "Misc", "Bunny Hop", "Theme", "Save", "Load"
         }};
         require(rows.size() == names.size(), "unexpected menu size");
         for (std::size_t i = 0; i < names.size(); ++i) require(rows[i].label == names[i], "menu order or label changed");
-        for (auto index : {0U, 10U, 19U, 24U}) require(rows[index].kind == RowKind::Heading && !rows[index].selectable(), "heading selectable");
-        for (auto index : {9U, 18U, 23U}) require(rows[index].kind == RowKind::Separator && !rows[index].selectable(), "blank row missing");
+        for (auto index : {0U, 10U, 21U, 26U}) require(rows[index].kind == RowKind::Heading && !rows[index].selectable(), "heading selectable");
+        for (auto index : {9U, 20U, 25U}) require(rows[index].kind == RowKind::Separator && !rows[index].selectable(), "blank row missing");
         const Settings defaults;
         require(formatValue(rows[2], defaults) == "NONE", "default Fire Key wrong");
         require(formatValue(rows[1], defaults) == "Head", "default Bone wrong");
         require(formatValue(rows[8], defaults) == "05" && formatValue(rows[7], defaults) == "180", "numeric formatting changed");
-        require(formatValue(rows[26], defaults) == "WHITE", "theme default changed");
+        require(formatValue(rows[28], defaults) == "WHITE", "theme default changed");
         Settings selected = defaults;
         for (int n = 0; n < 4; ++n) {
             selected.fireKey = n;
@@ -242,9 +242,9 @@ int main() {
             require(menu.canSelect(menu.selected(), s), "selected a disabled row");
             menu.handle(Key::Down, s);
         }
-        require(visited == std::set<std::size_t>{11,17,25,26,27,28}, "only Box, Players, Bunny Hop, Theme, Save and Load should be active");
+        require(visited == std::set<std::size_t>{11,19,27,28,29,30}, "only Box, Players, Bunny Hop, Theme, Save and Load should be active");
         require(menu.selected() == 11, "navigation did not wrap to Box");
-        for (std::size_t index : {1U,2U,3U,4U,5U,6U,7U,8U,12U,13U,14U,15U,16U,20U,21U,22U}) {
+        for (std::size_t index : {1U,2U,3U,4U,5U,6U,7U,8U,12U,13U,14U,15U,16U,17U,18U,22U,23U,24U}) {
             require(!menu.canSelect(index, s), "unimplemented feature unexpectedly enabled");
         }
         const Settings before = s;
@@ -262,19 +262,19 @@ int main() {
             throw std::runtime_error("missing menu label");
         };
         for(auto label:{"Aimbot","Bone","Fire Key","Auto Fire","Triggerbot","No Spread",
-                        "No Recoil","FOV","Smoothing","X-Ray","Glow","Health","Weapon",
+                        "No Recoil","FOV","Smoothing","X-Ray","Glow","Health","Armor","Player Name","Weapon",
                         "Range","Tools","Radar","Anti-Aim","Resolver","1000"})
             require(colorOf(label)==kDisabledText,"unimplemented option is not grey");
         for(auto label:{"ESP","Box","Players","ENEMY","Misc","Bunny Hop","Theme","Save","Load"})
             require(colorOf(label)==kWhite,"implemented option was greyed out");
-        select(menu,settings,17);
-        require(menu.canSelect(17,settings),"Players must remain selectable");
+        select(menu,settings,19);
+        require(menu.canSelect(19,settings),"Players must remain selectable");
         require(menu.handle(Key::Right,settings)==MenuAction::Changed && settings.espPlayers==0,
                 "Players must cycle ENEMY to ALL in shipping mode");
         require(menu.handle(Key::Right,settings)==MenuAction::Changed && settings.espPlayers==2,
                 "Players must cycle ALL to TEAM in shipping mode");
-        require(!menu.canSelect(16,settings),"Range has no game implementation and must remain disabled");
-        require(menu.handle(Key::Down,settings)==MenuAction::Changed && menu.selected()==25,
+        require(!menu.canSelect(18,settings),"Range has no game implementation and must remain disabled");
+        require(menu.handle(Key::Down,settings)==MenuAction::Changed && menu.selected()==27,
                 "navigation must skip placeholders without changing menu row order");
     });
     test("box_and_bunny_hop_toggle_in_shipping_menu", [] {
@@ -290,10 +290,10 @@ int main() {
         MenuModel menu; Settings s;
         require(!s.bunnyHop, "Bunny Hop should be off by default");
         menu.handle(Key::Insert,s);
-        select(menu,s,25);
-        require(menuRows()[25].label=="Bunny Hop" && menu.canSelect(25,s), "Bunny Hop not available in Misc");
+        select(menu,s,27);
+        require(menuRows()[27].label=="Bunny Hop" && menu.canSelect(25,s), "Bunny Hop not available in Misc");
         require(menu.handle(Key::Right,s)==MenuAction::Changed && s.bunnyHop, "Bunny Hop did not enable");
-        require(formatValue(menuRows()[25],s)=="1", "Bunny Hop ON value wrong");
+        require(formatValue(menuRows()[27],s)=="1", "Bunny Hop ON value wrong");
         Settings restored;std::string error;
         require(deserialize(serialize(s),restored,error) && restored==s, "Bunny Hop persistence failed");
         require(menu.handle(Key::Left,s)==MenuAction::Changed && !s.bunnyHop, "Bunny Hop did not disable");
@@ -356,7 +356,7 @@ int main() {
     test("theme_cycles_both_directions", [] {
         MenuModel menu; Settings s;
         menu.handle(Key::Insert, s);
-        select(menu, s, 26);
+        select(menu, s, 30);
         for (int n=1;n<=kMaxAccent;++n) {
             require(menu.handle(Key::Right, s)==MenuAction::Changed && s.accentColor==n,
                     "Theme did not advance through the palette");
@@ -396,7 +396,7 @@ int main() {
             }
         }
         require(formatValue(menuRows()[2], s) == "NONE", "Fire Key label after wrap incorrect");
-        select(menu, s, 17);
+        select(menu, s, 19);
         s.espPlayers=0;
         for (int next : {2, 1, 0, 2}) {
             require(menu.handle(Key::Right, s)==MenuAction::Changed && s.espPlayers==next,
@@ -406,7 +406,7 @@ int main() {
             require(menu.handle(Key::Left, s)==MenuAction::Changed && s.espPlayers==next,
                     "Players LEFT must reverse ALL, ENEMY, TEAM, ALL");
         }
-        require(formatValue(menuRows()[17], s) == "ALL", "Players label after wrap incorrect");
+        require(formatValue(menuRows()[19], s) == "ALL", "Players label after wrap incorrect");
         std::string error;
         require(validate(s, error), "wrapped choices produced invalid settings");
     });
@@ -655,9 +655,9 @@ int main() {
         MenuModel menu; Settings s;
         menu.handle(Key::Insert, s);
         require(menu.handle(Key::Enter, s) == MenuAction::None, "Enter triggered a Boolean toggle");
-        select(menu, s, 27);
+        select(menu, s, 29);
         require(menu.handle(Key::Enter, s) == MenuAction::Save, "Save action missing");
-        select(menu, s, 28);
+        select(menu, s, 30);
         require(menu.handle(Key::Enter, s) == MenuAction::Load, "Load action missing");
         require(menu.handle(Key::Down, s) == MenuAction::Changed && menu.selected()==11, "Load did not wrap to Box");
     });
@@ -810,7 +810,7 @@ int main() {
         legacy.accentColor=4;
         Settings roundtrip;
         require(deserialize(serialize(legacy),roundtrip,error) && roundtrip==legacy,"accent not persisted");
-        require(formatValue(menuRows()[26],roundtrip)=="PURPLE","color setting not labeled");
+        require(formatValue(menuRows()[28],roundtrip)=="PURPLE","color setting not labeled");
         Settings unchanged=roundtrip;
         require(!deserialize("{\"schema_version\":1,\"accent_color\":7}",roundtrip,error),"invalid accent accepted");
         require(roundtrip==unchanged,"invalid accent modified existing settings");
@@ -1005,7 +1005,7 @@ int main() {
         }
         require(label && value,"Range label or value is missing");
         require(label->y==value->y,"Range label and value have different baselines");
-        require(menuRows()[16].indent==1,"Range indentation must match the other ESP options");
+        require(menuRows()[18].indent==1,"Range indentation must match the other ESP options");
         require(label->x < value->x - 100.0f,"Range label overlaps value column");
         require(label->color==kDisabledText,"Range must remain visibly disabled");
         require(std::string(kMenuVersion)=="v0.2.32","DLL menu release label stale");
