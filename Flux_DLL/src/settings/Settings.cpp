@@ -95,8 +95,16 @@ public:
     }
     bool boolean(bool& value) {
         space();
-        if (text_.substr(position_, 4) == "true") { position_ += 4; value = true; return true; }
-        if (text_.substr(position_, 5) == "false") { position_ += 5; value = false; return true; }
+        if (text_.substr(position_, 4) == "true") {
+            position_ += 4;
+            value = true;
+            return true;
+        }
+        if (text_.substr(position_, 5) == "false") {
+            position_ += 5;
+            value = false;
+            return true;
+        }
         return false;
     }
     bool integer(int& value) {
@@ -104,8 +112,15 @@ public:
         const std::size_t start = position_;
         if (position_ < text_.size() && text_[position_] == '-') ++position_;
         if (position_ == text_.size() || text_[position_] < '0' || text_[position_] > '9') return false;
-        if (text_[position_] == '0') ++position_;
-        else while (position_ < text_.size() && text_[position_] >= '0' && text_[position_] <= '9') ++position_;
+        if (text_[position_] == '0') {
+            ++position_;
+        } else {
+            while (position_ < text_.size() &&
+                   text_[position_] >= '0' &&
+                   text_[position_] <= '9') {
+                ++position_;
+            }
+        }
         const auto parsed = std::from_chars(text_.data() + start, text_.data() + position_, value);
         return parsed.ec == std::errc{} && parsed.ptr == text_.data() + position_;
     }
@@ -168,8 +183,13 @@ std::string serialize(const Settings& s) {
 }
 
 bool deserialize(std::string_view json, Settings& output, std::string& error) {
-    auto reject = [&error](std::string message) { error = std::move(message); return false; };
-    if (json.size() > kMaxConfigBytes) return reject("configuration exceeds 64 KiB limit");
+    auto reject = [&error](std::string message) {
+        error = std::move(message);
+        return false;
+    };
+    if (json.size() > kMaxConfigBytes) {
+        return reject("configuration exceeds 64 KiB limit");
+    }
     Reader reader(json);
     Settings candidate;
     std::set<std::string> seen;
@@ -179,31 +199,51 @@ bool deserialize(std::string_view json, Settings& output, std::string& error) {
         for (;;) {
             std::string name;
             if (!reader.key(name) || !reader.take(':')) return reject("invalid JSON property");
-            if (!seen.insert(name).second) return reject("duplicate configuration property: " + name);
+            if (!seen.insert(name).second) {
+                return reject("duplicate configuration property: " + name);
+            }
             if (name == "schema_version") {
                 int version = 0;
-                if (!reader.integer(version) || version != kSchemaVersion) return reject("unsupported or invalid schema_version");
+                if (!reader.integer(version) || version != kSchemaVersion) {
+                    return reject("unsupported or invalid schema_version");
+                }
                 hasVersion = true;
             } else if (name == "esp_visibility") {
                 // Compatibility only: this option was removed from the ESP menu.
                 // Accept legacy v1 profiles without storing or applying its filter.
                 int deprecatedVisibility = 0;
-                if (!reader.integer(deprecatedVisibility) || deprecatedVisibility < 0 || deprecatedVisibility > 2)
-                    return reject("legacy esp_visibility must be an integer from 0 through 2");
+                if (!reader.integer(deprecatedVisibility) ||
+                    deprecatedVisibility < 0 ||
+                    deprecatedVisibility > 2) {
+                    return reject(
+                        "legacy esp_visibility must be an integer from 0 through 2");
+                }
             } else {
                 const Field* found = nullptr;
                 for (const auto& f : fields) if (f.name == name) { found = &f; break; }
-                if (!found) return reject("unknown configuration property: " + name);
+                if (!found) {
+                    return reject("unknown configuration property: " + name);
+                }
                 if (found->boolean) {
-                    if (!reader.boolean(candidate.*(found->boolean))) return reject(name + " must be a JSON Boolean");
-                } else if (!reader.integer(candidate.*(found->integer))) return reject(name + " must be a JSON integer");
+                    if (!reader.boolean(candidate.*(found->boolean))) {
+                        return reject(name + " must be a JSON Boolean");
+                    }
+                } else if (!reader.integer(candidate.*(found->integer))) {
+                    return reject(name + " must be a JSON integer");
+                }
             }
             if (reader.take('}')) break;
-            if (!reader.take(',')) return reject("expected ',' or '}'");
+            if (!reader.take(',')) {
+                return reject("expected ',' or '}'");
+            }
         }
     }
-    if (!reader.end()) return reject("unexpected data after configuration object");
-    if (!hasVersion) return reject("schema_version is required");
+    if (!reader.end()) {
+        return reject("unexpected data after configuration object");
+    }
+    if (!hasVersion) {
+        return reject("schema_version is required");
+    }
     if (!validate(candidate, error)) return false;
     output = candidate;
     error.clear(); return true;
