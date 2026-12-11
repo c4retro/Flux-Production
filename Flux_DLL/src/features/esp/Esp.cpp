@@ -1,6 +1,7 @@
 #include "Esp.h"
 #include "Flux_DLL/src/features/esp/EspPlayerFilter.h"
 #include "Flux_DLL/src/features/esp/EspControlledPawn.h"
+#include "Flux_DLL/src/features/esp/EspVisuals.h"
 #include "src/game/WindowsGameContext.h"
 #include "src/game/EntityProjection.h"
 #include "src/game/Offsets.h"
@@ -14,6 +15,7 @@
 #include <cstring>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 
 namespace flux {
@@ -24,12 +26,10 @@ constexpr Color kBoxBlue{82,178,248,255};
 constexpr Color kPanel{0,0,0,175};
 constexpr Color kStatus{255,255,255,255};
 constexpr unsigned kScanSlots=64;
-// Hard time budget: a bad entity graph cannot monopolize the Present callback.
 constexpr auto kReadBudget=std::chrono::microseconds{1800};
+constexpr auto kNameRefresh=std::chrono::milliseconds{250};
+constexpr auto kWeaponRefresh=std::chrono::milliseconds{125};
 
-// Only used after fingerprint approval and only on the injected process itself.
-// The small MSVC SEH boundary prevents transient unmapped game pointers from
-// crashing the process. No Windows process-memory syscalls in the hot path.
 __declspec(noinline) bool guardedCopy(void* dest,const void* source,std::size_t size) noexcept {
     __try {
         std::memcpy(dest,source,size);
@@ -45,8 +45,7 @@ struct LiveReader {
     }
 };
 template<class T>
-bool readValue(const LiveReader& reader,std::uint64_t base,
-               std::uint64_t offset,T& value) noexcept {
+bool readValue(const LiveReader& reader,std::uint64_t base,std::uint64_t offset,T& value) noexcept {
     std::uint64_t address=0;
     return game::checkedAdd(base,offset,address)&&
            reader.read(address,std::as_writable_bytes(std::span<T>(&value,1)));
@@ -67,11 +66,53 @@ void outline(std::vector<DrawCommand>& out,float x,float y,float w,float h,Color
     rect(out,x,y,t,h,color);rect(out,x+w-t,y,t,h,color);
 }
 void statusLabel(std::vector<DrawCommand>& draw,std::uint32_t width,const std::string& status) {
-    const auto text="ESP TEST / "+status.substr(0,74);
-    const float x=(std::max)(375.0f,static_cast<float>(width)-760.0f);
-    rect(draw,x,12.0f,static_cast<float>(text.size()*10+16),25.0f,kPanel);
-    draw.push_back({DrawCommand::Kind::Text,x+8,14,0,0,kStatus,text});
+    constexpr float scale=0.68f;
+    const auto text="ESP / "+status.substr(0,150);
+    const float desired=static_cast<float>(text.size())*kGlyphWidth*scale+16.0f;
+    const float panelWidth=(std::min)(desired,(std::max)(120.0f,static_cast<float>(width)-24.0f));
+    const float x=(std::max)(12.0f,static_cast<float>(width)-panelWidth-12.0f);
+    rect(draw,x,12.0f,panelWidth,22.0f,kPanel);
+    draw.push_back({DrawCommand::Kind::Text,x+8.0f,13.0f,0,0,kStatus,text,0,0,scale});
 }
+bool readInlineName(const LiveReader& mem,std::uint64_t controller,std::uint64_t offset,std::string& out) {
+    std::uint64_t address=0;
+    if(!game::checkedAdd(controller,offset,address))return false;
+    std::array<char,128> raw{};
+    if(!mem.read(address,std::as_writable_bytes(std::span<char>(raw))))return false;
+    std::size_t length=0;
+    while(length<raw.size()&&raw[length]!='\0')++length;
+    if(length==0||length==raw.size())return false;
+    std::string clean;
+    clean.reserve((std::min)(length,std::size_t{24}));
+    for(std::size_t i=0;i<length&&clean.size()<24;++i){
+        const auto c=static_cast<unsigned char>(raw[i]);
+        if(c>=32&&c<=126)clean.push_back(static_cast<char>(c));
+        else if(c>=128)clean.push_back('?');
+        else return false;
+    }
+    while(!clean.empty()&&clean.back()==' ')clean.pop_back();
+    if(clean.empty())return false;
+    out=std::move(clean);
+    return true;
+}
+std::uint64_t micros(std::chrono::steady_clock::duration duration) noexcept {
+    return static_cast<std::uint64_t>(
+        std::chrono::duration_cast<std::chrono::microseconds>(duration).count());
+}
+struct RawPlayerSnapshot {
+    std::uint8_t team=0;
+    std::int32_t health=0,armor=-1;
+    std::array<float,3> feet{};
+    std::string_view name;
+    std::string_view weapon;
+};
+struct ScreenPlayerSnapshot {
+    std::uint8_t team=0;
+    std::int32_t health=0,armor=-1;
+    float x=0,y=0,w=0,h=0;
+    std::string_view name;
+    std::string_view weapon;
+};
 }
 
 Esp::Esp(const std::filesystem::path& path) noexcept {
@@ -98,11 +139,18 @@ Esp::Esp(const std::filesystem::path& path) noexcept {
         o_.originalController=get("CCSPlayerController.m_hOriginalControllerOfCurrentPawn",field);
         o_.scene=get("C_BaseEntity.m_pGameSceneNode",field);
         o_.origin=get("CGameSceneNode.m_vecAbsOrigin",field);
+        o_.armor=get("C_CSPlayerPawn.m_ArmorValue",field);
+        o_.playerName=get("CBasePlayerController.m_iszPlayerName",field);
+        o_.weaponServices=get("C_BasePlayerPawn.m_pWeaponServices",field);
+        o_.activeWeapon=get("CPlayer_WeaponServices.m_hActiveWeapon",field);
+        o_.attributeManager=get("C_EconEntity.m_AttributeManager",field);
+        o_.item=get("C_AttributeContainer.m_Item",field);
+        o_.itemDefinition=get("C_EconItemView.m_iItemDefinitionIndex",field);
         if(o_.localPawn&&o_.localController&&o_.list&&o_.matrix&&o_.health&&
            o_.team&&o_.pawnHandle&&o_.controllingBot&&o_.controllerAlive&&
            o_.originalController&&o_.scene&&o_.origin)
             init_.store(Init::Idle);
-    } catch (...) {} // No offsets never allows live reads.
+    } catch (...) {}
 }
 Esp::~Esp() {initWorker_.request_stop();}
 void Esp::initialize() noexcept {
@@ -121,17 +169,23 @@ void Esp::initialize() noexcept {
         init_.store(Init::Ready,std::memory_order_release);
     } catch (...) {init_.store(Init::Rejected,std::memory_order_release);}
 }
-std::vector<DrawCommand> Esp::drawLive(std::uint32_t width,
-                                                   std::uint32_t height,int filter) const {
+
+std::vector<DrawCommand> Esp::drawLive(std::uint32_t width,std::uint32_t height,
+                                       const EspDisplayOptions& options) {
     LiveReader mem;
     std::vector<DrawCommand> draw;
-    draw.reserve(48);
-    const auto start=std::chrono::steady_clock::now();
-    // The direct local pawn may still name the dead original pawn after a
-    // human takes over a bot. Never assume it is the actively controlled one.
+    draw.reserve(160);
+    const auto totalStart=std::chrono::steady_clock::now();
+
+    if((options.armor&&!o_.armor)||(options.playerName&&!o_.playerName)||
+       (options.weapon&&(!o_.weaponServices||!o_.activeWeapon||!o_.attributeManager||
+                         !o_.item||!o_.itemDefinition))) {
+        statusLabel(draw,width,"requested visual dependency missing from generated profile");
+        return draw;
+    }
+
     std::uint64_t directPawn=0,controller=0,list=0;
-    const bool directReady=readValue(mem,moduleBase_,o_.localPawn,directPawn)&&
-                           pointerOkay(mem,directPawn);
+    const bool directReady=readValue(mem,moduleBase_,o_.localPawn,directPawn)&&pointerOkay(mem,directPawn);
     if(!readValue(mem,moduleBase_,o_.localController,controller)||!pointerOkay(mem,controller)){
         statusLabel(draw,width,"local controller not ready");return draw;
     }
@@ -145,8 +199,7 @@ std::vector<DrawCommand> Esp::drawLive(std::uint32_t width,
         if(!readValue(mem,chunk,espEntryPointerOffset(idx),result)||!pointerOkay(mem,result))return 0;
         return result;
     };
-    // Bot-control fields come from the same exact-build generated profile as
-    // the rest of ESP. Feature code contains no build-specific field RVAs.
+
     std::uint8_t controllingBot=0,controllerAlive=0;
     if(!readValue(mem,controller,o_.controllingBot,controllingBot)||
        !readValue(mem,controller,o_.controllerAlive,controllerAlive)||
@@ -169,12 +222,12 @@ std::vector<DrawCommand> Esp::drawLive(std::uint32_t width,
         if(readValue(mem,controller,o_.originalController,originalHandle)&&
            validHandleIndex(handleToIndex(originalHandle))){
             const auto originalController=resolve(handleToIndex(originalHandle));
-            if(originalController && originalController!=controller){
+            if(originalController&&originalController!=controller){
                 std::uint32_t originalBotHandle=0;
                 if(readValue(mem,originalController,o_.pawnHandle,originalBotHandle)&&
                    validHandleIndex(handleToIndex(originalBotHandle))){
                     originalBotPawn=resolve(handleToIndex(originalBotHandle));
-                    originalBotLinked=(originalBotPawn!=0);
+                    originalBotLinked=originalBotPawn!=0;
                 }
             }
         }
@@ -184,11 +237,9 @@ std::vector<DrawCommand> Esp::drawLive(std::uint32_t width,
         controllingBot,controllerAlive,originalBotLinked);
     if(!active.pawn){
         const char* reason=controllingBot==1 ?
-                             (originalBotLinked && directReady ?
-                                 "bot pawn ownership mismatch" : "bot takeover ownership unresolved") :
-                           controllerAlive==0 ? "dead / spectating (no controlled pawn)" :
-                           !directReady ? "local pawn not ready" :
-                           "local pawn not linked in entity list";
+            (originalBotLinked&&directReady?"bot pawn ownership mismatch":"bot takeover ownership unresolved") :
+            controllerAlive==0?"dead / spectating (no controlled pawn)":
+            !directReady?"local pawn not ready":"local pawn not linked in entity list";
         statusLabel(draw,width,reason);return draw;
     }
     const auto pawn=active.pawn;
@@ -203,14 +254,20 @@ std::vector<DrawCommand> Esp::drawLive(std::uint32_t width,
     }
     std::array<float,16> matrix{};
     if(!readValue(mem,moduleBase_,o_.matrix,matrix)||
-       !std::all_of(matrix.begin(),matrix.end(),
-                    [](float v){return std::isfinite(v)&&std::abs(v)<1e6f;})){
+       !std::all_of(matrix.begin(),matrix.end(),[](float v){return std::isfinite(v)&&std::abs(v)<1e6f;})){
         statusLabel(draw,width,"view matrix unavailable");return draw;
     }
-    unsigned controllers=0,pawns=0,enemies=0,origins=0,projected=0;
+
+    std::array<RawPlayerSnapshot,kScanSlots> raw{};
+    std::size_t rawCount=0;
+    unsigned controllers=0,pawns=0,enemies=0,origins=0,entitiesScanned=0;
     bool budgetHit=false;
+    const auto scanStart=std::chrono::steady_clock::now();
+    const auto now=scanStart;
+
     for(std::uint32_t slot=1;slot<=kScanSlots;++slot){
-        if((slot&7U)==1U && std::chrono::steady_clock::now()-start>kReadBudget){
+        ++entitiesScanned;
+        if((slot&7U)==1U&&std::chrono::steady_clock::now()-scanStart>kReadBudget){
             budgetHit=true;break;
         }
         const auto otherController=resolve(slot);
@@ -226,15 +283,73 @@ std::vector<DrawCommand> Esp::drawLive(std::uint32_t width,
            !readValue(mem,otherPawn,o_.team,team)||(team!=2&&team!=3))continue;
         ++pawns;
         if(team!=localTeam)++enemies;
-        if(!features::espPlayerIncluded(filter,localTeam,team))continue;
+        if(!features::espPlayerIncluded(options.playerFilter,localTeam,team))continue;
+
         std::uint64_t scene=0;
         std::array<float,3> feet{};
         if(!readValue(mem,otherPawn,o_.scene,scene)||!pointerOkay(mem,scene)||
            !readValue(mem,scene,o_.origin,feet)||!plausibleOrigin(feet))continue;
         ++origins;
-        auto head=feet;
-        head[2]+=72.0f; // Still a candidate height, not a verified bone position.
-        const auto bottom=projectWorld(matrix,feet,static_cast<int>(width),static_cast<int>(height));
+
+        auto& cached=cache_[slot];
+        if(cached.controller!=otherController){
+            cached.controller=otherController;
+            cached.name.clear();
+            cached.nameAt={};
+        }
+        if(cached.pawn!=otherPawn){
+            cached.pawn=otherPawn;
+            cached.weapon="UNKNOWN";
+            cached.weaponAt={};
+        }
+
+        std::int32_t armor=-1;
+        if(options.armor){
+            if(!readValue(mem,otherPawn,o_.armor,armor)||armor<0||armor>100)armor=-1;
+        }
+
+        if(options.playerName&&(cached.name.empty()||now-cached.nameAt>=kNameRefresh)){
+            std::string candidate;
+            if(readInlineName(mem,otherController,o_.playerName,candidate))cached.name=std::move(candidate);
+            else if(cached.name.empty())cached.name="PLAYER";
+            cached.nameAt=now;
+        }
+
+        if(options.weapon&&(cached.weaponAt.time_since_epoch().count()==0||now-cached.weaponAt>=kWeaponRefresh)){
+            cached.weapon="UNKNOWN";
+            std::uint64_t services=0;
+            if(readValue(mem,otherPawn,o_.weaponServices,services)&&pointerOkay(mem,services)){
+                std::uint32_t weaponHandle=0;
+                if(readValue(mem,services,o_.activeWeapon,weaponHandle)&&validHandleIndex(handleToIndex(weaponHandle))){
+                    const auto weapon=resolve(handleToIndex(weaponHandle));
+                    std::uint64_t attribute=0,item=0;
+                    std::uint16_t definition=0;
+                    if(weapon&&game::checkedAdd(weapon,o_.attributeManager,attribute)&&
+                       game::checkedAdd(attribute,o_.item,item)&&
+                       readValue(mem,item,o_.itemDefinition,definition))
+                        cached.weapon=features::weaponName(definition);
+                }
+            }
+            cached.weaponAt=now;
+        }
+
+        if(rawCount<raw.size()){
+            auto& snap=raw[rawCount++];
+            snap.team=team;snap.health=otherHp;snap.armor=armor;snap.feet=feet;
+            if(options.playerName)snap.name=cached.name;
+            if(options.weapon)snap.weapon=cached.weapon;
+        }
+    }
+    const auto scanEnd=std::chrono::steady_clock::now();
+
+    std::array<ScreenPlayerSnapshot,kScanSlots> screen{};
+    std::size_t screenCount=0;
+    const auto projectStart=std::chrono::steady_clock::now();
+    for(std::size_t i=0;i<rawCount;++i){
+        const auto& source=raw[i];
+        auto head=source.feet;
+        head[2]+=72.0f;
+        const auto bottom=projectWorld(matrix,source.feet,static_cast<int>(width),static_cast<int>(height));
         const auto top=projectWorld(matrix,head,static_cast<int>(width),static_cast<int>(height));
         if(!bottom||!top||!bottom->onScreen||!top->onScreen)continue;
         const float h=static_cast<float>(bottom->y-top->y);
@@ -243,21 +358,47 @@ std::vector<DrawCommand> Esp::drawLive(std::uint32_t width,
         const float x=static_cast<float>((bottom->x+top->x)/2.0)-w*0.5f;
         const float y=static_cast<float>(top->y);
         if(w<5||x<0||y<0||x+w>width||y+h>height)continue;
-        outline(draw,x,y,w,h,team==localTeam?kBoxBlue:kBoxRed);
-        ++projected;
+        auto& target=screen[screenCount++];
+        target.team=source.team;target.health=source.health;target.armor=source.armor;
+        target.x=x;target.y=y;target.w=w;target.h=h;
+        target.name=source.name;target.weapon=source.weapon;
     }
-    std::string status=std::string(active.mode==features::ControlledPawnMode::BotTakeover ?
-                                   "mode=BOT " : "mode=SELF ")+
-                       "boxes="+std::to_string(projected)+" pawns="+std::to_string(pawns)+
-                       " enemy="+std::to_string(enemies)+" origins="+std::to_string(origins)+
-                       " controllers="+std::to_string(controllers);
-    if(budgetHit)status+=" budget-limited";
+    const auto projectEnd=std::chrono::steady_clock::now();
+
+    for(std::size_t i=0;i<screenCount;++i){
+        const auto& p=screen[i];
+        if(options.box)outline(draw,p.x,p.y,p.w,p.h,p.team==localTeam?kBoxBlue:kBoxRed);
+        if(options.health)features::appendBarShape(draw,p.x,p.y,p.w,p.h,p.health,true);
+        if(options.armor&&p.armor>=0)features::appendBarShape(draw,p.x,p.y,p.w,p.h,p.armor,false);
+    }
+
+    const auto textStart=std::chrono::steady_clock::now();
+    for(std::size_t i=0;i<screenCount;++i){
+        const auto& p=screen[i];
+        if(options.health)features::appendBarValue(draw,p.x,p.y,p.w,p.health,true,width);
+        if(options.armor&&p.armor>=0)features::appendBarValue(draw,p.x,p.y,p.w,p.armor,false,width);
+        if(options.playerName)features::appendCenteredLabel(draw,p.x+p.w*0.5f,p.y-49.0f,p.name,width,height);
+        if(options.weapon)features::appendCenteredLabel(draw,p.x+p.w*0.5f,p.y+p.h+8.0f,p.weapon,width,height);
+    }
+    const auto textEnd=std::chrono::steady_clock::now();
+    const auto totalEnd=std::chrono::steady_clock::now();
+
+    std::string status="ESP_SCAN_US="+std::to_string(micros(scanEnd-scanStart))+
+        " ESP_PROJECT_US="+std::to_string(micros(projectEnd-projectStart))+
+        " ESP_TEXT_US="+std::to_string(micros(textEnd-textStart))+
+        " ESP_TOTAL_US="+std::to_string(micros(totalEnd-totalStart))+
+        " ENTITIES_SCANNED="+std::to_string(entitiesScanned)+
+        " VISIBLE="+std::to_string(screenCount)+
+        " BUDGET_HIT="+std::string(budgetHit?"1":"0");
+    if(active.mode==features::ControlledPawnMode::BotTakeover)status+=" MODE=BOT";
     statusLabel(draw,width,status);
     return draw;
 }
-std::vector<DrawCommand> Esp::draw(std::uint32_t width,
-                                              std::uint32_t height,int filter) noexcept {
+
+std::vector<DrawCommand> Esp::draw(std::uint32_t width,std::uint32_t height,
+                                   const EspDisplayOptions& options) noexcept {
     try {
+        if(!options.any())return {};
         if(width<320||height<240||width>16384||height>16384)return {};
         auto state=init_.load(std::memory_order_acquire);
         if(state==Init::Idle){
@@ -266,12 +407,13 @@ std::vector<DrawCommand> Esp::draw(std::uint32_t width,
             catch (...) {init_.store(Init::Rejected,std::memory_order_release);}
             state=init_.load(std::memory_order_acquire);
         }
-        if(state==Init::Ready)return drawLive(width,height,filter);
+        if(state==Init::Ready)return drawLive(width,height,options);
         std::vector<DrawCommand> out;
-        statusLabel(out,width,state==Init::NoOffsets?"missing offset definitions":
+        statusLabel(out,width,state==Init::NoOffsets?"missing core offset definitions":
                     state==Init::Rejected?"generated profile does not match installed CS2 - ESP disabled":
                     "verifying CS2 build (no entity reads yet)");
         return out;
     } catch (...) {return {};}
 }
-}
+
+} // namespace flux
