@@ -267,7 +267,7 @@ std::vector<DrawCommand> Esp::drawLive(std::uint32_t width,std::uint32_t height,
 
     for(std::uint32_t slot=1;slot<=kScanSlots;++slot){
         ++entitiesScanned;
-        if((slot&7U)==1U&&std::chrono::steady_clock::now()-scanStart>kReadBudget){
+        if(std::chrono::steady_clock::now()-scanStart>kReadBudget){
             budgetHit=true;break;
         }
         const auto otherController=resolve(slot);
