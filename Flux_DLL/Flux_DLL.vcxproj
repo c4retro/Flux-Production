@@ -60,6 +60,7 @@
     <ClInclude Include="src\menu\MenuModel.h" />
     <ClInclude Include="src\renderer\Dx11Renderer.h" />
     <ClInclude Include="src\features\esp\Esp.h" />
+    <ClInclude Include="src\features\esp\EspVisuals.h" />
     <ClInclude Include="src\settings\ConfigStore.h" />
     <ClInclude Include="src\settings\SaveState.h" />
     <ClInclude Include="..\Shared\Interfaces\FluxApi.h" />
