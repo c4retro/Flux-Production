@@ -3,8 +3,8 @@
 #include <array>
 
 namespace flux {
-const std::array<MenuRow, 29>& menuRows() {
-    static constexpr std::array<MenuRow, 29> rows{{
+const std::array<MenuRow, 31>& menuRows() {
+    static constexpr std::array<MenuRow, 31> rows{{
         {"Aimbot", RowKind::Heading, nullptr, nullptr, 0, 0, 0, RowCapability::Aimbot},
         {"Bone", RowKind::Numeric, nullptr, &Settings::boneTarget, kMinBoneTarget, kMaxBoneTarget, 1, RowCapability::Aimbot},
         {"Fire Key", RowKind::Numeric, nullptr, &Settings::fireKey, kMinFireKey, kMaxFireKey, 1, RowCapability::Aimbot},
@@ -20,6 +20,8 @@ const std::array<MenuRow, 29>& menuRows() {
         {"X-Ray", RowKind::Boolean, &Settings::xray, nullptr, 0, 0, 1, RowCapability::Glow},
         {"Glow", RowKind::Boolean, &Settings::glow, nullptr, 0, 0, 1, RowCapability::Glow},
         {"Health", RowKind::Boolean, &Settings::health, nullptr, 0, 0, 1, RowCapability::Health},
+        {"Armor", RowKind::Boolean, &Settings::armor, nullptr, 0, 0, 1, RowCapability::Armor},
+        {"Player Name", RowKind::Boolean, &Settings::playerName, nullptr, 0, 0, 1, RowCapability::PlayerName},
         {"Weapon", RowKind::Boolean, &Settings::weapon, nullptr, 0, 0, 1, RowCapability::Weapon},
         // The seventh value is visual indentation, not a numeric adjustment step.
         {"Range", RowKind::Numeric, nullptr, &Settings::espRange, 0, 5000, 1, RowCapability::Glow},
@@ -77,6 +79,8 @@ bool MenuModel::enabled(std::size_t rowIndex, const Settings& /*settings*/) cons
     case RowCapability::Box: return true;
     case RowCapability::Glow: return capabilities_.glow;
     case RowCapability::Health: return capabilities_.espHealth;
+    case RowCapability::Armor: return capabilities_.espArmor;
+    case RowCapability::PlayerName: return capabilities_.espName;
     case RowCapability::Weapon: return capabilities_.espWeapon;
     case RowCapability::Resolver: return capabilities_.resolver;
     case RowCapability::AntiAim: return capabilities_.antiAim;
