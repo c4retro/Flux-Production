@@ -122,23 +122,39 @@ FluxResult FLUX_CALL initialize(const FluxInitV1* args, FluxHandle* output) noex
                 "configuration and log paths must be absolute");
         }
         auto session = std::make_unique<Session>(path, logs);
-        *output = session.release(); return FluxResult::Ok;
-    } catch (const std::exception& e) { return error(FluxResult::IoError, e.what()); }
-    catch (...) { return error(FluxResult::InternalError, "initialization failed"); }
+        *output = session.release();
+        return FluxResult::Ok;
+    } catch (const std::exception& e) {
+        return error(FluxResult::IoError, e.what());
+    }
+    catch (...) {
+        return error(FluxResult::InternalError, "initialization failed");
+    }
 }
 FluxResult FLUX_CALL attachGraphics(
     FluxHandle handle,
     ID3D11Device* device,
     ID3D11DeviceContext* context) noexcept {
     return withSession(handle, [&](Session& s) {
-        if (!device || !context) return error(FluxResult::InvalidArgument, "null graphics device or context");
-        if (s.renderer) return error(FluxResult::InvalidState, "detach previous graphics before attaching");
-        try { s.renderer = std::make_unique<flux::Dx11Renderer>(device, context); }
+        if (!device || !context) {
+            return error(
+                FluxResult::InvalidArgument,
+                "null graphics device or context");
+        }
+        if (s.renderer) {
+            return error(
+                FluxResult::InvalidState,
+                "detach previous graphics before attaching");
+        }
+        try {
+            s.renderer = std::make_unique<flux::Dx11Renderer>(device, context);
+        }
         catch (const std::exception& e) {
             s.log.write(e.what());
             return error(FluxResult::GraphicsError, e.what());
         }
-        s.log.write("graphics attached"); return FluxResult::Ok;
+        s.log.write("graphics attached");
+        return FluxResult::Ok;
     });
 }
 FluxResult FLUX_CALL detachGraphics(FluxHandle handle) noexcept {
@@ -170,12 +186,21 @@ FluxResult FLUX_CALL keyDown(FluxHandle handle, FluxKey key) noexcept {
                         s.profileName,
                         static_cast<std::size_t>(
                             static_cast<int>(k) - static_cast<int>(flux::Key::A)));
-                else if (k >= flux::Key::Digit0 && k <= flux::Key::Digit9 && s.profileName.size() < 32)
-                    s.profileName += static_cast<char>('0' + static_cast<int>(k) - static_cast<int>(flux::Key::Digit0));
-                else if (k == flux::Key::Left || k == flux::Key::Right) s.dialogFocusSave = !s.dialogFocusSave;
+                else if (k >= flux::Key::Digit0 &&
+                         k <= flux::Key::Digit9 &&
+                         s.profileName.size() < 32) {
+                    s.profileName += static_cast<char>(
+                        '0' + static_cast<int>(k) - static_cast<int>(flux::Key::Digit0));
+                }
+                else if (k == flux::Key::Left || k == flux::Key::Right) {
+                    s.dialogFocusSave = !s.dialogFocusSave;
+                }
                 else if (k == flux::Key::Enter) {
-                    if (!s.dialogFocusSave) {s.dialog=Session::Dialog::None;}
-                    else if (!s.profileName.empty() && s.profileName.find_first_not_of(' ') != std::string::npos) {
+                    if (!s.dialogFocusSave) {
+                        s.dialog = Session::Dialog::None;
+                    }
+                    else if (!s.profileName.empty() &&
+                             s.profileName.find_first_not_of(' ') != std::string::npos) {
                         s.profileName = flux::lowercaseProfileName(s.profileName);
                         flux::ConfigStore target(s.profilePath(s.profileName));
                         if (target.save(s.settings, why)) {
@@ -254,13 +279,18 @@ FluxResult FLUX_CALL keyDown(FluxHandle handle, FluxKey key) noexcept {
         case flux::MenuAction::None:
             return FluxResult::Ok;
         }
-        s.log.write(s.status); return FluxResult::Ok;
+        s.log.write(s.status);
+        return FluxResult::Ok;
     });
 }
 FluxResult FLUX_CALL render(FluxHandle handle, std::uint32_t width, std::uint32_t height) noexcept {
     return withSession(handle, [&](Session& s) {
         if (!s.renderer) return error(FluxResult::InvalidState, "graphics are detached");
-        if (!width || !height) return error(FluxResult::InvalidArgument, "render dimensions must be nonzero");
+        if (!width || !height) {
+            return error(
+                FluxResult::InvalidArgument,
+                "render dimensions must be nonzero");
+        }
         try {
             const bool saved = s.saveState.isSaved(s.settings);
             if (!s.layoutValid ||
@@ -269,7 +299,8 @@ FluxResult FLUX_CALL render(FluxHandle handle, std::uint32_t width, std::uint32_
                 s.layoutVisible != s.menu.visible() ||
                 s.layoutSaved != saved) {
                 s.layoutCache = flux::buildMenuLayout(s.menu, s.settings, saved);
-                s.layoutSettings = s.settings; s.layoutSelection = s.menu.selected();
+                s.layoutSettings = s.settings;
+                s.layoutSelection = s.menu.selected();
                 s.layoutVisible = s.menu.visible();
                 s.layoutSaved = saved;
                 s.layoutValid = true;
@@ -278,7 +309,8 @@ FluxResult FLUX_CALL render(FluxHandle handle, std::uint32_t width, std::uint32_
             if (s.dialog != Session::Dialog::None && s.menu.visible()) {
                 constexpr float dx=464,dy=645,dw=350;
                 constexpr std::size_t maxVisibleProfiles=5;
-                const std::size_t visibleProfiles = (std::min)(maxVisibleProfiles, s.profileNames.size());
+                const std::size_t visibleProfiles =
+                    (std::min)(maxVisibleProfiles, s.profileNames.size());
                 const float dh = s.dialog == Session::Dialog::Load
                     ? 112.0f +
                         static_cast<float>(
@@ -342,7 +374,8 @@ FluxResult FLUX_CALL render(FluxHandle handle, std::uint32_t width, std::uint32_
                             flux::themeFor(s.settings.accentColor).selection,
                             6);
                     }
-                    label(dx+43,dy+151,"Cancel");label(dx+252,dy+151,"Save");
+                    label(dx + 43, dy + 151, "Cancel");
+                    label(dx + 252, dy + 151, "Save");
                 } else {
                     // A compact, scrollable list. The small footer describes
                     // Enter/Esc/Del; Delete is handled as an edge-only input.
@@ -395,7 +428,8 @@ FluxResult FLUX_CALL getState(FluxHandle handle, FluxStateV1* output) noexcept {
         return error(FluxResult::InvalidArgument, "invalid state structure");
     }
     return withSession(handle, [&](Session& s) {
-        FluxStateV1 state{}; state.struct_size = sizeof(state);
+        FluxStateV1 state{};
+        state.struct_size = sizeof(state);
         state.visible = s.menu.visible() ? 1U : 0U;
         state.shutdown_requested = s.menu.shutdownRequested() ? 1U : 0U;
         state.selected_row = static_cast<std::uint32_t>(s.menu.selected());
@@ -407,7 +441,8 @@ FluxResult FLUX_CALL getState(FluxHandle handle, FluxStateV1* output) noexcept {
             a.health ? 1U:0U, a.weapon ? 1U:0U, a.walkBot ? 1U:0U};
         state.bunny_hop = a.bunnyHop ? 1U : 0U;
         std::snprintf(state.status, sizeof(state.status), "%s", s.status.c_str());
-        *output = state; return FluxResult::Ok;
+        *output = state;
+        return FluxResult::Ok;
     });
 }
 FluxResult FLUX_CALL shutdown(FluxHandle handle) noexcept {
