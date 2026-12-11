@@ -8,7 +8,7 @@
 
 namespace flux {
 enum class RowKind { Boolean, Numeric, Heading, Separator, Save, Load };
-enum class RowCapability { Always, Aimbot, Box, Glow, Health, Weapon, Resolver, AntiAim, Radar, Tools };
+enum class RowCapability { Always, Aimbot, Box, Glow, Health, Armor, PlayerName, Weapon, Resolver, AntiAim, Radar, Tools };
 struct MenuRow {
     std::string_view label;
     RowKind kind;
@@ -27,13 +27,16 @@ struct MenuCapabilities {
     bool aimbot = false;
     bool glow = false;
     bool espHealth = false;
+    bool espArmor = false;
+    bool espName = false;
     bool espWeapon = false;
     bool resolver = false;
     bool antiAim = false;
     bool radar = false;
-    static constexpr MenuCapabilities uiTest() noexcept { return {true,true,true,true,true,true,true}; }
+    static constexpr MenuCapabilities uiTest() noexcept { return {true,true,true,true,true,true,true,true,true}; }
+    static constexpr MenuCapabilities espVisuals() noexcept { return {false,false,true,true,true,true,false,false,false}; }
 };
-const std::array<MenuRow, 29>& menuRows();
+const std::array<MenuRow, 31>& menuRows();
 std::string formatValue(const MenuRow& row, const Settings& settings);
 enum class MenuAction { None, Changed, Save, Load, Shutdown, Visibility };
 class MenuModel {
