@@ -25,6 +25,8 @@ struct Settings {
     // The opt-in experimental Box ESP respects this persisted selection.
     int espPlayers = 1;
     bool health = false;
+    bool armor = false;
+    bool playerName = false;
     bool weapon = false;
     bool walkBot = false; // Legacy config field, no longer shown on menu.
     bool bunnyHop = false; // Experimental: Space scan-code pulse on observed landing; no wheel binding.
