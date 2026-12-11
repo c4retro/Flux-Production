@@ -99,9 +99,9 @@ for required in ['C_CSPlayerPawn.m_ArmorValue','CBasePlayerController.m_iszPlaye
                  'C_BasePlayerPawn.m_pWeaponServices','CPlayer_WeaponServices.m_hActiveWeapon',
                  'C_EconItemView.m_iItemDefinitionIndex']:
     assert required in esp,required
-for timing in ['ESP_SCAN_US=','ESP_PROJECT_US=','ESP_TEXT_US=','ESP_TOTAL_US=','ENTITIES_SCANNED=','BUDGET_HIT=']:
+for timing in ['ESP_SCAN_US=','ESP_PROJECT_US=','ESP_TEXT_US=','ESP_TOTAL_US=','ENTITIES_SCANNED=','SLOW_REFRESHES=','BUDGET_HIT=']:
     assert timing in esp,timing
-assert 'kNameRefresh' in esp and 'kWeaponRefresh' in esp and 'EspVisuals.h' in esp
+assert 'kNameRefresh' in esp and 'kWeaponRefresh' in esp and 'kSlowMetadataRefreshesPerFrame' in esp and 'EspVisuals.h' in esp
 assert 'loadOffsets(offsetPath, profile, error)' in bunny and 'compareVersions(expectedVersion_' in bunny
 assert 'ProbeBuildGate' not in bunny and 'probeFingerprintMatches' not in bunny
 for stale in ['0x255EAB8','0x2536300','0x27145B0','0x92C','0x34C','0x354','0x3F4']:
