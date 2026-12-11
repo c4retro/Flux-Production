@@ -67,9 +67,13 @@ void outline(std::vector<DrawCommand>& out,float x,float y,float w,float h,Color
 }
 void statusLabel(std::vector<DrawCommand>& draw,std::uint32_t width,const std::string& status) {
     constexpr float scale=0.68f;
-    const auto text="ESP / "+status.substr(0,150);
-    const float desired=static_cast<float>(text.size())*kGlyphWidth*scale+16.0f;
-    const float panelWidth=(std::min)(desired,(std::max)(120.0f,static_cast<float>(width)-24.0f));
+    const float available=(std::max)(120.0f,static_cast<float>(width)-40.0f);
+    const std::size_t maxChars=(std::max)(std::size_t{12},
+        static_cast<std::size_t>(available/(kGlyphWidth*scale)));
+    auto text="ESP / "+status;
+    if(text.size()>maxChars)text.resize(maxChars);
+    const float panelWidth=(std::min)(static_cast<float>(text.size())*kGlyphWidth*scale+16.0f,
+                                      (std::max)(120.0f,static_cast<float>(width)-24.0f));
     const float x=(std::max)(12.0f,static_cast<float>(width)-panelWidth-12.0f);
     rect(draw,x,12.0f,panelWidth,22.0f,kPanel);
     draw.push_back({DrawCommand::Kind::Text,x+8.0f,13.0f,0,0,kStatus,text,0,0,scale});
