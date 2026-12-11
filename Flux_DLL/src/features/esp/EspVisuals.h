@@ -43,11 +43,13 @@ inline void appendBarValue(std::vector<DrawCommand>& out,float boxX,float top,fl
 }
 
 inline void appendCenteredLabel(std::vector<DrawCommand>& out,float centerX,float y,
-                                std::string_view text,std::uint32_t screenWidth,float scale=0.82f) {
+                                std::string_view text,std::uint32_t screenWidth,
+                                std::uint32_t screenHeight,float scale=0.82f) {
     if(text.empty()||!std::isfinite(centerX)||!std::isfinite(y)||y<0.0f)return;
     const float width=static_cast<float>(text.size())*kGlyphWidth*scale;
     const float x=centerX-width*0.5f;
-    if(x<0.0f||x+width>static_cast<float>(screenWidth))return;
+    if(x<0.0f||x+width>static_cast<float>(screenWidth)||
+       y+kGlyphHeight*scale>static_cast<float>(screenHeight))return;
     out.push_back({DrawCommand::Kind::Text,x,y,0,0,kWhite,std::string(text),0,0,scale});
 }
 
