@@ -29,6 +29,7 @@ constexpr unsigned kScanSlots=64;
 constexpr auto kReadBudget=std::chrono::microseconds{1800};
 constexpr auto kNameRefresh=std::chrono::milliseconds{250};
 constexpr auto kWeaponRefresh=std::chrono::milliseconds{125};
+constexpr unsigned kSlowMetadataRefreshesPerFrame=4;
 
 __declspec(noinline) bool guardedCopy(void* dest,const void* source,std::size_t size) noexcept {
     __try {
@@ -264,7 +265,7 @@ std::vector<DrawCommand> Esp::drawLive(std::uint32_t width,std::uint32_t height,
 
     std::array<RawPlayerSnapshot,kScanSlots> raw{};
     std::size_t rawCount=0;
-    unsigned controllers=0,pawns=0,enemies=0,origins=0,entitiesScanned=0;
+    unsigned controllers=0,pawns=0,enemies=0,origins=0,entitiesScanned=0,slowRefreshes=0;
     bool budgetHit=false;
     const auto scanStart=std::chrono::steady_clock::now();
     const auto now=scanStart;
@@ -312,14 +313,18 @@ std::vector<DrawCommand> Esp::drawLive(std::uint32_t width,std::uint32_t height,
             if(!readValue(mem,otherPawn,o_.armor,armor)||armor<0||armor>100)armor=-1;
         }
 
-        if(options.playerName&&(cached.name.empty()||now-cached.nameAt>=kNameRefresh)){
+        const bool nameDue=options.playerName&&(cached.name.empty()||now-cached.nameAt>=kNameRefresh);
+        if(nameDue&&slowRefreshes<kSlowMetadataRefreshesPerFrame){
             std::string candidate;
             if(readInlineName(mem,otherController,o_.playerName,candidate))cached.name=std::move(candidate);
             else if(cached.name.empty())cached.name="PLAYER";
             cached.nameAt=now;
+            ++slowRefreshes;
         }
 
-        if(options.weapon&&(cached.weaponAt.time_since_epoch().count()==0||now-cached.weaponAt>=kWeaponRefresh)){
+        const bool weaponDue=options.weapon&&
+            (cached.weaponAt.time_since_epoch().count()==0||now-cached.weaponAt>=kWeaponRefresh);
+        if(weaponDue&&slowRefreshes<kSlowMetadataRefreshesPerFrame){
             cached.weapon="UNKNOWN";
             std::uint64_t services=0;
             if(readValue(mem,otherPawn,o_.weaponServices,services)&&pointerOkay(mem,services)){
@@ -335,6 +340,7 @@ std::vector<DrawCommand> Esp::drawLive(std::uint32_t width,std::uint32_t height,
                 }
             }
             cached.weaponAt=now;
+            ++slowRefreshes;
         }
 
         if(rawCount<raw.size()){
@@ -393,6 +399,7 @@ std::vector<DrawCommand> Esp::drawLive(std::uint32_t width,std::uint32_t height,
         " ESP_TOTAL_US="+std::to_string(micros(totalEnd-totalStart))+
         " ENTITIES_SCANNED="+std::to_string(entitiesScanned)+
         " VISIBLE="+std::to_string(screenCount)+
+        " SLOW_REFRESHES="+std::to_string(slowRefreshes)+
         " BUDGET_HIT="+std::string(budgetHit?"1":"0");
     if(active.mode==features::ControlledPawnMode::BotTakeover)status+=" MODE=BOT";
     statusLabel(draw,width,status);
