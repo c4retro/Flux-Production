@@ -50,10 +50,16 @@ public:
     explicit Reader(std::string_view text) : text_(text) {}
     bool take(char c) {
         space();
-        if (position_ < text_.size() && text_[position_] == c) { ++position_; return true; }
+        if (position_ < text_.size() && text_[position_] == c) {
+            ++position_;
+            return true;
+        }
         return false;
     }
-    bool end() { space(); return position_ == text_.size(); }
+    bool end() {
+        space();
+        return position_ == text_.size();
+    }
     bool key(std::string& value) {
         if (!take('"')) return false;
         value.clear();
@@ -61,7 +67,10 @@ public:
             const auto c = static_cast<unsigned char>(text_[position_++]);
             if (c == '"') return true;
             if (c < 0x20 || c > 0x7f) return false;
-            if (c != '\\') { value.push_back(static_cast<char>(c)); continue; }
+            if (c != '\\') {
+                value.push_back(static_cast<char>(c));
+                continue;
+            }
             if (position_ == text_.size()) return false;
             const char escape = text_[position_++];
             switch (escape) {
@@ -139,34 +148,44 @@ private:
 
 bool validate(const Settings& s, std::string& error) {
     if (s.fireKey < kMinFireKey || s.fireKey > kMaxFireKey) {
-        error = "fire_key must be 0 (NONE) through 3 (SHIFT)"; return false;
+        error = "fire_key must be 0 (NONE) through 3 (SHIFT)";
+        return false;
     }
     if (s.boneTarget < kMinBoneTarget || s.boneTarget > kMaxBoneTarget) {
-        error = "bone_target must be an integer from 0 through 3"; return false;
+        error = "bone_target must be an integer from 0 through 3";
+        return false;
     }
     if (s.autoFire && s.fireKey != kMinFireKey) {
-        error = "auto_fire and a non-NONE fire_key are mutually exclusive"; return false;
+        error = "auto_fire and a non-NONE fire_key are mutually exclusive";
+        return false;
     }
     if (s.autoFire && s.triggerbot) {
-        error = "auto_fire and triggerbot are mutually exclusive"; return false;
+        error = "auto_fire and triggerbot are mutually exclusive";
+        return false;
     }
     if (s.triggerbot && s.fireKey != kMinFireKey) {
-        error = "triggerbot and a non-NONE fire_key are mutually exclusive"; return false;
+        error = "triggerbot and a non-NONE fire_key are mutually exclusive";
+        return false;
     }
 
     if (s.smoothing < kMinSmoothing || s.smoothing > kMaxSmoothing) {
-        error = "smoothing must be an integer from 1 to 30"; return false;
+        error = "smoothing must be an integer from 1 to 30";
+        return false;
     }
     if (s.fov < kMinFov || s.fov > kMaxFov) {
-        error = "fov must be an integer from 1 to 360"; return false;
+        error = "fov must be an integer from 1 to 360";
+        return false;
     }
     if (s.espRange < 0 || s.espRange > 5000 || s.espPlayers < 0 || s.espPlayers > 2) {
-        error = "ESP display settings out of range"; return false;
+        error = "ESP display settings out of range";
+        return false;
     }
     if (s.accentColor < kMinAccent || s.accentColor > kMaxAccent) {
-        error = "accent_color must be an integer from 0 to 6"; return false;
+        error = "accent_color must be an integer from 0 to 6";
+        return false;
     }
-    error.clear(); return true;
+    error.clear();
+    return true;
 }
 
 std::string serialize(const Settings& s) {
@@ -220,7 +239,12 @@ bool deserialize(std::string_view json, Settings& output, std::string& error) {
                 }
             } else {
                 const Field* found = nullptr;
-                for (const auto& f : fields) if (f.name == name) { found = &f; break; }
+                for (const auto& f : fields) {
+                    if (f.name == name) {
+                        found = &f;
+                        break;
+                    }
+                }
                 if (!found) {
                     return reject("unknown configuration property: " + name);
                 }
