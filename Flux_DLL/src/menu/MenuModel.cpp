@@ -24,7 +24,8 @@ const std::array<MenuRow, 31>& menuRows() {
         {"Glow", RowKind::Boolean, &Settings::glow, nullptr, 0, 0, 1, RowCapability::Glow},
         {"Health", RowKind::Boolean, &Settings::health, nullptr, 0, 0, 1, RowCapability::Health},
         {"Armor", RowKind::Boolean, &Settings::armor, nullptr, 0, 0, 1, RowCapability::Armor},
-        {"Player Name", RowKind::Boolean, &Settings::playerName, nullptr, 0, 0, 1, RowCapability::PlayerName},
+        {"Player Name", RowKind::Boolean, &Settings::playerName, nullptr,
+         0, 0, 1, RowCapability::PlayerName},
         {"Weapon", RowKind::Boolean, &Settings::weapon, nullptr, 0, 0, 1, RowCapability::Weapon},
         // The seventh value is visual indentation, not a numeric adjustment step.
         {"Range", RowKind::Numeric, nullptr, &Settings::espRange, 0, 5000, 1, RowCapability::Glow},
@@ -81,7 +82,9 @@ std::string formatValue(const MenuRow& row, const Settings& settings) {
     }
     std::string value = std::to_string(settings.*(row.integer));
     if (row.integer == &Settings::smoothing && value.size() < 2) value.insert(value.begin(), '0');
-    if (row.integer == &Settings::fov && value.size() < 3) value.insert(value.begin(), 3 - value.size(), '0');
+    if (row.integer == &Settings::fov && value.size() < 3) {
+        value.insert(value.begin(), 3 - value.size(), '0');
+    }
     return value;
 }
 
@@ -101,19 +104,30 @@ bool MenuModel::enabled(std::size_t rowIndex, const Settings& /*settings*/) cons
     case RowCapability::Resolver: return capabilities_.resolver;
     case RowCapability::AntiAim: return capabilities_.antiAim;
     case RowCapability::Radar: return capabilities_.radar;
-    case RowCapability::Tools: return capabilities_.resolver || capabilities_.antiAim || capabilities_.radar;
+    case RowCapability::Tools:
+        return capabilities_.resolver ||
+               capabilities_.antiAim ||
+               capabilities_.radar;
     }
     return false;
 }
 
 bool MenuModel::canSelect(std::size_t rowIndex, const Settings& settings) const noexcept {
-    return rowIndex < menuRows().size() && menuRows()[rowIndex].selectable() && enabled(rowIndex, settings);
+    return rowIndex < menuRows().size() &&
+           menuRows()[rowIndex].selectable() &&
+           enabled(rowIndex, settings);
 }
 
 MenuAction MenuModel::handle(Key key, Settings& settings) {
     if (shutdown_) return MenuAction::None;
-    if (key == Key::End) { shutdown_ = true; return MenuAction::Shutdown; }
-    if (key == Key::Insert) { visible_ = !visible_; return MenuAction::Visibility; }
+    if (key == Key::End) {
+        shutdown_ = true;
+        return MenuAction::Shutdown;
+    }
+    if (key == Key::Insert) {
+        visible_ = !visible_;
+        return MenuAction::Visibility;
+    }
     if (!visible_) return MenuAction::None;
     const auto& rows = menuRows();
     if (key == Key::Up || key == Key::Down) {
