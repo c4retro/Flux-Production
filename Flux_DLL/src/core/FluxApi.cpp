@@ -232,10 +232,18 @@ FluxResult FLUX_CALL render(FluxHandle handle, std::uint32_t width, std::uint32_
                           std::string(flux::kLoadProfileHint),flux::kDisabledText,flux::kLoadProfileHintScale);
                 }
             }
-            // Preserve the existing opt-in experimental read-only box ESP.
-            if (s.settings.box) {
-                auto boxes = s.esp.draw(width, height, s.settings.espPlayers);
-                commands.insert(commands.end(), boxes.begin(), boxes.end());
+            // One bounded acquisition pass feeds every enabled ESP visual layer.
+            const flux::EspDisplayOptions espOptions{
+                s.settings.espPlayers,
+                s.settings.box,
+                s.settings.health,
+                s.settings.armor,
+                s.settings.playerName,
+                s.settings.weapon
+            };
+            if (espOptions.any()) {
+                auto overlay = s.esp.draw(width,height,espOptions);
+                commands.insert(commands.end(),overlay.begin(),overlay.end());
             }
             s.renderer->draw(commands, width, height);
         }
