@@ -291,7 +291,7 @@ int main() {
         require(!s.bunnyHop, "Bunny Hop should be off by default");
         menu.handle(Key::Insert,s);
         select(menu,s,27);
-        require(menuRows()[27].label=="Bunny Hop" && menu.canSelect(25,s), "Bunny Hop not available in Misc");
+        require(menuRows()[27].label=="Bunny Hop" && menu.canSelect(27,s), "Bunny Hop not available in Misc");
         require(menu.handle(Key::Right,s)==MenuAction::Changed && s.bunnyHop, "Bunny Hop did not enable");
         require(formatValue(menuRows()[27],s)=="1", "Bunny Hop ON value wrong");
         Settings restored;std::string error;
@@ -356,7 +356,7 @@ int main() {
     test("theme_cycles_both_directions", [] {
         MenuModel menu; Settings s;
         menu.handle(Key::Insert, s);
-        select(menu, s, 30);
+        select(menu, s, 28);
         for (int n=1;n<=kMaxAccent;++n) {
             require(menu.handle(Key::Right, s)==MenuAction::Changed && s.accentColor==n,
                     "Theme did not advance through the palette");
