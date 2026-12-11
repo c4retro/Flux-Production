@@ -31,6 +31,8 @@ constexpr std::array fields{
     Field{"esp_range", nullptr, &Settings::espRange},
     Field{"esp_players", nullptr, &Settings::espPlayers},
     Field{"health", &Settings::health, nullptr},
+    Field{"armor", &Settings::armor, nullptr},
+    Field{"player_name", &Settings::playerName, nullptr},
     Field{"weapon", &Settings::weapon, nullptr},
     Field{"walk_bot", &Settings::walkBot, nullptr},
     Field{"bunny_hop", &Settings::bunnyHop, nullptr},
