@@ -6,14 +6,17 @@ namespace flux {
 const std::array<MenuRow, 31>& menuRows() {
     static constexpr std::array<MenuRow, 31> rows{{
         {"Aimbot", RowKind::Heading, nullptr, nullptr, 0, 0, 0, RowCapability::Aimbot},
-        {"Bone", RowKind::Numeric, nullptr, &Settings::boneTarget, kMinBoneTarget, kMaxBoneTarget, 1, RowCapability::Aimbot},
-        {"Fire Key", RowKind::Numeric, nullptr, &Settings::fireKey, kMinFireKey, kMaxFireKey, 1, RowCapability::Aimbot},
+        {"Bone", RowKind::Numeric, nullptr, &Settings::boneTarget,
+         kMinBoneTarget, kMaxBoneTarget, 1, RowCapability::Aimbot},
+        {"Fire Key", RowKind::Numeric, nullptr, &Settings::fireKey,
+         kMinFireKey, kMaxFireKey, 1, RowCapability::Aimbot},
         {"Auto Fire", RowKind::Boolean, &Settings::autoFire, nullptr, 0, 0, 1, RowCapability::Aimbot},
         {"Triggerbot", RowKind::Boolean, &Settings::triggerbot, nullptr, 0, 0, 1, RowCapability::Aimbot},
         {"No Spread", RowKind::Boolean, &Settings::noSpread, nullptr, 0, 0, 1, RowCapability::Aimbot},
         {"No Recoil", RowKind::Boolean, &Settings::noRecoil, nullptr, 0, 0, 1, RowCapability::Aimbot},
         {"FOV", RowKind::Numeric, nullptr, &Settings::fov, kMinFov, kMaxFov, 1, RowCapability::Aimbot},
-        {"Smoothing", RowKind::Numeric, nullptr, &Settings::smoothing, kMinSmoothing, kMaxSmoothing, 1, RowCapability::Aimbot},
+        {"Smoothing", RowKind::Numeric, nullptr, &Settings::smoothing,
+         kMinSmoothing, kMaxSmoothing, 1, RowCapability::Aimbot},
         {"", RowKind::Separator},
         {"ESP", RowKind::Heading, nullptr, nullptr, 0, 0, 0, RowCapability::Box},
         {"Box", RowKind::Boolean, &Settings::box, nullptr, 0, 0, 1, RowCapability::Box},
@@ -44,21 +47,34 @@ const std::array<MenuRow, 31>& menuRows() {
 std::string formatValue(const MenuRow& row, const Settings& settings) {
     if (row.boolean) return settings.*(row.boolean) ? "1" : "0";
     if (!row.integer) return {};
-    if (row.integer == &Settings::espPlayers) return std::string(std::array<std::string_view, 3>{"ALL", "ENEMY", "TEAM"}[static_cast<std::size_t>(std::clamp(settings.espPlayers,0,2))]);
+    if (row.integer == &Settings::espPlayers) {
+        static constexpr std::array<std::string_view, 3> names{
+            "ALL", "ENEMY", "TEAM"
+        };
+        const auto index = static_cast<std::size_t>(
+            std::clamp(settings.espPlayers, 0, 2));
+        return std::string(names[index]);
+    }
     if (row.integer == &Settings::accentColor) {
-        static constexpr std::array<std::string_view, 7> names{"WHITE", "RED", "BLUE", "GREEN", "PURPLE", "GOLD", "CYAN"};
+        static constexpr std::array<std::string_view, 7> names{
+            "WHITE", "RED", "BLUE", "GREEN", "PURPLE", "GOLD", "CYAN"
+        };
         const int index = settings.accentColor;
         if (index < kMinAccent || index > kMaxAccent) return "?";
         return std::string(names[static_cast<std::size_t>(index)]);
     }
     if (row.integer == &Settings::fireKey) {
-        static constexpr std::array<std::string_view, 4> names{"NONE", "LMOUSE", "MIDMOUSE", "SHIFT"};
+        static constexpr std::array<std::string_view, 4> names{
+            "NONE", "LMOUSE", "MIDMOUSE", "SHIFT"
+        };
         const int index = settings.fireKey;
         if (index < kMinFireKey || index > kMaxFireKey) return "?";
         return std::string(names[static_cast<std::size_t>(index)]);
     }
     if (row.integer == &Settings::boneTarget) {
-        static constexpr std::array<std::string_view, 4> names{"Head", "Body", "Dick", "Feet"};
+        static constexpr std::array<std::string_view, 4> names{
+            "Head", "Body", "Dick", "Feet"
+        };
         const int index = settings.boneTarget;
         if (index < kMinBoneTarget || index > kMaxBoneTarget) return "?";
         return std::string(names[static_cast<std::size_t>(index)]);
@@ -102,7 +118,8 @@ MenuAction MenuModel::handle(Key key, Settings& settings) {
     const auto& rows = menuRows();
     if (key == Key::Up || key == Key::Down) {
         do {
-            selected_ = key == Key::Down ? (selected_ + 1) % rows.size()
+            selected_ = key == Key::Down
+                ? (selected_ + 1) % rows.size()
                 : (selected_ + rows.size() - 1) % rows.size();
         } while (!canSelect(selected_, settings));
         return MenuAction::Changed;
@@ -142,15 +159,21 @@ MenuAction MenuModel::handle(Key key, Settings& settings) {
         if (row.integer == &Settings::espPlayers) {
             static constexpr std::array<int, 3> right{{2, 0, 1}};
             static constexpr std::array<int, 3> left{{1, 2, 0}};
-            const int nextPlayer = (key == Key::Right ? right : left)[static_cast<std::size_t>(bounded)];
+            const auto& direction = key == Key::Right ? right : left;
+            const int nextPlayer =
+                direction[static_cast<std::size_t>(bounded)];
             if (nextPlayer == value) return MenuAction::None;
             value = nextPlayer;
             return MenuAction::Changed;
         }
         const int next = circularChoice
-            ? (key == Key::Right ? (bounded == row.maximum ? row.minimum : bounded + 1)
-                                 : (bounded == row.minimum ? row.maximum : bounded - 1))
-            : std::clamp(bounded + (key == Key::Right ? 1 : -1), row.minimum, row.maximum);
+            ? (key == Key::Right
+                ? (bounded == row.maximum ? row.minimum : bounded + 1)
+                : (bounded == row.minimum ? row.maximum : bounded - 1))
+            : std::clamp(
+                bounded + (key == Key::Right ? 1 : -1),
+                row.minimum,
+                row.maximum);
         if (next == value) return MenuAction::None;
         value = next;
         // Selecting any actual Fire Key also disables Triggerbot and Auto Fire.
