@@ -30,6 +30,8 @@ Current-frame data:
 Cached slow-changing data:
 - Player Name: refresh at most every 250 ms per controller slot.
 - Weapon identity: refresh at most every 125 ms per pawn slot.
+- Slow metadata refreshes share a quota of four per frame, so expirations are
+  staggered instead of creating synchronized 125/250 ms bursts.
 
 The scan retains the existing 1800 microsecond budget, now checked on every slot rather
 than once per eight slots. Name and weapon refresh work counts against the same budget.
@@ -43,6 +45,7 @@ The ESP status line reports:
 - `ESP_TOTAL_US`
 - `ENTITIES_SCANNED`
 - `VISIBLE`
+- `SLOW_REFRESHES`
 - `BUDGET_HIT`
 
 This is intended to make frame-time regressions attributable during the staged feature test.
