@@ -23,7 +23,8 @@ FluxResult error(FluxResult code, const char* message) noexcept {
 struct Session {
     DWORD owner = GetCurrentThreadId();
     flux::Settings settings;
-    flux::MenuModel menu{flux::MenuCapabilities::espVisuals()}; // Production ESP visual layers are selectable; unrelated placeholders stay grey.
+    // Production ESP visual layers are selectable; unrelated placeholders stay grey.
+    flux::MenuModel menu{flux::MenuCapabilities::espVisuals()};
     flux::ConfigStore store;
     flux::SaveState saveState;
     flux::win::Logger log;
@@ -51,7 +52,9 @@ struct Session {
         std::sort(profileNames.begin(), profileNames.end());
         profileIndex = 0;
     }
-    std::filesystem::path profilePath(const std::string& name) const {return profilesDirectory / (name + ".json");}
+    std::filesystem::path profilePath(const std::string& name) const {
+        return profilesDirectory / (name + ".json");
+    }
     std::unique_ptr<flux::Dx11Renderer> renderer;
     flux::Esp esp;
     std::vector<flux::DrawCommand> layoutCache;
@@ -64,59 +67,109 @@ struct Session {
         log.open(logs, "flux");
         std::string why;
         switch (store.load(settings, why)) {
-        case flux::LoadResult::Loaded: saveState.markPersisted(settings); status = "Configuration loaded"; break;
-        case flux::LoadResult::Missing: status = "Default settings (no saved profile)"; break;
-        case flux::LoadResult::Rejected: status = "Defaults; load rejected: " + why; break;
+        case flux::LoadResult::Loaded:
+            saveState.markPersisted(settings);
+            status = "Configuration loaded";
+            break;
+        case flux::LoadResult::Missing:
+            status = "Default settings (no saved profile)";
+            break;
+        case flux::LoadResult::Rejected:
+            status = "Defaults; load rejected: " + why;
+            break;
         }
-        log.write("Production menu capabilities: Box, Health, Armor, Player Name, Weapon, Players filter, Bunny Hop, Theme, Save and Load; unrelated placeholders disabled");
+        log.write(
+            "Production menu capabilities: Box, Health, Armor, Player Name, Weapon, "
+            "Players filter, Bunny Hop, Theme, Save and Load; unrelated placeholders disabled");
         log.write("initialized API v1; " + status);
     }
 };
 template<class Fn> FluxResult withSession(FluxHandle handle, Fn&& fn) noexcept {
     if (!handle) return error(FluxResult::InvalidArgument, "null session handle");
     auto* session = static_cast<Session*>(handle);
-    if (session->owner != GetCurrentThreadId()) return error(FluxResult::WrongThread, "call must run on the initializing thread");
+    if (session->owner != GetCurrentThreadId()) {
+        return error(
+            FluxResult::WrongThread,
+            "call must run on the initializing thread");
+    }
     try { return fn(*session); }
-    catch (const std::exception& e) { session->log.write(e.what()); return error(FluxResult::InternalError, e.what()); }
-    catch (...) { return error(FluxResult::InternalError, "unknown DLL error"); }
+    catch (const std::exception& e) {
+        session->log.write(e.what());
+        return error(FluxResult::InternalError, e.what());
+    }
+    catch (...) {
+        return error(FluxResult::InternalError, "unknown DLL error");
+    }
 }
 FluxResult FLUX_CALL initialize(const FluxInitV1* args, FluxHandle* output) noexcept {
     if (output) *output = nullptr;
-    if (!args || !output || args->struct_size < sizeof(FluxInitV1)) return error(FluxResult::InvalidArgument, "invalid initialization structure");
+    if (!args || !output || args->struct_size < sizeof(FluxInitV1)) {
+        return error(
+            FluxResult::InvalidArgument,
+            "invalid initialization structure");
+    }
     try {
         const auto base = flux::win::appDirectory();
-        const auto path = args->settings_path ? std::filesystem::path(args->settings_path) : base / L"settings.json";
-        const auto logs = args->log_directory ? std::filesystem::path(args->log_directory) : base / L"logs";
-        if (!path.is_absolute() || !logs.is_absolute()) return error(FluxResult::InvalidArgument, "configuration and log paths must be absolute");
+        const auto path = args->settings_path
+            ? std::filesystem::path(args->settings_path)
+            : base / L"settings.json";
+        const auto logs = args->log_directory
+            ? std::filesystem::path(args->log_directory)
+            : base / L"logs";
+        if (!path.is_absolute() || !logs.is_absolute()) {
+            return error(
+                FluxResult::InvalidArgument,
+                "configuration and log paths must be absolute");
+        }
         auto session = std::make_unique<Session>(path, logs);
         *output = session.release(); return FluxResult::Ok;
     } catch (const std::exception& e) { return error(FluxResult::IoError, e.what()); }
     catch (...) { return error(FluxResult::InternalError, "initialization failed"); }
 }
-FluxResult FLUX_CALL attachGraphics(FluxHandle handle, ID3D11Device* device, ID3D11DeviceContext* context) noexcept {
+FluxResult FLUX_CALL attachGraphics(
+    FluxHandle handle,
+    ID3D11Device* device,
+    ID3D11DeviceContext* context) noexcept {
     return withSession(handle, [&](Session& s) {
         if (!device || !context) return error(FluxResult::InvalidArgument, "null graphics device or context");
         if (s.renderer) return error(FluxResult::InvalidState, "detach previous graphics before attaching");
         try { s.renderer = std::make_unique<flux::Dx11Renderer>(device, context); }
-        catch (const std::exception& e) { s.log.write(e.what()); return error(FluxResult::GraphicsError, e.what()); }
+        catch (const std::exception& e) {
+            s.log.write(e.what());
+            return error(FluxResult::GraphicsError, e.what());
+        }
         s.log.write("graphics attached"); return FluxResult::Ok;
     });
 }
 FluxResult FLUX_CALL detachGraphics(FluxHandle handle) noexcept {
-    return withSession(handle, [](Session& s) { s.renderer.reset(); s.log.write("graphics detached"); return FluxResult::Ok; });
+    return withSession(handle, [](Session& s) {
+        s.renderer.reset();
+        s.log.write("graphics detached");
+        return FluxResult::Ok;
+    });
 }
 FluxResult FLUX_CALL keyDown(FluxHandle handle, FluxKey key) noexcept {
-    if (static_cast<std::uint32_t>(key) > static_cast<std::uint32_t>(FluxKey::Delete)) return error(FluxResult::InvalidArgument, "invalid menu key");
+    if (static_cast<std::uint32_t>(key) >
+        static_cast<std::uint32_t>(FluxKey::Delete)) {
+        return error(FluxResult::InvalidArgument, "invalid menu key");
+    }
     return withSession(handle, [&](Session& s) {
         const auto k = static_cast<flux::Key>(key);
         std::string why;
         if (s.dialog != Session::Dialog::None) {
-            if (k == flux::Key::Escape || k == flux::Key::Insert) {s.dialog=Session::Dialog::None; s.layoutValid=false; return FluxResult::Ok;}
+            if (k == flux::Key::Escape || k == flux::Key::Insert) {
+                s.dialog = Session::Dialog::None;
+                s.layoutValid = false;
+                return FluxResult::Ok;
+            }
             if (s.dialog == Session::Dialog::Save) {
                 if (k == flux::Key::Backspace && !s.profileName.empty()) s.profileName.pop_back();
                 else if (k == flux::Key::Space && s.profileName.size() < 32) s.profileName += ' ';
                 else if (k >= flux::Key::A && k <= flux::Key::Z && s.profileName.size() < 32)
-                    flux::appendProfileLetter(s.profileName, static_cast<std::size_t>(static_cast<int>(k) - static_cast<int>(flux::Key::A)));
+                    flux::appendProfileLetter(
+                        s.profileName,
+                        static_cast<std::size_t>(
+                            static_cast<int>(k) - static_cast<int>(flux::Key::A)));
                 else if (k >= flux::Key::Digit0 && k <= flux::Key::Digit9 && s.profileName.size() < 32)
                     s.profileName += static_cast<char>('0' + static_cast<int>(k) - static_cast<int>(flux::Key::Digit0));
                 else if (k == flux::Key::Left || k == flux::Key::Right) s.dialogFocusSave = !s.dialogFocusSave;
@@ -125,8 +178,15 @@ FluxResult FLUX_CALL keyDown(FluxHandle handle, FluxKey key) noexcept {
                     else if (!s.profileName.empty() && s.profileName.find_first_not_of(' ') != std::string::npos) {
                         s.profileName = flux::lowercaseProfileName(s.profileName);
                         flux::ConfigStore target(s.profilePath(s.profileName));
-                        if (target.save(s.settings, why)) {++s.saves;s.saveState.markPersisted(s.settings);s.persistedProfileName=s.profileName;s.status="Saved profile: "+s.profileName;s.dialog=Session::Dialog::None;}
-                        else s.status="Save failed: "+why;
+                        if (target.save(s.settings, why)) {
+                            ++s.saves;
+                            s.saveState.markPersisted(s.settings);
+                            s.persistedProfileName = s.profileName;
+                            s.status = "Saved profile: " + s.profileName;
+                            s.dialog = Session::Dialog::None;
+                        } else {
+                            s.status = "Save failed: " + why;
+                        }
                     }
                 }
             } else if (s.dialog == Session::Dialog::Load) {
@@ -136,9 +196,15 @@ FluxResult FLUX_CALL keyDown(FluxHandle handle, FluxKey key) noexcept {
                     s.profileIndex=(s.profileIndex+1)%s.profileNames.size();
                 else if (k==flux::Key::Enter && !s.profileNames.empty()) {
                     flux::ConfigStore target(s.profilePath(s.profileNames[s.profileIndex]));
-                    if (target.load(s.settings,why)==flux::LoadResult::Loaded) {
-                        ++s.loads;s.saveState.markPersisted(s.settings);s.persistedProfileName=s.profileNames[s.profileIndex];s.status="Loaded profile: "+s.profileNames[s.profileIndex];s.dialog=Session::Dialog::None;
-                    } else s.status="Load failed: "+why;
+                    if (target.load(s.settings, why) == flux::LoadResult::Loaded) {
+                        ++s.loads;
+                        s.saveState.markPersisted(s.settings);
+                        s.persistedProfileName = s.profileNames[s.profileIndex];
+                        s.status = "Loaded profile: " + s.profileNames[s.profileIndex];
+                        s.dialog = Session::Dialog::None;
+                    } else {
+                        s.status = "Load failed: " + why;
+                    }
                 } else if (k==flux::Key::Delete && s.profileIndex<s.profileNames.size()) {
                     // Delete immediately, but only the highlighted profile's .json file.
                     // Never touch other files, and never change active settings.
@@ -163,13 +229,30 @@ FluxResult FLUX_CALL keyDown(FluxHandle handle, FluxKey key) noexcept {
         const auto action = s.menu.handle(k, s.settings);
         switch (action) {
         case flux::MenuAction::Save:
-            flux::beginProfileNameEdit(s.profileName);s.dialogFocusSave=true;s.dialog=Session::Dialog::Save;s.layoutValid=false;s.status="Save Profile dialog";break;
+            flux::beginProfileNameEdit(s.profileName);
+            s.dialogFocusSave = true;
+            s.dialog = Session::Dialog::Save;
+            s.layoutValid = false;
+            s.status = "Save Profile dialog";
+            break;
         case flux::MenuAction::Load:
-            s.refreshProfiles();s.dialog=Session::Dialog::Load;s.layoutValid=false;s.status="Load Profile dialog";break;
-        case flux::MenuAction::Visibility:s.status=s.menu.visible()?"Menu shown":"Menu hidden";break;
-        case flux::MenuAction::Shutdown:s.status="Shutdown requested";break;
-        case flux::MenuAction::Changed:s.status="Menu: "+std::string(flux::menuRows()[s.menu.selected()].label);break;
-        case flux::MenuAction::None:return FluxResult::Ok;
+            s.refreshProfiles();
+            s.dialog = Session::Dialog::Load;
+            s.layoutValid = false;
+            s.status = "Load Profile dialog";
+            break;
+        case flux::MenuAction::Visibility:
+            s.status = s.menu.visible() ? "Menu shown" : "Menu hidden";
+            break;
+        case flux::MenuAction::Shutdown:
+            s.status = "Shutdown requested";
+            break;
+        case flux::MenuAction::Changed:
+            s.status =
+                "Menu: " + std::string(flux::menuRows()[s.menu.selected()].label);
+            break;
+        case flux::MenuAction::None:
+            return FluxResult::Ok;
         }
         s.log.write(s.status); return FluxResult::Ok;
     });
@@ -180,22 +263,58 @@ FluxResult FLUX_CALL render(FluxHandle handle, std::uint32_t width, std::uint32_
         if (!width || !height) return error(FluxResult::InvalidArgument, "render dimensions must be nonzero");
         try {
             const bool saved = s.saveState.isSaved(s.settings);
-            if (!s.layoutValid || s.layoutSettings != s.settings || s.layoutSelection != s.menu.selected() || s.layoutVisible != s.menu.visible() || s.layoutSaved != saved) {
+            if (!s.layoutValid ||
+                s.layoutSettings != s.settings ||
+                s.layoutSelection != s.menu.selected() ||
+                s.layoutVisible != s.menu.visible() ||
+                s.layoutSaved != saved) {
                 s.layoutCache = flux::buildMenuLayout(s.menu, s.settings, saved);
                 s.layoutSettings = s.settings; s.layoutSelection = s.menu.selected();
-                s.layoutVisible = s.menu.visible(); s.layoutSaved = saved; s.layoutValid = true;
+                s.layoutVisible = s.menu.visible();
+                s.layoutSaved = saved;
+                s.layoutValid = true;
             }
             auto commands = s.layoutCache;
             if (s.dialog != Session::Dialog::None && s.menu.visible()) {
                 constexpr float dx=464,dy=645,dw=350;
                 constexpr std::size_t maxVisibleProfiles=5;
                 const std::size_t visibleProfiles = (std::min)(maxVisibleProfiles, s.profileNames.size());
-                const float dh = s.dialog==Session::Dialog::Load ? 112.0f+static_cast<float>((std::max)(std::size_t{1},visibleProfiles))*29.0f : 195.0f;
+                const float dh = s.dialog == Session::Dialog::Load
+                    ? 112.0f +
+                        static_cast<float>(
+                            (std::max)(std::size_t{1}, visibleProfiles)) * 29.0f
+                    : 195.0f;
                 const auto border=flux::themeFor(s.settings.accentColor).border;
-                auto shape=[&](flux::DrawCommand::Kind kind,float x,float y,float w,float h,flux::Color c,float radius=0,float stroke=0){
-                    commands.push_back({kind,x,y,w,h,c,{},radius,stroke});};
-                auto label=[&](float x,float y,std::string value,flux::Color c=flux::kWhite,float scale=1.0f){
-                    commands.push_back({flux::DrawCommand::Kind::Text,x,y,0,0,c,std::move(value),0,0,scale});};
+                auto shape = [&](
+                    flux::DrawCommand::Kind kind,
+                    float x,
+                    float y,
+                    float w,
+                    float h,
+                    flux::Color c,
+                    float radius = 0,
+                    float stroke = 0) {
+                    commands.push_back({kind, x, y, w, h, c, {}, radius, stroke});
+                };
+                auto label = [&](
+                    float x,
+                    float y,
+                    std::string value,
+                    flux::Color c = flux::kWhite,
+                    float scale = 1.0f) {
+                    commands.push_back({
+                        flux::DrawCommand::Kind::Text,
+                        x,
+                        y,
+                        0,
+                        0,
+                        c,
+                        std::move(value),
+                        0,
+                        0,
+                        scale
+                    });
+                };
                 shape(flux::DrawCommand::Kind::RoundedFill,dx,dy,dw,dh,flux::kBackground,12);
                 shape(flux::DrawCommand::Kind::RoundedOutline,dx,dy,dw,dh,border,12,3);
                 label(dx+18,dy+12,s.dialog==Session::Dialog::Save?"Save Profile":"Load Profile");
@@ -204,8 +323,25 @@ FluxResult FLUX_CALL render(FluxHandle handle, std::uint32_t width, std::uint32_
                     label(dx+22,dy+61,"Name:");
                     shape(flux::DrawCommand::Kind::RoundedOutline,dx+20,dy+86,dw-40,37,border,7,2);
                     label(dx+30,dy+94,s.profileName);
-                    if (s.dialogFocusSave) shape(flux::DrawCommand::Kind::RoundedFill,dx+220,dy+143,110,35,flux::themeFor(s.settings.accentColor).selection,6);
-                    else shape(flux::DrawCommand::Kind::RoundedFill,dx+25,dy+143,110,35,flux::themeFor(s.settings.accentColor).selection,6);
+                    if (s.dialogFocusSave) {
+                        shape(
+                            flux::DrawCommand::Kind::RoundedFill,
+                            dx + 220,
+                            dy + 143,
+                            110,
+                            35,
+                            flux::themeFor(s.settings.accentColor).selection,
+                            6);
+                    } else {
+                        shape(
+                            flux::DrawCommand::Kind::RoundedFill,
+                            dx + 25,
+                            dy + 143,
+                            110,
+                            35,
+                            flux::themeFor(s.settings.accentColor).selection,
+                            6);
+                    }
                     label(dx+43,dy+151,"Cancel");label(dx+252,dy+151,"Save");
                 } else {
                     // A compact, scrollable list. The small footer describes
@@ -247,16 +383,24 @@ FluxResult FLUX_CALL render(FluxHandle handle, std::uint32_t width, std::uint32_
             }
             s.renderer->draw(commands, width, height);
         }
-        catch (const std::exception& e) { s.log.write(e.what()); return error(FluxResult::GraphicsError, e.what()); }
+        catch (const std::exception& e) {
+            s.log.write(e.what());
+            return error(FluxResult::GraphicsError, e.what());
+        }
         return FluxResult::Ok;
     });
 }
 FluxResult FLUX_CALL getState(FluxHandle handle, FluxStateV1* output) noexcept {
-    if (!output || output->struct_size < sizeof(FluxStateV1)) return error(FluxResult::InvalidArgument, "invalid state structure");
+    if (!output || output->struct_size < sizeof(FluxStateV1)) {
+        return error(FluxResult::InvalidArgument, "invalid state structure");
+    }
     return withSession(handle, [&](Session& s) {
         FluxStateV1 state{}; state.struct_size = sizeof(state);
-        state.visible = s.menu.visible() ? 1U : 0U; state.shutdown_requested = s.menu.shutdownRequested() ? 1U : 0U;
-        state.selected_row = static_cast<std::uint32_t>(s.menu.selected()); state.save_count = s.saves; state.load_count = s.loads;
+        state.visible = s.menu.visible() ? 1U : 0U;
+        state.shutdown_requested = s.menu.shutdownRequested() ? 1U : 0U;
+        state.selected_row = static_cast<std::uint32_t>(s.menu.selected());
+        state.save_count = s.saves;
+        state.load_count = s.loads;
         const auto& a = s.settings;
         state.settings = {a.aimbot ? 1U:0U, a.autoAim ? 1U:0U, a.smoothing, a.autoFire ? 1U:0U,
             a.noRecoil ? 1U:0U, a.noSpread ? 1U:0U, a.fov, a.esp ? 1U:0U, a.box ? 1U:0U,
@@ -268,8 +412,10 @@ FluxResult FLUX_CALL getState(FluxHandle handle, FluxStateV1* output) noexcept {
 }
 FluxResult FLUX_CALL shutdown(FluxHandle handle) noexcept {
     return withSession(handle, [handle](Session& s) {
-        s.renderer.reset(); s.log.write("shutdown complete; all DLL graphics released");
-        delete static_cast<Session*>(handle); return FluxResult::Ok;
+        s.renderer.reset();
+        s.log.write("shutdown complete; all DLL graphics released");
+        delete static_cast<Session*>(handle);
+        return FluxResult::Ok;
     });
 }
 void FLUX_CALL getLastError(char* output, std::uint32_t capacity) noexcept {
@@ -284,9 +430,26 @@ void FluxReleaseQuiescentSession(FluxHandle handle) noexcept {
     delete session;
 }
 
-extern "C" __declspec(dllexport) FluxResult FLUX_CALL FluxGetApi(std::uint32_t version, FluxApiV1* output) noexcept {
-    if (!output || output->struct_size < sizeof(FluxApiV1)) return error(FluxResult::InvalidArgument, "invalid API structure");
-    if (version != FLUX_API_VERSION) return error(FluxResult::IncompatibleVersion, "unsupported API version");
-    *output = {sizeof(FluxApiV1), FLUX_API_VERSION, initialize, attachGraphics, detachGraphics, keyDown, render, getState, shutdown, getLastError};
+extern "C" __declspec(dllexport) FluxResult FLUX_CALL FluxGetApi(
+    std::uint32_t version,
+    FluxApiV1* output) noexcept {
+    if (!output || output->struct_size < sizeof(FluxApiV1)) {
+        return error(FluxResult::InvalidArgument, "invalid API structure");
+    }
+    if (version != FLUX_API_VERSION) {
+        return error(FluxResult::IncompatibleVersion, "unsupported API version");
+    }
+    *output = {
+        sizeof(FluxApiV1),
+        FLUX_API_VERSION,
+        initialize,
+        attachGraphics,
+        detachGraphics,
+        keyDown,
+        render,
+        getState,
+        shutdown,
+        getLastError
+    };
     return FluxResult::Ok;
 }
