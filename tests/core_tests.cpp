@@ -6,6 +6,7 @@
 #include "Shared/Interfaces/FluxApi.h"
 #include "Flux_DLL/src/features/FeatureInterfaces.h"
 #include "Flux_DLL/src/features/misc/BunnyHopDecision.h"
+#include "Flux_DLL/src/features/esp/EspVisuals.h"
 #include "src/integration/ShutdownShortcut.h"
 #include <algorithm>
 #include <atomic>
@@ -159,6 +160,31 @@ int main() {
         }
         selected.fov = 3;
         require(formatValue(rows[7], selected) == "003", "FOV should be three digits");
+    });
+    test("production_esp_visual_capabilities_enable_only_implemented_layers", [] {
+        MenuModel menu(MenuCapabilities::espVisuals()); Settings settings;
+        auto indexOf=[](std::string_view label)->std::size_t {
+            const auto& rows=menuRows();
+            for(std::size_t i=0;i<rows.size();++i)if(rows[i].label==label)return i;
+            throw std::runtime_error("missing expected menu row");
+        };
+        for(auto label:{"Box","Health","Armor","Player Name","Weapon","Players"})
+            require(menu.canSelect(indexOf(label),settings),"implemented ESP visual row is disabled");
+        for(auto label:{"X-Ray","Glow","Range"})
+            require(!menu.canSelect(indexOf(label),settings),"unfinished ESP visual row is enabled");
+    });
+    test("esp_visual_helpers_keep_labels_and_bars_bounded", [] {
+        require(features::weaponName(7)=="AK-47","AK-47 item definition mapping changed");
+        require(features::weaponName(60)=="M4A1-S","M4A1-S item definition mapping changed");
+        require(features::weaponName(65535)=="UNKNOWN","unknown weapon must fail closed");
+        require(features::healthBarColor(100).g==255 && features::healthBarColor(0).r==255,
+                "health gradient endpoints changed");
+        std::vector<DrawCommand> commands;
+        features::appendBarShape(commands,100,100,50,200,75,true);
+        features::appendBarShape(commands,100,100,50,200,50,false);
+        features::appendBarValue(commands,100,100,50,75,true,1920);
+        features::appendCenteredLabel(commands,125,50,"Player",1920,1080);
+        require(commands.size()>=6,"ESP annotation helpers emitted too few commands");
     });
     test("esp_labels_values_have_separate_aligned_columns", [] {
         MenuModel menu; Settings settings;
