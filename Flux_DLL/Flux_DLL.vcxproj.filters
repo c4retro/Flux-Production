@@ -32,6 +32,9 @@
     <ClCompile Include="src\renderer\Dx11Renderer.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClInclude Include="src\features\esp\EspVisuals.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="src\features\esp\Esp.h">
       <Filter>Header Files</Filter>
     </ClInclude>
