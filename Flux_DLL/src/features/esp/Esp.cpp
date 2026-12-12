@@ -76,8 +76,8 @@ void statusLabel(std::vector<DrawCommand>& draw,std::uint32_t width,const std::s
     const float panelWidth=(std::min)(static_cast<float>(text.size())*kGlyphWidth*scale+16.0f,
                                       (std::max)(120.0f,static_cast<float>(width)-24.0f));
     const float x=(std::max)(12.0f,static_cast<float>(width)-panelWidth-12.0f);
-    rect(draw,x,12.0f,panelWidth,22.0f,kPanel);
-    draw.push_back({DrawCommand::Kind::Text,x+8.0f,13.0f,0,0,kStatus,text,0,0,scale});
+    rect(draw,x,42.0f,panelWidth,22.0f,kPanel);
+    draw.push_back({DrawCommand::Kind::Text,x+8.0f,43.0f,0,0,kStatus,text,0,0,scale});
 }
 bool readInlineName(const LiveReader& mem,std::uint64_t controller,std::uint64_t offset,std::string& out) {
     std::uint64_t address=0;
