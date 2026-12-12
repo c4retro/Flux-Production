@@ -1,3 +1,18 @@
-# Flux v0.2.16 continuation
+# Return to FLUX
 
-Attach `Flux_v0.2.16.zip` and read `docs/HANDOFF_v0.2.16.md` and test report. Menu and branding changes are source-only and pass portable tests, but must be compiled with MSVC and tested in-game. Preserve previous v0.2.15 rollback; offsets/injector/ESP still need live diagnosis. Report standalone handoffs as PDF (not Word).
+Current authoritative handoff:
+
+`docs/HANDOFF_2026-12-12_PRODUCTION.md`
+
+Exact owner-tested recovery branch:
+
+`checkpoint/2026-12-12-clean-production-tested`
+
+Exact tested source commit:
+
+`d362f666ede30210fd55111e8174529a3551652a`
+
+The production solution is now two projects: `Flux_DLL` and `Injector`.
+The native C++20 dumper lives separately in `c4retro/Cs2Dumper`.
+
+Treat this historical repository as recovery/history after the fresh production repository is created. Preserve the private-LAN-only scope and exact-build/module-fingerprint validation.
