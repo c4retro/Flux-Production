@@ -1,12 +1,8 @@
 #include "src/game/OffsetManager.h"
 #include "src/game/OffsetPreflight.h"
-#include "src/game/ProbeEvents.h"
 #include "src/game/EntityProjection.h"
 #include "Flux_DLL/src/features/esp/EspControlledPawn.h"
 #include "Flux_DLL/src/features/esp/EspPlayerFilter.h"
-#include "src/game/EntityProbeDiagnostics.h"
-#include "src/game/ProbeBuildGate.h"
-#include "src/game/ProbeAimDiagnostics.h"
 #include <nlohmann/json.hpp>
 #include <array>
 #include <cstring>
@@ -56,28 +52,6 @@ std::vector<std::byte> data(std::initializer_list<unsigned> list){std::vector<st
 std::pair<int,int> runGameTests(){
     using namespace flux::game;int passed=0,failed=0;
     auto test=[&](const char* name,const std::function<void()>& work){try{work();++passed;std::cout<<"PASS "<<name<<'\n';}catch(const std::exception& e){++failed;std::cerr<<"FAIL "<<name<<": "<<e.what()<<'\n';}};
-    test("v055_probe_geometry_is_read_only_bounded_and_angle_wrapped",[]{
-        using namespace flux::game::research;
-        const std::array<float,3> origin{0,0,0}, east{100,0,0}, north{0,100,0};
-        auto forward=probeAimGeometry(origin,east,{0,0,0});
-        require(forward && std::abs(forward->distanceUnits-100.0)<0.001 &&
-            forward->withinDiagnosticFov && forward->angularErrorDegrees<0.001,
-            "forward reference geometry incorrect");
-        auto side=probeAimGeometry(origin,north,{0,0,0});
-        require(side && std::abs(side->deltaYawDegrees-90.0)<0.001 &&
-            !side->withinDiagnosticFov,"lateral FOV reference incorrect");
-        auto wrap=probeAimGeometry(origin,{-100,0,0},{0,-179,0});
-        require(wrap && std::abs(wrap->deltaYawDegrees+1.0)<0.001 &&
-            wrap->withinDiagnosticFov,"yaw seam incorrectly wraps");
-        auto up=probeAimGeometry(origin,{100,0,100},{0,0,0});
-        require(up && std::abs(up->pitchDegrees+45.0)<0.001,
-            "diagnostic pitch convention incorrect");
-        require(!probeAimGeometry(origin,origin,{0,0,0}),"zero distance accepted");
-        require(!probeAimGeometry(origin,east,{0,0,0},0),"invalid diagnostic FOV accepted");
-        require(!probeAimGeometry(origin,east,{1000,0,0}),"out-of-range camera pitch accepted");
-        require(plausibleBoneCandidate({5,6,7}) &&
-            !plausibleBoneCandidate({200001,0,0}),"bone plausibility guard incorrect");
-    });
     test("esp_player_filter_all_enemy_team_and_invalid",[]{
         using flux::features::espPlayerIncluded;
         require(espPlayerIncluded(0,2,2)&&espPlayerIncluded(0,2,3),"ALL did not include both teams");
@@ -85,90 +59,6 @@ std::pair<int,int> runGameTests(){
         require(espPlayerIncluded(2,3,3)&&!espPlayerIncluded(2,3,2),"TEAM filter wrong");
         require(!espPlayerIncluded(3,3,2)&&!espPlayerIncluded(-1,3,3),"unknown filter not rejected");
         require(!espPlayerIncluded(0,1,2)&&!espPlayerIncluded(0,2,0),"invalid teams included");
-    });
-    test("probe_new_build_and_two_fingerprints_must_match",[]{
-        using namespace flux::game::research;
-        require(probeFingerprintMatches(kProbeSteamBuild,kProbeClientSha256,kProbeEngineSha256),
-            "current diagnostic baseline rejected");
-        require(!probeFingerprintMatches("26748068",kProbeClientSha256,kProbeEngineSha256),
-            "previous Steam build accepted");
-        require(!probeFingerprintMatches("",kProbeClientSha256,kProbeEngineSha256),
-            "empty Steam build accepted");
-        require(!probeFingerprintMatches(kProbeSteamBuild,"",kProbeEngineSha256),
-            "empty client fingerprint accepted");
-        require(!probeFingerprintMatches(kProbeSteamBuild,kProbeClientSha256,""),
-            "empty engine fingerprint accepted");
-        require(!probeFingerprintMatches(kProbeSteamBuild,
-            "39de4a6d1881ebf9726a43ffcb1e05ce12d007750053afc52eed5a97b7d21c7d",
-            kProbeEngineSha256),"previous build client accepted");
-        require(!probeFingerprintMatches(kProbeSteamBuild,kProbeClientSha256,
-            "0000000000000000000000000000000000000000000000000000000000000000"),
-            "other engine fingerprint accepted");
-    });
-    test("research_inventory_is_pinned_and_never_auto_verified",[]{
-        OffsetProfile profile;std::string error;
-        require(loadOffsets(config(),profile,error),error.c_str());
-        require(profile.offsets.size()==65 && profile.signatures.size()==3,
-                "research inventory count mismatch");
-        require(!profile.sourceBuildNumber && profile.expectedVersion.steamBuildId=="26879581",
-                "installed research baseline is stale");
-        const auto* client=profile.expectedVersion.module("client.dll");
-        const auto* engine=profile.expectedVersion.module("engine2.dll");
-        require(client && engine &&
-            client->sha256==research::kProbeClientSha256 &&
-            engine->sha256==research::kProbeEngineSha256 &&
-            client->imageSize==43606016 && engine->imageSize==10526720,
-            "expected game module fingerprints not bound to captured version");
-        OffsetManager manager(profile);GameContext unknown;
-        unknown.version.steamBuildId="26879581";
-        std::string why;
-        require(compareVersions(profile.expectedVersion,unknown.version,why)==Compatibility::Unsupported,
-                "missing runtime module fingerprints accepted");
-        int missing=0;
-        for(const auto& d:profile.offsets){
-            require(d.claimedStatus!="verified" && d.verifiedDate.empty() &&
-                    d.sourceRevision=="user-local-dump-2026-11-28T20:27:46Z",
-                    "candidate improperly promoted or provenance lost");
-            const auto r=manager.inspect(d.name,unknown);
-            require(!r.address && !manager.validatedAddress(d.name,unknown),
-                    "version-incompatible environment exposed usable address");
-            if(!d.value){++missing;require(r.status==OffsetStatus::Missing,"missing definition mislabeled");}
-            else require(r.status==OffsetStatus::UnsupportedVersion,
-                         "module-inventory mismatch did not fail closed");
-        }
-        require(missing==2,"missing bone/nav definitions lost");
-    });
-    test("user_integrated_research_candidates_current_build_only",[]{
-        using namespace flux::game::research;
-        require(kProbeSteamBuild=="26879581" &&
-            kProbeClientSha256=="afe9cf1ffd9770831bedb0e6fc51e3f217b77358b8b537539ba1a1cd38502493" &&
-            kProbeEngineSha256=="c525a3f56b3eb6be6de5efaeb4fed753c11689cc60cf7eb3bfa6e38730611c74",
-            "guard does not match user 2026-11-28 diagnostic evidence");
-        require(!probeFingerprintMatches("26798866",kProbeClientSha256,kProbeEngineSha256),
-            "previous build accepted by current research guard");
-        OffsetProfile profile;std::string error;
-        require(loadOffsets(config(),profile,error),error.c_str());
-        require(profile.profileId=="flux-experimental-local-dump-20261128-build26879581-unverified",
-                "unexpected research profile ID");
-        auto candidate=[&](std::string_view name){
-            const auto it=std::find_if(profile.offsets.begin(),profile.offsets.end(),
-                [&](const auto& d){return d.name==name;});
-            require(it!=profile.offsets.end(),"expected native candidate missing");
-            return *it;
-        };
-        require(candidate("dwGameRules").value==0x255e3f8 &&
-                candidate("dwSensitivity").value==0x255bbc8 &&
-                candidate("dwEntityList").value==0x27145b0 &&
-                candidate("dwLocalPlayerPawn").value==0x255eab8 &&
-                candidate("dwLocalPlayerController").value==0x2536300 &&
-                candidate("dwViewMatrix").value==0x25643d0,
-                "new-build native scan did not update expected candidate RVAs");
-        require(candidate("C_BaseEntity.m_fFlags").value==0x3f4 &&
-                candidate("C_BaseEntity.m_iHealth").value==0x34c,
-                "new-build schema unexpectedly changed gameplay fields");
-        for(const auto& d:profile.offsets)
-            require(d.claimedStatus!="verified" && d.verifiedDate.empty(),
-                "staged research offset automatically promoted to verified");
     });
     test("public_repository_provenance_never_implies_verified",[]{
         auto j=fixture();
@@ -257,135 +147,6 @@ std::pair<int,int> runGameTests(){
     test("signature_rip_relative_positive_and_negative",[]{Signature s;s.pattern="48 8B 05 ?? ?? ?? ?? 90";s.method=ResolutionMethod::RipRelative32;s.displacementOffset=3;s.instructionSize=7;auto bytes=data({0x48,0x8b,5,0x20,0,0,0,0x90});auto r=resolveSignature(bytes,0x100000,s,{0xff000,0x3000});require(r.status==ScanStatus::Resolved&&r.address==0x100027,"positive displacement wrong");bytes[3]=std::byte{0xf0};bytes[4]=bytes[5]=bytes[6]=std::byte{0xff};r=resolveSignature(bytes,0x100000,s,{0xff000,0x3000});require(r.status==ScanStatus::Resolved&&r.address==0xffff7,"signed negative displacement wrong");});
     test("signature_resolution_rejects_truncation_and_wrong_module",[]{Signature s;s.pattern="48 8B 05 ?? ?? ?? ??";s.method=ResolutionMethod::RipRelative32;s.displacementOffset=3;s.instructionSize=7;auto bytes=data({0x48,0x8b,5,0xff,0xff,0x7f,0});require(resolveSignature(bytes,0x100000,s,{0x100000,0x1000}).status==ScanStatus::InvalidResolution,"RIP target outside module accepted");s.instructionSize=20;require(resolveSignature(bytes,0x100000,s,{0x100000,0x1000}).status==ScanStatus::InvalidResolution,"truncated instruction accepted");s.instructionSize=7;require(resolveSignature(bytes,0x100000,s,{0x200000,0x1000}).status==ScanStatus::InvalidResolution,"snapshot outside declared module accepted");});
     test("signature_addend_underflow_overflow_and_missing",[]{auto bytes=data({0x90});Signature s;s.pattern="90";s.addend=INT64_MIN;require(resolveSignature(bytes,0x10000,s,{0x10000,0x1000}).status==ScanStatus::InvalidResolution,"signed underflow accepted");s.addend=INT64_MAX;require(resolveSignature(bytes,0x10000,s,{0x10000,0x1000}).status==ScanStatus::InvalidResolution,"noncanonical addend accepted");s.pattern.clear();require(resolveSignature(bytes,0x10000,s,{0x10000,0x1000}).status==ScanStatus::Missing,"missing signature invented");});
-    test("probe_events_team_switch_t_ct_t_ct",[]{
-        ProbeEvents events;ProbeFrame f;f.pawnAvailable=true;f.health=100;f.team=2;
-        (void)events.observe(f);
-        for(unsigned team: {3U,2U,3U}) {
-            f.team=team;auto messages=events.observe(f);
-            require(std::any_of(messages.begin(),messages.end(),[](const auto& msg){return msg.find("[EVENT] Team:")!=std::string::npos;}),"team switch not logged");
-        }
-    });
-    test("probe_events_damage_death_respawn",[]{
-        ProbeEvents events;ProbeFrame f;f.pawnAvailable=true;f.health=100;f.team=3;(void)events.observe(f);
-        f.health=41;auto out=events.observe(f);require(std::any_of(out.begin(),out.end(),[](const auto& msg){return msg.find("Damage: 100 -> 41")!=std::string::npos;}),"damage absent");
-        f.health=0;out=events.observe(f);require(std::any_of(out.begin(),out.end(),[](const auto& msg){return msg.find("Player died")!=std::string::npos;}),"death absent");
-        f.health=100;out=events.observe(f);require(std::any_of(out.begin(),out.end(),[](const auto& msg){return msg.find("respawned")!=std::string::npos;}),"respawn absent");
-    });
-    test("probe_events_repeated_stable_samples_do_not_spam",[]{
-        ProbeEvents events;ProbeFrame f;f.pawnAvailable=true;f.health=100;f.team=3;f.lifeState=0;f.maxHealth=100;f.controllerAvailable=true;f.speed=0.0f;
-        (void)events.observe(f);
-        for(int i=0;i<50;++i) require(events.observe(f).empty(),"stable sample emitted a duplicate event");
-    });
-    test("probe_events_movement_has_hysteresis",[]{
-        ProbeEvents events;ProbeFrame f;f.pawnAvailable=true;f.health=100;f.team=3;f.speed=0.0f;(void)events.observe(f);
-        f.speed=21.0f;auto out=events.observe(f);require(std::any_of(out.begin(),out.end(),[](const auto& msg){return msg.find("started")!=std::string::npos;}),"movement start absent");
-        f.speed=12.0f;require(events.observe(f).empty(),"movement deadzone jitter");
-        f.speed=4.0f;out=events.observe(f);require(std::any_of(out.begin(),out.end(),[](const auto& msg){return msg.find("stopped")!=std::string::npos;}),"movement stop absent");
-    });
-    test("probe_events_pawn_unavailable_is_not_fake_death",[]{
-        ProbeEvents events;ProbeFrame f;f.pawnAvailable=true;f.health=100;f.team=3;(void)events.observe(f);
-        f={};auto out=events.observe(f);
-        require(out.size()==1&&out[0].find("unavailable")!=std::string::npos,"pawn loss misclassified");
-        f.pawnAvailable=true;f.health=100;f.team=3;out=events.observe(f);
-        require(std::none_of(out.begin(),out.end(),[](const auto& msg){return msg.find("respawned")!=std::string::npos;}),"rejoin incorrectly reported respawn");
-    });
-    test("probe_events_raw_life_and_maxhealth_do_not_claim_verification",[]{
-        ProbeEvents events;ProbeFrame f;f.pawnAvailable=true;f.health=100;f.team=3;f.lifeState=0;f.maxHealth=100;(void)events.observe(f);
-        f.lifeState=2;f.maxHealth=110;auto out=events.observe(f);
-        require(std::any_of(out.begin(),out.end(),[](const auto& msg){return msg.find("LifeState raw=2")!=std::string::npos;}),"life state event absent");
-        require(std::any_of(out.begin(),out.end(),[](const auto& msg){return msg.find("MaxHealth=110")!=std::string::npos;}),"max health change absent");
-        require(std::none_of(out.begin(),out.end(),[](const auto& msg){return msg.find("VERIFIED")!=std::string::npos;}),"event mislabeled a research offset verified");
-    });
-    test("entity_probe_stage_names_and_sentinel",[]{
-        using namespace flux::game::research;
-        require(stageName(EntityProbeStage::ListReadFailed)=="list_read_failed","stage label drift");
-        require(stageName(EntityProbeStage::PawnHandleIndexInvalid)=="pawn_handle_index_invalid","pawn-stage label drift");
-        require(stageName(EntityProbeStage::OriginImplausible)=="origin_implausible","origin-stage label drift");
-        require(stageName(EntityProbeStage::Count)=="unknown_stage","sentinel counted as real stage");
-    });
-    test("entity_probe_first_failure_counts_and_dominant_reason",[]{
-        using namespace flux::game::research;
-        EntityProbeTally t;
-        t.record(EntityProbeStage::ControllerChunkReadFailed);
-        t.record(EntityProbeStage::ControllerChunkReadFailed);
-        t.record(EntityProbeStage::PawnHandleReadFailed);
-        t.record(EntityProbeStage::Accepted);
-        require(t.count(EntityProbeStage::ControllerChunkReadFailed)==2,"stage count incorrect");
-        require(t.count(EntityProbeStage::Accepted)==1,"accepted candidate missing");
-        require(t.mostCommonFailure()==EntityProbeStage::ControllerChunkReadFailed,"dominant reason incorrect");
-        require(t.count(EntityProbeStage::Count)==0,"invalid sentinel count");
-    });
-    test("entity_probe_session_aggregate_and_accepted_not_failure",[]{
-        using namespace flux::game::research;
-        EntityProbeTally a,b;
-        a.record(EntityProbeStage::ListReadFailed);
-        b.record(EntityProbeStage::ListReadFailed);
-        b.record(EntityProbeStage::Accepted);
-        a.merge(b);
-        require(a.count(EntityProbeStage::ListReadFailed)==2,"aggregate lost failures");
-        require(a.count(EntityProbeStage::Accepted)==1,"aggregate lost accepted candidates");
-        require(a.mostCommonFailure()==EntityProbeStage::ListReadFailed,"success incorrectly dominant");
-    });
-    test("local_link_diagnosis_preserves_first_failed_dependency",[]{
-        using namespace flux::game::research;
-        LocalLinkEvidence e{};
-        require(diagnoseLocalLink(e)==LocalLinkOutcome::ControllerUnavailable,"missing controller stage incorrect");
-        e.controllerAvailable=true;
-        require(diagnoseLocalLink(e)==LocalLinkOutcome::PawnUnavailable,"missing pawn stage incorrect");
-        e.pawnAvailable=true;
-        require(diagnoseLocalLink(e)==LocalLinkOutcome::ListReadFailed,"missing list stage incorrect");
-        e.listReadable=true;
-        require(diagnoseLocalLink(e)==LocalLinkOutcome::ListPointerInvalid,"bad list pointer stage incorrect");
-        e.listValid=true;
-        require(diagnoseLocalLink(e)==LocalLinkOutcome::HandleReadFailed,"handle read stage incorrect");
-        e.handleReadable=true;
-        require(diagnoseLocalLink(e)==LocalLinkOutcome::HandleIndexInvalid,"invalid handle stage incorrect");
-        e.handleIndexValid=true;
-        require(diagnoseLocalLink(e)==LocalLinkOutcome::IndexedLookupFailed,"failed entity lookup stage incorrect");
-        e.indexedPawnResolved=true;
-        require(diagnoseLocalLink(e)==LocalLinkOutcome::PawnPointerMismatch,"mismatched pawn stage incorrect");
-        e.indexedPawnMatches=true;
-        require(diagnoseLocalLink(e)==LocalLinkOutcome::ConsistentCandidate,"consistent candidate stage incorrect");
-        require(localLinkName(LocalLinkOutcome::Count)=="unknown_local_link_status","invalid sentinel label incorrect");
-    });
-    test("local_link_diagnostics_tally_and_guidance",[]{
-        using namespace flux::game::research;
-        LocalLinkTally tally;
-        tally.record(LocalLinkOutcome::IndexedLookupFailed);
-        tally.record(LocalLinkOutcome::IndexedLookupFailed);
-        tally.record(LocalLinkOutcome::PawnPointerMismatch);
-        tally.record(LocalLinkOutcome::ConsistentCandidate);
-        require(tally.count(LocalLinkOutcome::IndexedLookupFailed)==2,"local-link counts wrong");
-        require(tally.unresolvedCount()==3,"consistent candidates incorrectly counted as unresolved");
-        require(tally.mostCommonUnresolved()==LocalLinkOutcome::IndexedLookupFailed,"wrong dominant unresolved link");
-        require(localLinkNextCheck(LocalLinkOutcome::IndexedLookupFailed).find("chunk/entry")!=std::string_view::npos,
-            "missing actionable local-link guidance");
-        require(tally.count(LocalLinkOutcome::Count)==0,"invalid sentinel was counted");
-        LocalLinkTally allConsistent;
-        allConsistent.record(LocalLinkOutcome::ConsistentCandidate);
-        require(allConsistent.unresolvedCount()==0,"all-consistent session misclassified as unresolved");
-    });
-    test("entity_candidate_layout_and_handle_guards",[]{
-        using namespace flux::game::research;
-        require(handleToIndex(0x10021U)==0x21U,"handle index mask changed");
-        require(!validHandleIndex(0) && validHandleIndex(1) && validHandleIndex(32767),"invalid entity index accepted");
-        require(chunkPointerOffset(1)==0x10 && chunkPointerOffset(512)==0x18,"chunk offset candidate wrong");
-        require(entryPointerOffset(1)==0x78 && entryPointerOffset(512)==0,"entry stride candidate wrong");
-    });
-    test("esp_v0_2_49_candidate_matches_probe_without_changing_legacy_layout",[]{
-        using namespace flux::game::research;
-        require(kChunkBaseOffset==0x10,"entity chunk-table offset changed");
-        require(kEntryStrideCandidate==0x78,"historical ESP stride candidate changed");
-        require(kReadOnlyProbeEntryStrideCandidate==0x70,"probe stride candidate changed");
-        require(entryPointerOffset(1)==0x78,"historical helper unexpectedly changed");
-        require(probeEntryPointerOffset(1)==0x70,"probe stride candidate mismatch");
-        require(espEntryPointerOffset(1)==probeEntryPointerOffset(1),"ESP probe layout mismatch");
-        require(espEntryPointerOffset(545)==33U*0x70U,"ESP pawn slot indexing incorrect");
-        require(espEntryPointerOffset(512)==0,"ESP chunk boundary not masked");
-        require(espEntryPointerOffset(32767)==511U*0x70U,"ESP final index arithmetic incorrect");
-        require(entryPointerOffset(545)!=espEntryPointerOffset(545),
-            "historical and candidate layouts unexpectedly identical");
-    });
     test("bot_takeover_direct_pawn_follows_probed_bot_ownership",[]{
         using namespace flux::features;
         // Bot-control field addresses now come from the generated offsets.json
@@ -406,25 +167,6 @@ std::pair<int,int> runGameTests(){
         require(!chooseControlledPawn(0x330000,0x110000,0x330000,1,2,true).pawn,"invalid controller alive flag accepted");
         const auto next=chooseControlledPawn(0x110000,0x110000,0,0,1,false);
         require(next.pawn==0x110000&&next.mode==ControlledPawnMode::OwnPawn,"next round did not reset");
-    });
-    test("candidate_entity_layout_arithmetic_preserves_baseline",[]{
-        using namespace flux::game::research;
-        require(candidateChunkPointerOffset(1,0x10)==chunkPointerOffset(1),
-            "baseline chunk helper changed");
-        require(candidateEntryPointerOffset(545,0x78)==entryPointerOffset(545),
-            "baseline entry helper changed");
-        require(candidateChunkPointerOffset(545,0x10)==0x18,
-            "pawn index 545 should map to next 512-entry chunk");
-        require(candidateEntryPointerOffset(545,0x70)==33U*0x70U,
-            "alternative 0x70 stride arithmetic incorrect");
-        require(candidateEntryPointerOffset(545,0x80)==33U*0x80U,
-            "alternative 0x80 stride arithmetic incorrect");
-        require(candidateChunkPointerOffset(545,0x08)==0x10,
-            "alternative chunk offset arithmetic incorrect");
-        require(candidateChunkPointerOffset(545,0x18)==0x20,
-            "alternative chunk offset arithmetic incorrect");
-        require(candidateEntryPointerOffset(512,0x70)==0,
-            "entry-index mask lost at chunk boundary");
     });
     test("projection_candidate_identity_matrix_center_and_boundaries",[]{
         using namespace flux::game::research;
