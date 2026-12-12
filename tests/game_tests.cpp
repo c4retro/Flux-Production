@@ -20,13 +20,6 @@ namespace {
 using namespace flux::game;
 using Json=nlohmann::json;
 void require(bool condition,const char* message){if(!condition)throw std::runtime_error(message);}
-std::filesystem::path config(){
-#ifdef _WIN32
-    wchar_t path[32768]{};const DWORD n=GetModuleFileNameW(nullptr,path,32768);require(n>0&&n<32768,"test executable path unavailable");return std::filesystem::path(path).parent_path()/L"offsets.json";
-#else
-    return "offsets.json";
-#endif
-}
 Json fixture(){
     return Json{{"schema_version",1},{"profile_id","controlled-fixture"},{"game","cs2"},{"platform","windows-x64"},
         {"game_version",{{"steam_build_id","100"},{"source_build_number",nullptr},{"modules",Json::array({
