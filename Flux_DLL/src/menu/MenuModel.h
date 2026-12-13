@@ -36,7 +36,7 @@ struct MenuCapabilities {
     static constexpr MenuCapabilities uiTest() noexcept { return {true,true,true,true,true,true,true,true,true}; }
     static constexpr MenuCapabilities espVisuals() noexcept { return {false,false,true,true,true,true,false,false,false}; }
 };
-const std::array<MenuRow, 30>& menuRows();
+const std::array<MenuRow, 31>& menuRows();
 std::string formatValue(const MenuRow& row, const Settings& settings);
 enum class MenuAction { None, Changed, Save, Load, Shutdown, Visibility };
 class MenuModel {
