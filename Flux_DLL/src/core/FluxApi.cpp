@@ -86,7 +86,8 @@ struct Session {
         }
         log.write(
             "Production menu capabilities: Box, Health, Armor, Player Name, Weapon, "
-            "Players filter, Bunny Hop, Skittles, Save and Load; unrelated placeholders disabled");
+            "Players filter, Bunny Hop, Skittles, No Flash, No Smoke, Save and Load; "
+            "unrelated placeholders disabled");
         log.write("initialized API v1; " + status);
     }
 };
