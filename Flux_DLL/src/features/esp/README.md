@@ -1,38 +1,13 @@
-# ESP feature
+# ESP
 
-`Esp.cpp` / `Esp.h` own the runtime Box ESP logic. Build-specific offsets and
-fingerprints are not compiled into the feature.
+`Esp.cpp` and `Esp.h` own the production ESP runtime.
 
-The feature loads the generated `offsets.json` beside the FLUX runtime files and
-requires the profile's Steam build plus client.dll / engine2.dll fingerprints to
-match the installed game through the shared `compareVersions()` gate.
+The feature consumes the generated `offsets.json` profile. Build-specific addresses and fingerprints must not be hard-coded into the ESP implementation.
 
-Required generated definitions currently include:
+Before runtime use, the shared compatibility path requires the generated profile's Steam build and module fingerprints to match the installed game. The ESP path also rejects implausible pointers, handles, health/team values, origins, matrices, and related runtime data before drawing.
 
-- `dwLocalPlayerPawn`
-- `dwLocalPlayerController`
-- `dwEntityList`
-- `dwViewMatrix`
-- `CCSPlayerController.m_hPlayerPawn`
-- `CCSPlayerController.m_bControllingBot`
-- `CCSPlayerController.m_bPawnIsAlive`
-- `CCSPlayerController.m_hOriginalControllerOfCurrentPawn`
-- `C_BaseEntity.m_iHealth`
-- `C_BaseEntity.m_iTeamNum`
-- `C_BaseEntity.m_pGameSceneNode`
-- `CGameSceneNode.m_vecAbsOrigin`
+Current production behavior is the owner-tested December 12, 2026 baseline. The status panel is intentionally positioned below the game's top-right FPS counter.
 
-The current Box visualizer remains read-only and uses bounded player/entity reads.
-The Players selector (ALL / ENEMY / TEAM) is wired. Health, Weapon, Glow and X-Ray
-remain separate menu placeholders on this branch.
+Future ESP additions such as health bars, armor, weapon names, or player names should remain modular and be added one at a time with frame-pacing regression tests.
 
-Box height still uses the preserved +72 unit candidate. The generated profile now
-also contains `CSkeletonInstance.m_modelState` and `CModelState.bone_array` for
-future bone-based geometry, but this refactor does not silently promote those
-candidates into a new visual behavior.
-
-A profile match is necessary but does not by itself prove every field semantically.
-The live ESP path continues to reject implausible pointers, health, teams, handles,
-origins and matrix values before drawing.
-
-Use only in the project's private `-insecure` test scope.
+Project scope remains private, non-VAC LAN/practice testing only.
