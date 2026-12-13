@@ -138,10 +138,10 @@ int main() {
     });
     test("menu_preserves_feature_rows_without_theme", [] {
         const auto& rows = menuRows();
-        const std::array<std::string_view, 31> names{{
+        const std::array<std::string_view, 33> names{{
             "Aimbot", "Bone", "Fire Key", "Auto Fire", "Triggerbot", "No Spread", "No Recoil", "FOV", "Smoothing", "",
             "ESP", "Box", "X-Ray", "Glow", "Health", "Armor", "Player Name", "Weapon", "Range", "Players", "", "Tools", "Radar", "Anti-Aim", "Resolver", "",
-            "Misc", "Bunny Hop", "Skittles", "Save", "Load"
+            "Misc", "Bunny Hop", "Skittles", "No Flash", "No Smoke", "Save", "Load"
         }};
         require(rows.size() == names.size(), "unexpected menu size");
         for (std::size_t i = 0; i < names.size(); ++i) require(rows[i].label == names[i], "menu order or label changed");
@@ -297,7 +297,8 @@ int main() {
             require(menu.canSelect(menu.selected(), s), "selected a disabled row");
             menu.handle(Key::Down, s);
         }
-        require(visited == std::set<std::size_t>{11,19,27,28,29,30}, "only Box, Players, Bunny Hop, Skittles, Save and Load should be active");
+        require(visited == std::set<std::size_t>{11,19,27,28,29,30,31,32},
+                "only implemented Box, Players, Misc toggles, Save and Load should be active");
         require(menu.selected() == 11, "navigation did not wrap to Box");
         for (std::size_t index : {1U,2U,3U,4U,5U,6U,7U,8U,12U,13U,14U,15U,16U,17U,18U,22U,23U,24U}) {
             require(!menu.canSelect(index, s), "unimplemented feature unexpectedly enabled");
@@ -316,7 +317,7 @@ int main() {
                 if(cmd.kind==DrawCommand::Kind::Text && cmd.text==label) return true;
             return false;
         };
-        for(auto label:{"ESP","Box","Health","Armor","Player Name","Weapon","Players","ENEMY","Misc","Bunny Hop","Skittles","Save","Load"})
+        for(auto label:{"ESP","Box","Health","Armor","Player Name","Weapon","Players","ENEMY","Misc","Bunny Hop","Skittles","No Flash","No Smoke","Save","Load"})
             require(hasText(label),"implemented production option is missing");
         for(auto label:{"Aimbot","Bone","Fire Key","Auto Fire","Triggerbot","No Spread","No Recoil","FOV","Smoothing",
                         "X-Ray","Glow","Range","Tools","Radar","Anti-Aim","Resolver","Theme","1000"})
@@ -338,8 +339,10 @@ int main() {
         require(menu.selected() == 11, "wrong initial selection");
         require(menu.handle(Key::Right, s) == MenuAction::Changed && s.box, "Box did not toggle on");
         require(menu.handle(Key::Left, s) == MenuAction::Changed && !s.box, "Box did not toggle off");
-        require(!s.autoFire && !s.glow && !s.health && !s.weapon && !s.resolver && !s.antiAim && !s.radar,
-            "disabled feature was unexpectedly activated");
+        require(!s.autoFire && !s.glow && !s.health && !s.weapon &&
+                !s.resolver && !s.antiAim && !s.radar &&
+                !s.noFlash && !s.noSmoke,
+            "unrelated feature was unexpectedly activated");
     });
     test("bunny_hop_menu_toggle_and_legacy_profile_default", [] {
         MenuModel menu; Settings s;
@@ -404,6 +407,40 @@ int main() {
         for(float channel:first)
             require(channel>=0.65f && channel<=1.0f,
                     "Skittles palette is outside muted range");
+    });
+
+    test("no_flash_no_smoke_menu_persistence_and_legacy_defaults", [] {
+        MenuModel menu; Settings s;
+        require(!s.noFlash && !s.noSmoke,
+                "visual suppressions must be off by default");
+        menu.handle(Key::Insert,s);
+
+        select(menu,s,29);
+        require(menuRows()[29].label=="No Flash" && menu.canSelect(29,s),
+                "No Flash not available in Misc");
+        require(menu.handle(Key::Right,s)==MenuAction::Changed && s.noFlash,
+                "No Flash did not enable");
+        require(formatValue(menuRows()[29],s)=="1",
+                "No Flash ON value wrong");
+
+        select(menu,s,30);
+        require(menuRows()[30].label=="No Smoke" && menu.canSelect(30,s),
+                "No Smoke not available in Misc");
+        require(menu.handle(Key::Right,s)==MenuAction::Changed && s.noSmoke,
+                "No Smoke did not enable");
+        require(formatValue(menuRows()[30],s)=="1",
+                "No Smoke ON value wrong");
+
+        Settings restored; std::string error;
+        require(deserialize(serialize(s),restored,error) && restored==s,
+                "No Flash/No Smoke persistence failed");
+
+        Settings legacy;
+        legacy.noFlash=true;
+        legacy.noSmoke=true;
+        require(deserialize("{\"schema_version\":1,\"box\":true}",legacy,error)
+                    && !legacy.noFlash && !legacy.noSmoke,
+                "legacy profile unexpectedly enables visual suppressions");
     });
 
     test("bunny_hop_decision_ground_transition_and_focus", [] {
@@ -755,9 +792,9 @@ int main() {
         MenuModel menu; Settings s;
         menu.handle(Key::Insert, s);
         require(menu.handle(Key::Enter, s) == MenuAction::None, "Enter triggered a Boolean toggle");
-        select(menu, s, 29);
+        select(menu, s, 31);
         require(menu.handle(Key::Enter, s) == MenuAction::Save, "Save action missing");
-        select(menu, s, 30);
+        select(menu, s, 32);
         require(menu.handle(Key::Enter, s) == MenuAction::Load, "Load action missing");
         require(menu.handle(Key::Down, s) == MenuAction::Changed && menu.selected()==11, "Load did not wrap to Box");
     });
@@ -962,7 +999,7 @@ int main() {
         MenuModel menu(MenuCapabilities::espVisuals()); Settings settings;
         menu.handle(Key::Insert, settings);
         constexpr float menuX=40.0f, menuY=34.0f, header=68.0f, rowH=24.0f, gapH=12.0f, footer=26.0f;
-        constexpr float menuHeight=header+11.0f*rowH+gapH+footer;
+        constexpr float menuHeight=header+14.0f*rowH+gapH+footer;
         auto textAt=[&](const std::vector<DrawCommand>& layout, std::string_view value)->float {
             for (const auto& cmd : layout)
                 if (cmd.kind==DrawCommand::Kind::Text && cmd.text==value) return cmd.y;
@@ -970,7 +1007,7 @@ int main() {
         };
         const auto checkDot = [&](bool saved, Color expected, Color forbidden) {
             const auto layout = buildMenuLayout(menu, settings, saved);
-            const float saveTop = menuY+header+9.0f*rowH+gapH;
+            const float saveTop = menuY+header+12.0f*rowH+gapH;
             int dots=0;bool panel=false;bool outerBorder=false;
             for (const auto& cmd : layout) {
                 require(cmd.color != forbidden, "wrong save-dot state rendered");
@@ -992,7 +1029,7 @@ int main() {
             require(textAt(layout,"ESP")==menuY+header+2.0f, "ESP must be first visible section");
             require(textAt(layout,"Misc")-textAt(layout,"Players")==rowH+gapH,
                 "ESP / Misc gap is not compact");
-            require(textAt(layout,"Load")==menuY+header+11.0f*rowH+gapH+2.0f,
+            require(textAt(layout,"Load")==menuY+header+13.0f*rowH+gapH+2.0f,
                 "Load must follow compact visible rows");
             for(auto hidden:{"Aimbot","Tools","Theme"})
                 for(const auto& cmd:layout)
