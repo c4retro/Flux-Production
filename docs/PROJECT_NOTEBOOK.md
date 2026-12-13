@@ -330,6 +330,20 @@ These are last-phase research features because they may require broader animatio
 
 ## Decision log
 
+### 2026-12-13 Max-capture runtime test
+- Cs2Dumper branch: `feature/max-capture-snapshot`
+- Configuration observed: **Debug | x64**
+- Attached successfully to CS2; 163 modules observed.
+- Steam build ID: `27215354`
+- `FLUX_PROFILE_EXPORT=PASS`
+- `FLUX_BINDING=PASS`
+- `MAX_CAPTURE=PASS`
+- Dumper exit code: `0`
+- Snapshot archive generated successfully.
+- This proves the dumper-side max-capture runtime path in Debug x64 for the observed build.
+- **Still pending:** copy only `output\\flux\\offsets.json` to FLUX root, rebuild FLUX, and run the normal private/offline regression.
+- **Release | x64** remains desirable as the final build-configuration confirmation because the planned test procedure called for Release.
+
 ### 2026-12-13
 - Locked the initial FLUX feature set: Aimbot, ESP, Misc, Advanced, Save/Load.
 - Locked target bone UI labels: Head, Neck, Chest, Dick, Leg.
