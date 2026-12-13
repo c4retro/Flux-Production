@@ -38,6 +38,7 @@ std::uint64_t hex(const Json& j) {
 }
 DataType dataType(const std::string& s) {
     if(s=="pointer64")return DataType::Pointer64;
+    if(s=="function")return DataType::Function;
     if(s=="int32")return DataType::Int32;
     if(s=="uint32")return DataType::UInt32;
     if(s=="uint8")return DataType::UInt8;
@@ -58,7 +59,7 @@ bool date(const std::string& s) {
 }
 }
 std::size_t typeSize(DataType t) noexcept {
-    switch(t){case DataType::Pointer64:return 8;case DataType::Vec2:return 8;case DataType::Vec3:return 12;case DataType::Matrix4x4:return 64;case DataType::UInt16:return 2;case DataType::UInt8:case DataType::Opaque:return 1;default:return 4;}
+    switch(t){case DataType::Pointer64:case DataType::Function:return 8;case DataType::Vec2:return 8;case DataType::Vec3:return 12;case DataType::Matrix4x4:return 64;case DataType::UInt16:return 2;case DataType::UInt8:case DataType::Opaque:return 1;default:return 4;}
 }
 bool parseOffsets(std::string_view json, OffsetProfile& output, std::string& error) {
     try {
