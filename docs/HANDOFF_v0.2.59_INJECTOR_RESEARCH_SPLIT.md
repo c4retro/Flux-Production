@@ -1,9 +1,0 @@
-# FLUX v0.2.59: owner-requested Injector / Research split
-
-Starting point: experimental compatibility branch v0.2.58, live-confirmed by owner on Steam build 26798866. This patch does not change the verified gameplay core. The former `Flux_Launcher_GUI` project has been split into `Injector` and `FLUX_Research`, which build with `Flux_DLL` as three projects in root `FLUX.sln`.
-
-**Injector** keeps the FLUX logo, dark/light Win11 styling, black art with red border, and shortened window geometry. Launch and Console buttons are absent. It starts a cancellable CS2 observer automatically on GUI startup; waits for a visible CS2 window, DX11 module inventory, stable window; loads `flux.dll` once per process lifetime; verifies module identity/hash and watches render/frame bootstrap signals; publishes compact status text. Failures logged to logs/injector*.log. No repeated injection until process exit. UI close does not stop loaded DLL.
-
-**FLUX Research** is its own GUI EXE with Scan & Probe, Stop, Clear, Copy. Existing research backend and embedded Dumper moved with project. Its old injection branch was removed from Cs2Development.cpp; no ModuleLoader sources compile in Research. BackendMain rejects `--cs2`. Research child is the same `FluxResearch.exe` with `--flux-engine --scan-probe-cs2`, using the existing pipe, explicit cancel event and continuous sample/report logic.
-
-**Verification limitations:** structural and portable tests do not replace MSVC compile or live UI/injection check. For Windows 2026 VS: build root Debug x64, confirm bin includes FluxInjector.exe, FluxResearch.exe, flux.dll, offsets.json, FluxLogo.png. Start Injector before CS2 and verify wait, auto-load, GUI resizing/status and no repeated attempts. Start FLUX Research and collect one report then Stop. Compare ESP, Bunny Hop, team filters, bot takeover, and respawn against v0.2.58. Roll back by running the protected v0.2.58 source/build if any functional regression occurs.

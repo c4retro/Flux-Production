@@ -1,1 +1,0 @@
-Flux v0.2.16: current results in `docs/TEST_RESULTS_v0.2.16.md`. Portable tests: 64/64 passed. Project and offset provenance audits: pass. Sanitizer build: incomplete. Windows/MSVC/runtime: not tested.
