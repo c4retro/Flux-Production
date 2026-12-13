@@ -64,7 +64,20 @@ for required in [
 
 inject = (root / 'Injector/src/main.cpp').read_text()
 autoload = (root / 'Injector/src/AutoInject.cpp').read_text()
+inject_project = (root / 'Injector/Injector.vcxproj').read_text()
+inject_rc = (root / 'Injector/resources/Flux.rc').read_text()
+
 assert 'CreateWindowExW' in inject and 'runAutoInject' in inject
+# The source PNG remains in the repository as RC compiler input, but the
+# production executable must load the logo from embedded resource 102 rather
+# than from a loose runtime file beside FluxInjector.exe.
+assert '102 RCDATA "resources/FluxLogo.png"' in inject_rc
+assert 'FindResourceW' in inject and 'MAKEINTRESOURCEW(kLogoResourceId)' in inject
+assert 'RT_RCDATA' in inject and 'loadEmbeddedLogo(instance)' in inject
+assert 'FluxLogo.png' not in '\n'.join(
+    line for line in inject_project.splitlines()
+    if 'Copy' in line or 'TargetPath' in line or 'Destination' in line
+)
 assert 'observeCs2()' in autoload
 assert 'loadFlux(pid, output / L"flux.dll"' in autoload
 assert 'waitForProcessExit(pid, shutdown, log)' in autoload
