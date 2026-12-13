@@ -500,6 +500,18 @@ Runtime test checklist:
 - Source-invariant CI passes on intermediate FLUX commits. Dumper exporter and final Windows/runtime validation remain pending at this entry.
 - Required runtime test order: updated Dumper -> copy only `output\flux\offsets.json` -> rebuild FLUX -> test No Flash -> test No Smoke -> test each OFF restore -> regression ESP/Bunny Hop/Skittles/Save-Load -> check FPS/stutter/shutdown.
 
+
+### 2026-12-13 No Smoke v1 runtime failure -> v2 render-hook replacement
+- Owner runtime result: No Smoke v1 failed.
+- The failed v1 path used the generated `Source2EngineToClient001` candidate plus fixed `sc_setclassflags SmokeVolumeObject` command dispatch.
+- That command/interface path has been removed from the candidate rather than retained as a fallback.
+- No Smoke v2 now depends on generated `client.RenderSmokes`, discovered by Cs2Dumper from a unique executable-section signature in the exact observed `client.dll`.
+- FLUX verifies the RVA is inside the exact matched client `.text` section, installs one MinHook detour on that renderer, calls the original while OFF, and skips only the smoke render call while ON.
+- No projectile, voxel, smoke timing, or console/cheat-permission state is modified.
+- No Flash implementation is unchanged by the No Smoke v2 correction.
+- Matching Dumper branch remains `feature/no-flash-no-smoke-profile-2026-12-13`; matching FLUX branch remains `feature/no-flash-no-smoke-2026-12-13`.
+- Windows/MSVC Release x64 CI was added to both candidate branches before the next owner runtime test.
+
 ## Notes
 
 Add anything here freely. This file is intentionally allowed to be messy while ideas are forming. Promote only tested, stable facts into the dated production handoff.
