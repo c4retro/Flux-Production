@@ -8,6 +8,7 @@
 #include "Flux_DLL/src/menu/MenuLayout.h"
 #include "Flux_DLL/src/renderer/Dx11Renderer.h"
 #include "Flux_DLL/src/features/esp/Esp.h"
+#include "Flux_DLL/src/features/misc/Skittles.h"
 #include <cstdio>
 #include <memory>
 #include <algorithm>
@@ -57,6 +58,7 @@ struct Session {
     }
     std::unique_ptr<flux::Dx11Renderer> renderer;
     flux::Esp esp;
+    flux::features::Skittles skittles;
     std::vector<flux::DrawCommand> layoutCache;
     flux::Settings layoutSettings;
     std::size_t layoutSelection = 0;
@@ -80,7 +82,7 @@ struct Session {
         }
         log.write(
             "Production menu capabilities: Box, Health, Armor, Player Name, Weapon, "
-            "Players filter, Bunny Hop, Theme, Save and Load; unrelated placeholders disabled");
+            "Players filter, Bunny Hop, Skittles, Save and Load; unrelated placeholders disabled");
         log.write("initialized API v1; " + status);
     }
 };
@@ -292,6 +294,7 @@ FluxResult FLUX_CALL render(FluxHandle handle, std::uint32_t width, std::uint32_
                 "render dimensions must be nonzero");
         }
         try {
+            s.skittles.tick(s.settings.skittles, s.log);
             const bool saved = s.saveState.isSaved(s.settings);
             if (!s.layoutValid ||
                 s.layoutSettings != s.settings ||
@@ -445,6 +448,7 @@ FluxResult FLUX_CALL getState(FluxHandle handle, FluxStateV1* output) noexcept {
             a.noRecoil ? 1U:0U, a.noSpread ? 1U:0U, a.fov, a.esp ? 1U:0U, a.box ? 1U:0U,
             a.health ? 1U:0U, a.weapon ? 1U:0U, a.walkBot ? 1U:0U};
         state.bunny_hop = a.bunnyHop ? 1U : 0U;
+        state.skittles = a.skittles ? 1U : 0U;
         std::snprintf(state.status, sizeof(state.status), "%s", s.status.c_str());
         *output = state;
         return FluxResult::Ok;
@@ -452,6 +456,7 @@ FluxResult FLUX_CALL getState(FluxHandle handle, FluxStateV1* output) noexcept {
 }
 FluxResult FLUX_CALL shutdown(FluxHandle handle) noexcept {
     return withSession(handle, [handle](Session& s) {
+        s.skittles.reset();
         s.renderer.reset();
         s.log.write("shutdown complete; all DLL graphics released");
         delete static_cast<Session*>(handle);
