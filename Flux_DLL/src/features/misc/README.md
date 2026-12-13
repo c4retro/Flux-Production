@@ -46,34 +46,33 @@ No Flash:
 
 - build-specific `C_CSPlayerPawnBase.m_flFlashMaxAlpha` comes only from the
   generated FLUX profile
-- exact Steam build plus client/engine fingerprint gate must pass before writes
+- exact Steam build plus client/module fingerprint gate must pass before writes
 - local pawn health/life-state is checked before use
 - only the reflected flash maximum-alpha float is driven to zero
 - flash duration/timing and unrelated gameplay state are not modified
 - the original maximum-alpha value is snapshotted per local pawn and restored
   when the feature is disabled or the FLUX session is reset
 
-No Smoke:
+No Smoke v2:
 
-- the updated Dumper profile must contain the observed
-  `Source2EngineToClient001` interface candidate
-- runtime obtains that named interface through engine2's exported
-  `CreateInterface` and requires the Dumper candidate to resolve to the same
-  object directly or through one pointer
-- the current ExecuteClientCmd vtable entry is checked to reside inside the
-  exact matched engine2 `.text` section before use
-- only two fixed commands are possible:
-  `sc_setclassflags SmokeVolumeObject 8` and the restore value
-  `sc_setclassflags SmokeVolumeObject 0`
-- no arbitrary console-command interface is exposed
-- the restore command is issued on toggle-off/reset/shutdown when an enable
-  command was queued
-- command dispatch does not bypass CS2's normal command/cheat restrictions;
-  runtime visual testing must confirm the private test session accepts it
+- the first command-based No Smoke candidate failed owner runtime testing and
+  has been removed
+- the updated Dumper must export `client.RenderSmokes`, discovered as a unique
+  `client.dll` executable-section signature and bound to the exact client
+  fingerprint
+- FLUX verifies the generated RVA resolves inside the exact matched
+  `client.dll` `.text` section
+- a MinHook detour is installed only on that smoke-render function
+- No Smoke OFF calls the original renderer normally
+- No Smoke ON skips only that render call
+- no smoke projectile fields, voxel state, smoke timing, console commands, or
+  cheat-permission paths are modified
+- the trampoline remains installed for process lifetime under FLUX's existing
+  pinned-DLL policy; disabling No Smoke simply resumes the original renderer
 
 Both features fail closed when the updated generated profile is absent or the
-exact build/fingerprint gate does not pass. The previous 70-entry profile
-therefore cannot silently activate either feature.
+exact build/fingerprint gate does not pass. The previous profile therefore
+cannot silently activate the v2 No Smoke path.
 
 This remains a source candidate until the owner builds the updated Dumper,
 generates the new profile, builds FLUX, and validates both effects in the normal
