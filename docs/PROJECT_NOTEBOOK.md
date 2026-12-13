@@ -470,6 +470,16 @@ Runtime test checklist:
 - Frozen known-good source checkpoint: `checkpoint/2026-12-13-skittles-tuned-tested`, exact tested source commit `8e2262bd745d9e2c66c221a5d5aad57d20cad8d8`.
 - Treat this checkpoint as the recovery baseline for future feature work. New features should be added incrementally and tested against this baseline before promotion.
 
+
+### 2026-12-13 Root-level menu profile save correction
+- Owner clarified that the in-game menu's named Save feature must write profile JSON files directly beside `FluxInjector.exe` and `flux.dll`, not under a `profiles\` subdirectory.
+- Candidate branch: `fix/profile-save-root-2026-12-13`.
+- Named profile path is now the Injector/output root: e.g. `bin\x64\Release\myprofile.json`.
+- `settings.json` and `offsets.json` are reserved and cannot be used as named profile stems, loaded as menu profiles, or deleted through the Load dialog.
+- Existing Save/Load/Delete behavior otherwise remains unchanged.
+- Offset pipeline, Injector behavior, ESP, Bunny Hop, Skittles, renderer, and menu layout are unchanged.
+- Build/runtime validation is pending. Required owner check: save a named profile, confirm the `.json` appears next to the EXE/DLL, load it successfully, and confirm deleting it removes only that profile file.
+
 ## Notes
 
 Add anything here freely. This file is intentionally allowed to be messy while ideas are forming. Promote only tested, stable facts into the dated production handoff.
