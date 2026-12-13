@@ -28,10 +28,12 @@ inline bool skittlesWorldMaterial(std::string_view name) noexcept {
     return true;
 }
 inline std::array<float,3> skittlesTintFor(std::string_view name) noexcept {
+    // Keep the same muted seven-hue distribution, but bias the native
+    // multiply darker to better match the original Skittles look.
     static constexpr std::array<std::array<float,3>,7> palette{{
-        {{1.00f,0.72f,0.74f}},{{1.00f,0.82f,0.68f}},{{0.95f,0.93f,0.69f}},
-        {{0.72f,0.91f,0.74f}},{{0.69f,0.84f,0.98f}},{{0.80f,0.74f,0.96f}},
-        {{0.98f,0.72f,0.88f}}
+        {{0.85f,0.61f,0.63f}},{{0.85f,0.70f,0.58f}},{{0.81f,0.79f,0.59f}},
+        {{0.61f,0.77f,0.63f}},{{0.59f,0.71f,0.83f}},{{0.68f,0.63f,0.82f}},
+        {{0.83f,0.61f,0.75f}}
     }};
     std::uint32_t hash=2166136261u;
     for(char c:name){hash^=static_cast<std::uint8_t>(skittlesAsciiLower(c));hash*=16777619u;}
