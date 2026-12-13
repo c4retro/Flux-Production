@@ -52,7 +52,7 @@ private:
         std::chrono::steady_clock::time_point weaponAt{};
     };
     game::GameVersion expectedVersion_;
-    enum class Init : std::uint8_t { NoOffsets, Idle, Starting, Ready, Rejected };
+    enum class Init : std::uint8_t { NoOffsets, InvalidProfile, Idle, Starting, Ready, Rejected };
     void initialize() noexcept;
     std::vector<DrawCommand> drawLive(std::uint32_t width,std::uint32_t height,
                                       const EspDisplayOptions& options);
