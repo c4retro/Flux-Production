@@ -376,6 +376,39 @@ These are last-phase research features because they may require broader animatio
 - Added No Flash and No Smoke to Misc.
 - Added grenade/projectile, flash/smoke-state, shot-event, and material/particle capture needs to the future max-capture plan.
 
+## Menu input cleanup candidate
+
+Branch: `fix/menu-input-cleanup`
+
+Scope:
+- capture/suppress gameplay keyboard, mouse, and raw-input messages while the FLUX menu is visible
+- keep Insert dedicated to FLUX menu toggle
+- restore normal game input immediately when the menu closes
+- remove the full-panel outer border while keeping the existing dark rounded body and selected-row treatment
+- remove Theme from the in-game menu
+- hide unimplemented feature rows and empty headings/separators in production
+- preserve future rows in the model/UI-test plumbing so they can appear when their capabilities are actually implemented
+- retain legacy `accent_color` profile compatibility without exposing Theme in the menu
+
+Protection / audit:
+- `offsets.json` unchanged from main
+- `src/game/OffsetManager.cpp` unchanged from main
+- `src/game/OffsetManager.h` unchanged from main
+- GitHub UI-lock workflow PASS after refreshing the stale lock manifest for the current production tree
+- no merge until local Windows build and private/offline runtime regression pass
+
+Runtime test checklist:
+1. Build `fix/menu-input-cleanup`.
+2. Open FLUX and confirm only implemented rows are visible.
+3. Confirm the outer menu border is gone and the existing FLUX visual style remains.
+4. Confirm Theme is absent.
+5. With menu closed, verify normal CS2 keyboard and mouse input.
+6. With menu open, verify movement, firing, weapon binds, mouse movement/clicks, and other gameplay binds do not react.
+7. Open Save Profile and type letters/numbers/space/backspace; verify the profile name edits while CS2 does not react to those keys.
+8. Close the menu and verify gameplay input returns immediately.
+9. Re-test ESP, Players filter, Bunny Hop, Save, and Load.
+10. Watch for FPS loss, stutter, focus problems, or shutdown/teardown problems.
+
 ## Notes
 
 Add anything here freely. This file is intentionally allowed to be messy while ideas are forming. Promote only tested, stable facts into the dated production handoff.
