@@ -3,14 +3,15 @@
 #include "src/game/GameContext.h"
 #include "src/game/Offsets.h"
 #include "src/game/WindowsGameContext.h"
+#include "third_party/minhook/include/MinHook.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
-#include <limits>
-#include <span>
+#include <mutex>
 #include <string>
 
 #include <windows.h>
@@ -18,12 +19,30 @@
 namespace flux::features {
 namespace {
 
-using CreateInterfaceFn = void* (__cdecl*)(const char*, int*);
-using ExecuteClientCmdFn =
-    void(__fastcall*)(void*, std::uint32_t, const char*, bool, double, std::uint64_t);
+using RenderSmokesFn =
+    void(__fastcall*)(void*, void*, void*, void*, void*, void*);
 
-constexpr std::size_t kExecuteClientCmdVtableIndex = 51;
-constexpr ULONGLONG kSmokeResolveRetryMs = 5000;
+std::atomic_bool g_smokeSuppressed{false};
+std::mutex g_smokeHookMutex;
+void* g_smokeRenderTarget = nullptr;
+RenderSmokesFn g_originalRenderSmokes = nullptr;
+bool g_smokeHookInstalled = false;
+
+void __fastcall renderSmokesDetour(
+    void* a1,
+    void* a2,
+    void* a3,
+    void* a4,
+    void* a5,
+    void* a6) noexcept {
+
+    if (g_smokeSuppressed.load(std::memory_order_acquire))
+        return;
+
+    const auto original = g_originalRenderSmokes;
+    if (original)
+        original(a1, a2, a3, a4, a5, a6);
+}
 
 bool plausibleAlpha(float value) noexcept {
     return std::isfinite(value) && value >= -0.01f && value <= 1024.0f;
@@ -168,42 +187,64 @@ bool insideText(
     return value >= first && value - first < size;
 }
 
-bool vtableEntry(void* object, std::size_t index, void*& output) noexcept {
-    output = nullptr;
-    if (!object) return false;
+bool installSmokeHook(
+    void* target,
+    flux::win::Logger& log) noexcept {
 
-    __try {
-        auto** table = *reinterpret_cast<void***>(object);
-        if (!table) return false;
-        output = table[index];
-        return output != nullptr;
-    }
-    __except (EXCEPTION_EXECUTE_HANDLER) {
-        output = nullptr;
+    if (!target)
         return false;
-    }
-}
 
-bool executeFixedCommand(
-    void* object,
-    void* function,
-    const char* command) noexcept {
+    std::lock_guard lock(g_smokeHookMutex);
 
-    if (!object || !function || !command) return false;
-
-    __try {
-        reinterpret_cast<ExecuteClientCmdFn>(function)(
-            object,
-            0U,
-            command,
-            true,
-            (std::numeric_limits<double>::quiet_NaN)(),
-            0ULL);
+    if (g_smokeHookInstalled) {
+        if (g_smokeRenderTarget != target) {
+            log.write(
+                "No Smoke disabled: existing smoke hook target differs from "
+                "the exact generated profile target");
+            return false;
+        }
         return true;
     }
-    __except (EXCEPTION_EXECUTE_HANDLER) {
+
+    void* trampoline = nullptr;
+    const auto created =
+        MH_CreateHook(
+            target,
+            reinterpret_cast<LPVOID>(&renderSmokesDetour),
+            &trampoline);
+
+    if (created != MH_OK) {
+        log.write(
+            "No Smoke hook creation failed; smoke rendering left unchanged");
         return false;
     }
+
+    std::memcpy(
+        &g_originalRenderSmokes,
+        &trampoline,
+        sizeof(g_originalRenderSmokes));
+
+    if (!g_originalRenderSmokes) {
+        (void)MH_RemoveHook(target);
+        log.write(
+            "No Smoke hook creation returned no trampoline; smoke rendering left unchanged");
+        return false;
+    }
+
+    const auto enabled = MH_EnableHook(target);
+    if (enabled != MH_OK && enabled != MH_ERROR_ENABLED) {
+        (void)MH_RemoveHook(target);
+        g_originalRenderSmokes = nullptr;
+        log.write(
+            "No Smoke hook enable failed; smoke rendering left unchanged");
+        return false;
+    }
+
+    g_smokeRenderTarget = target;
+    g_smokeHookInstalled = true;
+    log.write(
+        "No Smoke smoke-render hook installed for exact matched client.dll build");
+    return true;
 }
 
 } // namespace
@@ -237,12 +278,10 @@ VisualSuppressions::VisualSuppressions(
         o_.localPawn = get("dwLocalPlayerPawn", module);
         o_.health = get("C_BaseEntity.m_iHealth", field);
         o_.lifeState = get("C_BaseEntity.m_lifeState", field);
-
         o_.flashMaxAlpha =
             get("C_CSPlayerPawnBase.m_flFlashMaxAlpha", field);
-
-        o_.engineClientCandidate =
-            get("Engine.Source2EngineToClient001", module);
+        o_.smokeRenderer =
+            get("client.RenderSmokes", module);
 
         profileLoaded_ = true;
 
@@ -253,7 +292,7 @@ VisualSuppressions::VisualSuppressions(
             o_.flashMaxAlpha;
 
         smokeDefinitionsReady_ =
-            o_.engineClientCandidate;
+            o_.smokeRenderer;
     }
     catch (...) {
         profileLoaded_ = false;
@@ -296,24 +335,18 @@ bool VisualSuppressions::initialize(flux::win::Logger& log) noexcept {
 
         const auto* client =
             installed.version.module("client.dll");
-        const auto* engine =
-            installed.version.module("engine2.dll");
 
-        if (!client || !engine ||
+        if (!client ||
             !game::userAddress(
                 client->base,
-                static_cast<std::size_t>(client->imageSize)) ||
-            !game::userAddress(
-                engine->base,
-                static_cast<std::size_t>(engine->imageSize))) {
+                static_cast<std::size_t>(client->imageSize))) {
 
             log.write(
-                "No Flash/No Smoke disabled: required module bases are invalid");
+                "No Flash/No Smoke disabled: client.dll base is invalid");
             return false;
         }
 
         clientBase_ = client->base;
-        engineBase_ = engine->base;
         buildApproved_ = true;
 
         log.write(
@@ -358,16 +391,6 @@ void VisualSuppressions::applyNoFlash(
     std::uint64_t pawn,
     flux::win::Logger& log) noexcept {
 
-    if (!flashDefinitionsReady_) {
-        if (!flashUnavailableLogged_) {
-            log.write(
-                "No Flash unavailable: updated generated profile is missing "
-                "required reflected flash fields");
-            flashUnavailableLogged_ = true;
-        }
-        return;
-    }
-
     if (flashPawn_ != pawn) {
         flashPawn_ = pawn;
         haveFlashMaxSnapshot_ = false;
@@ -390,10 +413,7 @@ void VisualSuppressions::applyNoFlash(
         haveFlashMaxSnapshot_ = true;
     }
 
-    const bool ok =
-        writeFloatZero(pawn, o_.flashMaxAlpha);
-
-    if (!ok) {
+    if (!writeFloatZero(pawn, o_.flashMaxAlpha)) {
         if (!flashFaultLogged_) {
             log.write(
                 "No Flash write rejected: reflected max-alpha field failed "
@@ -439,165 +459,77 @@ void VisualSuppressions::restoreFlashMaxAlpha() noexcept {
     haveFlashMaxSnapshot_ = false;
 }
 
-bool VisualSuppressions::resolveSmokeCommand(
+bool VisualSuppressions::ensureSmokeRenderHook(
     flux::win::Logger& log) noexcept {
-
-    if (engineClient_ && executeClientCmd_)
-        return true;
-
-    const auto now = GetTickCount64();
-    if (now < nextSmokeResolveMs_)
-        return false;
-
-    nextSmokeResolveMs_ = now + kSmokeResolveRetryMs;
 
     if (!smokeDefinitionsReady_ ||
         !buildApproved_ ||
-        !engineBase_) {
+        !clientBase_) {
         return false;
     }
 
-    HMODULE engine =
-        GetModuleHandleW(L"engine2.dll");
-
-    if (!engine)
-        return false;
-
-    auto createInterface =
-        reinterpret_cast<CreateInterfaceFn>(
-            GetProcAddress(
-                engine,
-                "CreateInterface"));
-
-    if (!createInterface)
-        return false;
-
-    void* object = nullptr;
-
-    __try {
-        object =
-            createInterface(
-                "Source2EngineToClient001",
-                nullptr);
-    }
-    __except (EXCEPTION_EXECUTE_HANDLER) {
-        object = nullptr;
-    }
-
-    if (!object)
-        return false;
-
-    // The Dumper's interface candidate can represent either the object itself
-    // (LEA factory) or a module slot that points to the object (MOV factory).
-    // Require one of those shapes before using the runtime interface.
-    std::uint64_t candidateAddress = 0;
+    std::uint64_t targetAddress = 0;
     if (!game::checkedAdd(
-            engineBase_,
-            o_.engineClientCandidate,
-            candidateAddress)) {
+            clientBase_,
+            o_.smokeRenderer,
+            targetAddress)) {
         return false;
     }
 
-    const auto objectAddress =
-        reinterpret_cast<std::uint64_t>(object);
-
-    bool candidateMatches =
-        candidateAddress == objectAddress;
-
-    if (!candidateMatches) {
-        std::uint64_t candidatePointer = 0;
-        candidateMatches =
-            readRaw(
-                candidateAddress,
-                candidatePointer) &&
-            candidatePointer == objectAddress;
-    }
-
-    if (!candidateMatches) {
-        if (!smokeFaultLogged_) {
-            log.write(
-                "No Smoke unavailable: runtime Source2EngineToClient001 "
-                "does not match generated interface candidate");
-            smokeFaultLogged_ = true;
-        }
+    auto client =
+        GetModuleHandleW(L"client.dll");
+    if (!client)
         return false;
-    }
 
     const std::uint8_t* textBegin = nullptr;
     std::size_t textSize = 0;
-
     if (!textSection(
-            engine,
+            client,
             textBegin,
             textSize)) {
         return false;
     }
 
-    void* command = nullptr;
+    void* target =
+        reinterpret_cast<void*>(targetAddress);
 
-    if (!vtableEntry(
-            object,
-            kExecuteClientCmdVtableIndex,
-            command) ||
-        !insideText(
-            command,
+    if (!insideText(
+            target,
             textBegin,
             textSize)) {
 
         if (!smokeFaultLogged_) {
             log.write(
-                "No Smoke unavailable: current ExecuteClientCmd vtable "
-                "candidate is invalid for this exact engine build");
+                "No Smoke disabled: generated smoke renderer RVA is outside "
+                "client.dll .text");
             smokeFaultLogged_ = true;
         }
         return false;
     }
 
-    engineClient_ = object;
-    executeClientCmd_ = command;
-    smokeFaultLogged_ = false;
+    if (!installSmokeHook(target, log)) {
+        smokeFaultLogged_ = true;
+        return false;
+    }
 
-    log.write(
-        "No Smoke engine command path resolved for exact matched build");
+    smokeFaultLogged_ = false;
     return true;
 }
 
-bool VisualSuppressions::setSmokeVolumeHidden(
-    bool hidden,
+void VisualSuppressions::setSmokeSuppressed(
+    bool suppressed,
     flux::win::Logger* log) noexcept {
 
-    if (!engineClient_ || !executeClientCmd_)
-        return false;
-
-    // Fixed strings only. This class intentionally cannot execute arbitrary
-    // console text.
-    const char* command =
-        hidden
-            ? "sc_setclassflags SmokeVolumeObject 8"
-            : "sc_setclassflags SmokeVolumeObject 0";
-
-    if (!executeFixedCommand(
-            engineClient_,
-            executeClientCmd_,
-            command)) {
-
-        if (log) {
-            log->write(
-                hidden
-                    ? "No Smoke command dispatch failed"
-                    : "No Smoke restore command dispatch failed");
-        }
-        return false;
-    }
+    g_smokeSuppressed.store(
+        suppressed,
+        std::memory_order_release);
 
     if (log) {
         log->write(
-            hidden
-                ? "No Smoke requested: SmokeVolumeObject hidden through fixed SceneSystem command"
-                : "No Smoke disabled: SmokeVolumeObject class flags restored");
+            suppressed
+                ? "No Smoke active: client smoke renderer suppressed"
+                : "No Smoke disabled: original client smoke renderer resumed");
     }
-
-    return true;
 }
 
 void VisualSuppressions::tick(
@@ -613,11 +545,7 @@ void VisualSuppressions::tick(
     }
 
     if (!noSmoke && smokeRequested_) {
-        if (smokeVolumeCommandQueued_) {
-            (void)setSmokeVolumeHidden(false, &log);
-            smokeVolumeCommandQueued_ = false;
-        }
-
+        setSmokeSuppressed(false, &log);
         smokeRequested_ = false;
         smokeAppliedLogged_ = false;
         smokeFaultLogged_ = false;
@@ -640,7 +568,7 @@ void VisualSuppressions::tick(
         if (!smokeUnavailableLogged_) {
             log.write(
                 "No Smoke unavailable: run the updated Cs2Dumper and copy its "
-                "generated FLUX profile; Source2EngineToClient001 is missing");
+                "generated FLUX profile; client.RenderSmokes is missing");
             smokeUnavailableLogged_ = true;
         }
         useNoSmoke = false;
@@ -663,16 +591,12 @@ void VisualSuppressions::tick(
     if (useNoSmoke) {
         smokeRequested_ = true;
 
-        if (!smokeVolumeCommandQueued_ &&
-            resolveSmokeCommand(log) &&
-            setSmokeVolumeHidden(true, &log)) {
-
-            smokeVolumeCommandQueued_ = true;
+        if (ensureSmokeRenderHook(log)) {
+            setSmokeSuppressed(true, nullptr);
 
             if (!smokeAppliedLogged_) {
                 log.write(
-                    "No Smoke command queued: runtime visual test must confirm "
-                    "the engine accepted the SmokeVolumeObject class flag");
+                    "No Smoke active: RenderSmokes calls are skipped while toggle is enabled");
                 smokeAppliedLogged_ = true;
             }
         }
@@ -682,10 +606,12 @@ void VisualSuppressions::tick(
 void VisualSuppressions::reset() noexcept {
     restoreFlashMaxAlpha();
 
-    if (smokeVolumeCommandQueued_) {
-        (void)setSmokeVolumeHidden(false, nullptr);
-        smokeVolumeCommandQueued_ = false;
-    }
+    // The MinHook trampoline remains installed for process lifetime, matching
+    // FLUX's existing pinned-DLL/trampoline shutdown policy. OFF simply resumes
+    // the original smoke renderer through the detour.
+    g_smokeSuppressed.store(
+        false,
+        std::memory_order_release);
 
     flashRequested_ = false;
     smokeRequested_ = false;
