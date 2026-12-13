@@ -59,8 +59,5 @@
   <Target Name="CopyInitialOffsetProfile" AfterTargets="Build">
     <Copy SourceFiles="$(FluxRoot)offsets.json" DestinationFiles="$(OutDir)offsets.json" SkipUnchangedFiles="true" />
   </Target>
-  <Target Name="CopyFluxInjectorArtwork" AfterTargets="Build">
-    <Copy SourceFiles="$(MSBuildProjectDirectory)\resources\FluxLogo.png" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
-  </Target>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>
