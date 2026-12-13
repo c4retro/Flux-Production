@@ -40,6 +40,7 @@ private:
     bool resolveFailureLogged_ = false;
     std::uint64_t observedCount_ = 0;
     ULONGLONG stableSinceMs_ = 0;
+    ULONGLONG nextCountCheckMs_ = 0;
     ULONGLONG lastApplyMs_ = 0;
     ULONGLONG nextResolveMs_ = 0;
 };
