@@ -623,13 +623,36 @@ void VisualSuppressions::tick(
         smokeFaultLogged_ = false;
     }
 
-    if (!noFlash && !noSmoke)
+    bool useNoFlash = noFlash;
+    bool useNoSmoke = noSmoke;
+
+    if (useNoFlash && !flashDefinitionsReady_) {
+        if (!flashUnavailableLogged_) {
+            log.write(
+                "No Flash unavailable: run the updated Cs2Dumper and copy its "
+                "generated FLUX profile; m_flFlashMaxAlpha is missing");
+            flashUnavailableLogged_ = true;
+        }
+        useNoFlash = false;
+    }
+
+    if (useNoSmoke && !smokeDefinitionsReady_) {
+        if (!smokeUnavailableLogged_) {
+            log.write(
+                "No Smoke unavailable: run the updated Cs2Dumper and copy its "
+                "generated FLUX profile; Source2EngineToClient001 is missing");
+            smokeUnavailableLogged_ = true;
+        }
+        useNoSmoke = false;
+    }
+
+    if (!useNoFlash && !useNoSmoke)
         return;
 
     if (!initialize(log))
         return;
 
-    if (noFlash) {
+    if (useNoFlash) {
         flashRequested_ = true;
 
         std::uint64_t pawn = 0;
@@ -637,7 +660,7 @@ void VisualSuppressions::tick(
             applyNoFlash(pawn, log);
     }
 
-    if (noSmoke) {
+    if (useNoSmoke) {
         smokeRequested_ = true;
 
         if (!smokeVolumeCommandQueued_ &&
