@@ -33,8 +33,7 @@ using CreateInterfaceFn =
 constexpr std::uint64_t kMaterialMagic = 0x74616d76ULL;
 constexpr std::uint64_t kMaxMaterials = 200000ULL;
 constexpr ULONGLONG kSettleMs = 750;
-constexpr ULONGLONG kCountPollMs = 100;
-constexpr ULONGLONG kRecheckMs = 2000;
+constexpr ULONGLONG kCountPollMs = 500;
 constexpr ULONGLONG kResolveRetryMs = 5000;
 
 bool textSection(
@@ -871,6 +870,9 @@ void Skittles::tick(
     if (count != observedCount_) {
         observedCount_ = count;
         stableSinceMs_ = now;
+        // Material-table changes (map/load transitions) are the only
+        // reason to perform another full Skittles pass.
+        lastApplyMs_ = 0;
         return;
     }
 
@@ -882,13 +884,21 @@ void Skittles::tick(
     if (now - stableSinceMs_ < kSettleMs)
         return;
 
-    if (lastApplyMs_ &&
-        now - lastApplyMs_ < kRecheckMs) {
+    // Once a stable material table has been tinted successfully, leave it
+    // alone. The previous two-second full-table rescan was unnecessary for
+    // a static effect and could steal presentation-thread time.
+    if (lastApplyMs_)
         return;
-    }
 
-    apply(log);
-    lastApplyMs_ = now;
+    if (apply(log)) {
+        lastApplyMs_ = now;
+    }
+    else {
+        // A fault is retryable, but keep retries slow so a bad material does
+        // not turn the feature into a periodic frame-time spike.
+        stableSinceMs_ = now;
+        nextCountCheckMs_ = now + kResolveRetryMs;
+    }
 }
 
 void Skittles::reset() noexcept {
