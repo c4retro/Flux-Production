@@ -1,0 +1,254 @@
+# FLUX Project Notebook
+
+Living notes for FLUX development. This file is intentionally informal and current. Use the dated production handoff for frozen recovery facts; use this notebook for active ideas, decisions, pending tests, and feature planning.
+
+## Current working baseline
+
+- Active production repository: `c4retro/Flux-Production`
+- Canonical local workspace: `C:\Users\chadh\Desktop\Flux`
+- Tested production checkpoint: `checkpoint/2026-12-12-clean-production-tested`
+- Tested code commit: `d362f666ede30210fd55111e8174529a3551652a`
+- Current working production features: ESP baseline + Bunny Hop
+- Owner-reported runtime: approximately 250–300 FPS, no stutter, no glitches
+- Historical repository `c4retro/Flux` is archive/history only
+
+## Non-negotiable offset-flow invariant
+
+Do not change the established profile flow casually:
+
+```text
+Cs2Dumper
+  -> output\offsets.json
+  -> schema/interface extraction
+  -> existing FLUX profile builder
+  -> output\flux\offsets.json
+  -> copy to C:\Users\chadh\Desktop\Flux\offsets.json
+  -> exact build/module-fingerprint validation
+  -> FLUX runtime
+```
+
+Anything experimental or broader should sit beside or after this pipeline. Do not silently add fallback offsets or manual current-build values.
+
+## Cs2Dumper current work
+
+Repository: `c4retro/Cs2Dumper`
+
+Current development branch:
+- `feature/max-capture-snapshot`
+
+Purpose:
+- Preserve the existing FLUX offset/profile flow unchanged
+- Add a broad post-processing archive under `output\snapshot\`
+- Capture as much trustworthy build information as practical for future FLUX features and diagnostics
+
+### Pending authoritative test
+
+1. Switch Cs2Dumper to `feature/max-capture-snapshot`
+2. Build `Release | x64`
+3. Run dumper
+4. Confirm `FLUX_PROFILE_EXPORT=PASS`, `FLUX_BINDING=PASS`, and `MAX_CAPTURE=PASS`
+5. Copy only `Cs2Dumper\output\flux\offsets.json` to `Flux\offsets.json`
+6. Rebuild FLUX
+7. Run normal private-LAN regression
+8. Record the result here
+
+Do not copy anything from `output\snapshot\` into FLUX. Snapshot data is archive/reference/research only.
+
+## Feature-first dumper planning
+
+Before further expanding the dumper, define the FLUX feature roadmap.
+
+For every desired feature, map:
+
+```text
+feature
+-> runtime data required
+-> already captured?
+-> reflected schema candidate?
+-> new signature/interface/registry discovery needed?
+-> max-capture catalog needed?
+-> runtime semantic validation needed?
+```
+
+Then perform one deliberate dumper expansion instead of adding one-off captures repeatedly.
+
+## Aiming-related capture needs already identified
+
+### Skeleton / model / hitbox
+- model identity
+- skeleton
+- bone names
+- bone count
+- bone parent relationships
+- bone indices
+- hitbox sets
+- hitbox names / IDs
+- hitbox-to-bone mapping
+- hitbox bounds when trustworthy
+
+Current FLUX profile already carries `CSkeletonInstance.m_modelState`, `CModelState.m_hModel`, and a derived `CModelState.bone_array` candidate at `+0x80`, intentionally unverified.
+
+Goal: reduce reliance on magic bone indices and preserve enough model structure to target semantic locations such as head/chest after validation.
+
+### Visibility / target validity candidates
+- spotted
+- visible
+- occlusion
+- smoke
+- flash
+- visibility state
+
+Do not guess field semantics. Discover, preserve, then verify.
+
+### Recoil / aim state
+- aim punch
+- view punch
+- shots fired
+- recoil index
+- recoil history/cache
+- accuracy penalty
+- spread
+- inaccuracy
+
+### Weapon state
+- weapon type
+- range
+- zoom level
+- scoped state
+- spread / inaccuracy
+- cycle time
+- next attack / fire readiness
+
+### Player / controller state candidates
+- money
+- ping
+- helmet
+- defuser
+- scoped
+- flash duration / flash state
+- observer mode / observer target
+- shots fired
+- duck state
+- velocity
+- ground state
+
+### Deeper future capture ideas
+- reliable schema field type names
+- class size/alignment
+- game-event catalog
+- ConVar catalog
+- weapon/entity metadata catalogs
+- additional engine registries
+
+## FLUX Lab concept
+
+Working name: **FLUX Lab**
+
+Purpose:
+- combine Dumper, Probe, and Diagnostic into one developer/research utility
+- keep each engine modular
+- Probe + Diagnostic run concurrently
+- main UI parses output into a clean dashboard
+- optional raw Console window mirrors the same event/output stream
+
+### UI direction
+- dark charcoal / black
+- minimal
+- restrained red accents
+- no unnecessary panel borders
+- spacing and typography do most of the separation
+- green reserved for success/completion
+- `c4retro.com` bottom-right
+- FLUX Lab uses a distinct X-style identity/icon rather than the injector syringe identity
+- buttons along the bottom
+
+Expected bottom controls:
+- Run Dumper
+- Run Probe + Diagnostic
+- Stop
+- Console
+- Open Output
+
+### Console behavior
+- separate optional console window, not permanently embedded in main dashboard
+- raw real-time output from Dumper / Probe / Diagnostic
+- source-tagged lines such as `[DUMPER]`, `[PROBE]`, `[DIAG]`
+- main dashboard continues consuming the same stream
+- console can close without stopping the job
+- likely controls: Clear, Auto-scroll, Copy, Save Log
+
+## Injector design decisions
+
+### Window
+- preserve current size
+- fixed-size
+- no mouse resize
+- no maximize
+- title bar only needs minimize + close
+
+### Main logo
+- no shield
+- syringe-based FLUX logo
+- transparent around artwork
+- artwork blends directly into window background
+- no image border/frame
+- embed the image in `FluxInjector.exe` as a resource
+
+### Status text
+- `Waiting for CS2`
+- `Found CS2`
+- `Injecting`
+- `Ready!`
+
+Color: white for all intermediate states; green only for `Ready!`.
+
+### App icon
+Use the approved FLUX Injector icon concept as the executable icon and embed proper Windows multi-size ICO resources.
+
+## Feature wishlist
+
+Add desired FLUX features here before changing the dumper.
+
+### Aim / combat
+- [ ] Basic aimbot
+- [ ] Additional ideas TBD
+
+### ESP / visual
+- [ ] TBD
+
+### Movement
+- [x] Bunny Hop
+- [ ] TBD
+
+### Player / weapon information
+- [ ] TBD
+
+### Round / bomb / game-state
+- [ ] TBD
+
+### Diagnostics / research
+- [ ] FLUX Lab
+- [ ] Dumper + Probe + Diagnostic integration
+- [ ] Optional raw console view
+- [ ] TBD
+
+### Quality-of-life / UI
+- [ ] Injector visual refresh
+- [ ] FLUX Lab UI
+- [ ] TBD
+
+## Decision log
+
+### 2026-12-13
+- Chose feature-first planning before further dumper expansion.
+- Locked future max-capture focus around skeleton/hitbox, visibility, recoil, and weapon state.
+- Chose working utility name **FLUX Lab**.
+- Chose optional separate Console window for raw output while preserving parsed dashboard UI.
+- Locked injector fixed-size behavior, minimize + close only.
+- Locked injector status text and green-only-on-`Ready!` behavior.
+- Locked new injector main logo direction: syringe + FLUX, no shield.
+- Agreed to keep detailed notes in this GitHub notebook.
+
+## Notes
+
+Add anything here freely. This file is intentionally allowed to be messy while ideas are forming. Promote only tested, stable facts into the dated production handoff.
