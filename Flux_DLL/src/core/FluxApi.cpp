@@ -36,13 +36,13 @@ struct Session {
     std::string persistedProfileName; // Track only a named profile, never the default settings file.
     std::vector<std::string> profileNames;
     size_t profileIndex = 0;
-    std::filesystem::path profilesDirectory;
+    std::filesystem::path savesDirectory;
     bool dialogFocusSave = true;
     void refreshProfiles() {
         profileNames.clear();
         std::error_code ec;
-        if (std::filesystem::exists(profilesDirectory, ec)) {
-            for (const auto& entry : std::filesystem::directory_iterator(profilesDirectory, ec)) {
+        if (std::filesystem::exists(savesDirectory, ec)) {
+            for (const auto& entry : std::filesystem::directory_iterator(savesDirectory, ec)) {
                 if (ec) break;
                 if (!entry.is_regular_file(ec) || entry.path().extension() != L".json") continue;
                 const auto name = entry.path().stem().string();
@@ -54,7 +54,7 @@ struct Session {
         profileIndex = 0;
     }
     std::filesystem::path profilePath(const std::string& name) const {
-        return profilesDirectory / (name + ".json");
+        return savesDirectory / (name + ".json");
     }
     std::unique_ptr<flux::Dx11Renderer> renderer;
     flux::Esp esp;
@@ -65,7 +65,7 @@ struct Session {
     bool layoutValid = false, layoutVisible = false, layoutSaved = false;
     Session(const std::filesystem::path& path, const std::filesystem::path& logs)
         : store(path), esp(path.parent_path() / L"offsets.json") {
-        profilesDirectory = path.parent_path() / L"profiles";
+        savesDirectory = flux::profileSaveDirectory(path);
         log.open(logs, "flux");
         std::string why;
         switch (store.load(settings, why)) {
@@ -238,7 +238,7 @@ FluxResult FLUX_CALL keyDown(FluxHandle handle, FluxKey key) noexcept {
                     // Never touch other files, and never change active settings.
                     const std::string selectedName = s.profileNames[s.profileIndex];
                     const std::size_t oldIndex = s.profileIndex;
-                    if (flux::removeNamedProfile(s.profilesDirectory, selectedName, why)) {
+                    if (flux::removeNamedProfile(s.savesDirectory, selectedName, why)) {
                         if (s.persistedProfileName == selectedName) {
                             s.persistedProfileName.clear();
                             s.saveState.clear(); // Deleted profile is no longer saved.
