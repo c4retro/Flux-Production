@@ -1,22 +1,26 @@
 # FLUX production preservation contract
 
-## Current repository
+## Authoritative repository state
 
 Active production repository:
 
 `c4retro/Flux-Production`
 
-Default branch:
+Authoritative current branch:
 
 `main`
 
-Frozen owner-tested recovery branch:
+Frozen owner-tested runtime recovery branch:
 
-`checkpoint/2026-12-12-clean-production-tested`
+`checkpoint/2026-12-13-skittles-tuned-tested`
+
+Exact owner-tested runtime source commit:
+
+`8e2262bd745d9e2c66c221a5d5aad57d20cad8d8`
 
 Authoritative handoff:
 
-`docs/HANDOFF_2026-12-12_PRODUCTION.md`
+`docs/HANDOFF_2026-12-13_ROCK_SOLID.md`
 
 ## Preserve the tested architecture
 
@@ -25,7 +29,7 @@ The production solution contains exactly:
 - `Flux_DLL`
 - `Injector`
 
-The retired `FLUX_Research` project must not be restored to the production solution.
+Do not restore retired `FLUX_Research`, `Injector_EXE`, `Flux_Launcher_GUI`, `StandaloneTest`, nested solution files, or historical embedded dumper/probe source.
 
 Current offset flow is external and generated:
 
@@ -37,36 +41,40 @@ c4retro/Cs2Dumper
   -> exact build/fingerprint validation
 ```
 
-Do not introduce a second current-offset source, embedded competing dumper, or hidden fallback.
+Do not introduce a second current-offset source, embedded competing dumper, historical snapshot fallback, or hidden manual fallback.
 
 Preserve exact Steam-build and module-fingerprint compatibility checks and fail-closed behavior.
 
-## Tested baseline
+## Current owner-tested baseline
 
-The owner reported on December 12, 2026:
+December 13, 2026:
 
-- Visual Studio 2026 `Debug | x64` rebuild: 2 succeeded, 0 failed
-- ESP: working
-- Bunny Hop: working
-- repeated runtime/relaunch testing: working
-- no observed stutter or glitches
-- approximately 250-300 FPS on the tested system
-- FPS/status-overlay positioning fix: working
+- current Dumper source built and generated the tested profile
+- current Injector source built and loaded the expected `flux.dll`
+- DX11 renderer and first target frame confirmed
+- ESP working
+- Bunny Hop working
+- Skittles working with approved darker tint
+- Skittles has a brief expected settle/one-time material-pass cost, then normal sustained performance
+- no observed regressions in the completed owner test
+- tested profile: source build `14201`, Steam build `27215354`
 
-Treat `checkpoint/2026-12-12-clean-production-tested` as the recovery reference when evaluating regressions.
+Treat the frozen checkpoint above as the runtime regression reference. Repository-hygiene commits may update docs, workflows, guards, and the tracked generated profile without changing runtime feature code.
 
-## Development rules
+## Source integrity rules
 
+- Build from root `FLUX.sln`; there must be exactly two `.vcxproj` files.
+- Run `python3 tests/audit_projects.py`.
+- Run `python3 tests/audit_repository_hygiene.py`.
+- Run `python3 tools/check_ui_lock.py`.
+- Source packaging must use `.github/workflows/package-source.yml`; never hard-pin an older commit in the packaging checkout.
+- Keep generated binaries, build trees, logs, archives, and generated test evidence out of Git.
+- Keep historical source/evidence in Git history or the historical repository, not beside current production files.
 - Do not redesign the working GUI without explicit owner direction.
-- Keep feature changes modular and small.
-- Regression-test frame pacing after meaningful ESP changes.
-- Do not silently promote unvalidated generated fields into runtime behavior.
-- Portable/unit tests do not substitute for a Windows build and live private-LAN regression.
-- Keep generated binaries, secrets, and transient reports out of Git.
-- Keep documentation current when architecture or recovery procedures change.
+- Keep feature changes modular and regression-test frame pacing.
 
 ## Scope boundary
 
-FLUX is intended only for private, non-VAC LAN/practice sessions with the owner's small consenting group.
+FLUX is intended only for private, non-VAC offline/LAN/practice sessions with the owner's small consenting group.
 
-Do not add anti-cheat bypass, evasion, concealment, or public-matchmaking support.
+Do not add anti-cheat bypass, evasion, concealment, anti-detection, or public-matchmaking support.

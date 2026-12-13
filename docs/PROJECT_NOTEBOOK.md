@@ -20,10 +20,13 @@ Living notes for FLUX development. This file is intentionally informal and curre
 
 - Active production repository: `c4retro/Flux-Production`
 - Canonical local workspace: `C:\Users\chadh\Desktop\Flux`
-- Tested production checkpoint: `checkpoint/2026-12-12-clean-production-tested`
-- Tested code commit: `d362f666ede30210fd55111e8174529a3551652a`
-- Current working production features: ESP baseline + Bunny Hop
-- Owner-reported runtime: approximately 250–300 FPS, no stutter, no glitches
+- Current owner-tested recovery checkpoint: `checkpoint/2026-12-13-skittles-tuned-tested`
+- Exact owner-tested runtime source commit: `8e2262bd745d9e2c66c221a5d5aad57d20cad8d8`
+- Fully working owner-tested feature set: ESP, Bunny Hop, and Skittles
+- Injector and native Cs2Dumper/profile pipeline were verified in the same test cycle
+- Skittles approved behavior: about a one-second settle before the tint appears, a very small temporary FPS dip during the one-time material pass, then normal sustained performance
+- Current tested generated profile: source build `14201`, Steam build `27215354`
+- The source-hygiene cleanup changes repository metadata, packaging, stale historical files, and the tracked generated profile; it does not change the owner-tested runtime feature code
 - Historical repository `c4retro/Flux` is archive/history only
 
 ## Non-negotiable offset-flow invariant
@@ -43,30 +46,25 @@ Cs2Dumper
 
 Anything experimental or broader should sit beside or after this pipeline. Do not silently add fallback offsets or manual current-build values.
 
-## Cs2Dumper current work
+## Cs2Dumper verified max-capture state
 
 Repository: `c4retro/Cs2Dumper`
 
-Current development branch:
+Verified development branch:
 - `feature/max-capture-snapshot`
 
-Purpose:
-- Preserve the existing FLUX offset/profile flow unchanged
-- Add a broad post-processing archive under `output\snapshot\`
-- Capture as much trustworthy build information as practical for future FLUX features and diagnostics
+Verified December 13, 2026 test:
+- owner-built current Dumper source successfully
+- `FLUX_PROFILE_EXPORT=PASS`
+- `FLUX_BINDING=PASS`
+- `MAX_CAPTURE=PASS`
+- generated profile identified source build `14201` / Steam build `27215354`
+- supplied max-capture snapshot passed archive-integrity review
+- snapshot recorded 163 loaded/hashed modules, 1,046 schema classes, 8,625 typed schema fields, 111 interfaces, and 33 focused offset candidates
+- snapshot explicitly preserved `offset_flow_unchanged=true` and `read_only=true`
+- owner rebuilt and runtime-tested FLUX with the generated profile successfully
 
-### Pending authoritative test
-
-1. Switch Cs2Dumper to `feature/max-capture-snapshot`
-2. Build `Release | x64`
-3. Run dumper
-4. Confirm `FLUX_PROFILE_EXPORT=PASS`, `FLUX_BINDING=PASS`, and `MAX_CAPTURE=PASS`
-5. Copy only `Cs2Dumper\output\flux\offsets.json` to `Flux\offsets.json`
-6. Rebuild FLUX
-7. Run normal private-LAN regression
-8. Record the result here
-
-Do not copy anything from `output\snapshot\` into FLUX. Snapshot data is archive/reference/research only.
+The protected profile flow remains unchanged. Do not copy snapshot catalogs directly into FLUX runtime behavior. Snapshot data remains archive/reference/research material until individual candidates are deliberately validated.
 
 ## Feature-first dumper planning
 

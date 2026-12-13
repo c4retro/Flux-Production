@@ -1,11 +1,23 @@
-name: Preserve approved FLUX UI
+name: Validate FLUX source invariants
+
 on:
   push:
   pull_request:
+
+permissions:
+  contents: read
+
 jobs:
-  appearance-lock:
+  source-integrity:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Verify menu and launcher source baseline
+
+      - name: Audit production project layout
+        run: python3 tests/audit_projects.py
+
+      - name: Audit repository hygiene and packaging provenance
+        run: python3 tests/audit_repository_hygiene.py
+
+      - name: Verify owner-approved UI source lock
         run: python3 tools/check_ui_lock.py

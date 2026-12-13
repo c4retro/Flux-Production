@@ -1,34 +1,45 @@
 # Return to FLUX
 
-Active repository:
+Authoritative repository:
 
 `c4retro/Flux-Production`
 
-Default development branch:
+Authoritative current branch:
 
 `main`
 
-Exact owner-tested recovery branch:
+Frozen owner-tested runtime checkpoint:
 
-`checkpoint/2026-12-12-clean-production-tested`
+`checkpoint/2026-12-13-skittles-tuned-tested`
 
-Exact tested source commit:
+Exact owner-tested runtime source commit:
 
-`d362f666ede30210fd55111e8174529a3551652a`
+`8e2262bd745d9e2c66c221a5d5aad57d20cad8d8`
 
-Authoritative recovery/handoff document:
+Current handoff:
 
-`docs/HANDOFF_2026-12-12_PRODUCTION.md`
+`docs/HANDOFF_2026-12-13_ROCK_SOLID.md`
 
-Production solution:
+Current production solution contains exactly:
 
 - `Flux_DLL`
 - `Injector`
 
-Separate native offset generator:
+Current working owner-tested features:
+
+- ESP
+- Bunny Hop
+- Skittles
+
+Current tested generated profile:
+
+- source build `14201`
+- Steam build `27215354`
+
+Offset generation belongs only to:
 
 `c4retro/Cs2Dumper`
 
-The old `c4retro/Flux` repository is historical/audit/recovery only.
+Do not use old feature/package/test branches as source-download shortcuts. Do not restore retired source trees, historical offset snapshots, embedded dumpers, or hidden offset fallbacks.
 
-Preserve the private-LAN-only scope, generated-profile architecture, and exact-build/module-fingerprint validation.
+Preserve the private offline/LAN scope, generated-profile architecture, exact-build/module-fingerprint validation, and the UI/source integrity guards.

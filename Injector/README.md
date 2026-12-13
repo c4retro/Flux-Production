@@ -1,22 +1,14 @@
 # Flux Injector
 
-`FluxInjector.exe` is the production Windows loader for `flux.dll`.
+`FluxInjector.exe` is the current production Windows loader for `flux.dll`.
 
-It waits for a valid visible `cs2.exe` session and the required runtime conditions, then performs the established load workflow. The production solution contains no `FLUX_Research` project and no embedded offset dumper.
+The December 13, 2026 owner test confirmed the current Injector source/build, guarded DLL load, file-fingerprint confirmation, DX11 renderer readiness, first target menu frame, and clean close when the tracked CS2 session ended.
 
-Build-specific offset/profile generation belongs to the separate `c4retro/Cs2Dumper` repository. FLUX then consumes the generated profile and preserves exact-build/module-fingerprint compatibility checks.
-
-The current Injector UI/lifecycle revision is a source candidate pending Windows runtime validation. The established injection/load sequence remains unchanged.
-
-Project scope remains private, non-VAC LAN/practice testing only.
-
-
-
+Build-specific offset/profile generation belongs to the separate `c4retro/Cs2Dumper` repository. The Injector does not contain an embedded dumper and does not provide a competing current-offset source.
 
 ## Injector UI baseline
 
-The approved Injector shell uses the native Windows frame rather than a custom
-borderless title bar.
+The approved Injector shell uses the native Windows frame.
 
 Locked presentation:
 
@@ -27,7 +19,7 @@ Locked presentation:
 - no resize frame
 - dark Windows title bar requested through DWM
 - dark FLUX client surface
-- approved transparent center artwork embedded in `FluxInjector.exe` as resource 102 and drawn over the client
+- approved transparent center artwork embedded in `FluxInjector.exe` as resource 102
 - syringe-only Injector mark; no shield in the main artwork
 - syringe barrel contains alternating red/white binary digits
 - syringe needle is silver/metallic
@@ -36,26 +28,32 @@ Locked presentation:
 - c4retro.com at lower-right
 - no decorative streaks or background effects
 
-The visible status vocabulary is intentionally limited to exactly:
+Visible status vocabulary is intentionally limited to:
 
 - Waiting for CS2
 - Found CS2
 - Injecting
 - Ready!
 
-The first three render in white. Ready! renders in green. Detailed loader and
-readiness messages remain in the injector logs.
-
-The title-bar syringe icon is generated from the same visual motif at runtime.
+The first three render in white. `Ready!` renders in green. Detailed loader/readiness information remains in the Injector logs.
 
 Lifecycle behavior:
 
-- the Injector tracks the selected CS2 process for that session
-- when that tracked CS2 process exits, the Injector window closes cleanly
+- one guarded load attempt per observed CS2 process lifetime
+- tracks the selected CS2 process for that session
+- closes cleanly when the tracked CS2 process exits
 - manually closing the Injector only signals its own shutdown event
-- Injector shutdown never calls `FluxStopV2` and does not unload FLUX from CS2
-- the Injector does not re-arm and attempt a second injection after that CS2 session ends
+- Injector shutdown does not unload FLUX from CS2
+- does not re-arm for a second injection after that tracked session ends
 
-The load/injection body in `Injector/src/AutoInject.cpp` is unchanged. The only
-`AutoInject.cpp` change in this revision is the post-attempt lifecycle result used
-to distinguish Injector shutdown from tracked-CS2 process exit.
+The production project file is:
+
+`Injector/Injector.vcxproj`
+
+The root production solution is:
+
+`FLUX.sln`
+
+There is no current `Injector_EXE`, alternate launcher project, or separate Injector solution in production.
+
+Project scope remains private, non-VAC offline/LAN/practice testing only.
