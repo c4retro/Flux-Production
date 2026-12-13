@@ -77,6 +77,25 @@ std::pair<int,int> runGameTests(){
         require(!parseOffsets(j.dump()+" trailing",output,error),"trailing bytes accepted");
         require(!parseOffsets(std::string(1024U*1024U+1,' '),output,error),"config size limit ignored");
     });
+    test("offset_config_accepts_function_module_rva", []{
+        auto j=fixture();
+        auto functionEntry=j["offsets"][0];
+        functionEntry["name"]="client.RenderSmokes";
+        functionEntry["data_type"]="function";
+        functionEntry["value"]="0x180";
+        j["offsets"].push_back(functionEntry);
+
+        auto profile=parse(j);
+        require(profile.offsets.size()==2,"function RVA entry was not parsed");
+        require(profile.offsets[1].type==DataType::Function,
+                "function RVA data type changed during parse");
+        require(profile.offsets[1].kind==OffsetKind::ModuleRva,
+                "function RVA kind changed during parse");
+        require(profile.offsets[1].value && *profile.offsets[1].value==0x180,
+                "function RVA value changed during parse");
+        require(typeSize(profile.offsets[1].type)==8,
+                "function RVA type size must match x64 code address size");
+    });
     test("offset_config_rejects_deep_and_random_malformed_documents",[]{
         OffsetProfile profile;std::string error;require(!parseOffsets(std::string(50,'[')+std::string(50,']'),profile,error),"depth limit ignored");
         std::mt19937 random(123);for(int i=0;i<3000;++i){std::string bytes;for(unsigned n=0,count=static_cast<unsigned>(random()%200U);n<count;++n)bytes+=static_cast<char>(random()&255U);(void)parseOffsets(bytes,profile,error);}
