@@ -1040,6 +1040,33 @@ int main() {
         require(!state.isSaved(settings), "deleted active profile remains marked as saved");
         require(settings.fov==240, "clearing save status changed settings");
     });
+    test("named_profiles_use_dedicated_saves_directory", [] {
+        TestDirectory dir;
+        const auto settingsPath = dir.path / "settings.json";
+        const auto saves = profileSaveDirectory(settingsPath);
+        require(saves == dir.path / "saves", "profile save directory must be sibling saves folder");
+
+        Settings firstSettings;
+        firstSettings.box = true;
+        Settings secondSettings;
+        secondSettings.bunnyHop = true;
+        std::string error;
+
+        const auto first = saves / "first profile.json";
+        const auto second = saves / "second.json";
+        require(ConfigStore(first).save(firstSettings, error), "first named profile save failed");
+        require(ConfigStore(second).save(secondSettings, error), "second named profile save failed");
+        require(std::filesystem::is_directory(saves), "saves folder was not created");
+        require(std::filesystem::is_regular_file(first), "first profile JSON missing from saves folder");
+        require(std::filesystem::is_regular_file(second), "second profile JSON missing from saves folder");
+        require(!std::filesystem::exists(dir.path / "first profile.json"),
+                "named profile leaked into output root");
+
+        Settings loaded;
+        require(ConfigStore(second).load(loaded, error) == LoadResult::Loaded,
+                "named profile did not load from saves folder");
+        require(loaded == secondSettings, "loaded profile contents changed");
+    });
     test("delete_profile_removes_only_selected_file", [] {
         TestDirectory dir;
         Settings current; std::string error;
