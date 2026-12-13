@@ -459,7 +459,10 @@ Runtime test checklist:
 - Snapshot archive integrity was checked successfully. Manifest reports 163 loaded/hashed modules, 1,046 schema classes, 8,625 typed schema fields, 111 interfaces, and 33 focused offset candidates. The manifest explicitly records `offset_flow_unchanged=true`, `read_only=true`, and candidate-only focused catalogs.
 - Follow-up branch `fix/skittles-dark-performance-2026-12-13` starts from exact tested combined-source commit `164c499932c19dfae60cccffa6d8c0fd123c0927`.
 - Skittles follow-up changes are intentionally isolated: darken the static seven-hue world palette and stop unconditional two-second full material-table rescans. Material count is polled at a lower frequency and a full reapply is triggered only after the material table changes and settles; failed applies retry slowly.
-- Build/runtime validation of this Skittles follow-up is pending owner test. Do not promote it to the recovery checkpoint until that test passes.
+- Build/runtime validation of this Skittles follow-up: **PASS (owner-tested, 2026-12-13)**.
+- Owner reports the revised Skittles appearance is approved, the earlier performance issue is gone, and the full test was clean with no observed regressions.
+- Exact tested Skittles-tuned source commit: `8e2262bd745d9e2c66c221a5d5aad57d20cad8d8`.
+- Freeze this tested source separately before any further feature work.
 
 ## Notes
 
