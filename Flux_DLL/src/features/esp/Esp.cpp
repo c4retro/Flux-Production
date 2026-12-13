@@ -126,7 +126,10 @@ Esp::Esp(const std::filesystem::path& path) noexcept {
     try {
         game::OffsetProfile profile;
         std::string error;
-        if(!game::loadOffsets(path,profile,error))return;
+        if(!game::loadOffsets(path,profile,error)){
+            init_.store(Init::InvalidProfile);
+            return;
+        }
         expectedVersion_=profile.expectedVersion;
         auto get=[&](const char* name,game::OffsetKind kind)->std::uint64_t {
             for(const auto& o:profile.offsets)
@@ -436,7 +439,9 @@ std::vector<DrawCommand> Esp::draw(std::uint32_t width,std::uint32_t height,
         }
         if(state==Init::Ready)return drawLive(width,height,options);
         std::vector<DrawCommand> out;
-        statusLabel(out,width,state==Init::NoOffsets?"missing core offset definitions":
+        statusLabel(out,width,
+                    state==Init::InvalidProfile?"offset profile rejected":
+                    state==Init::NoOffsets?"missing core offset definitions":
                     state==Init::Rejected?"generated profile does not match installed CS2 - ESP disabled":
                     "verifying CS2 build (no entity reads yet)");
         return out;
