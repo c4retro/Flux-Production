@@ -307,7 +307,9 @@ FluxResult FLUX_CALL render(FluxHandle handle, std::uint32_t width, std::uint32_
             }
             auto commands = s.layoutCache;
             if (s.dialog != Session::Dialog::None && s.menu.visible()) {
-                constexpr float dx=464,dy=645,dw=350;
+                // Dock Save/Load beside the FLUX menu instead of the lower-right.
+                // Main menu: x=40, width=376, y=34. Leave a 16 px gap.
+                constexpr float dx=432,dy=34,dw=350;
                 constexpr std::size_t maxVisibleProfiles=5;
                 const std::size_t visibleProfiles =
                     (std::min)(maxVisibleProfiles, s.profileNames.size());
@@ -316,7 +318,9 @@ FluxResult FLUX_CALL render(FluxHandle handle, std::uint32_t width, std::uint32_
                         static_cast<float>(
                             (std::max)(std::size_t{1}, visibleProfiles)) * 29.0f
                     : 195.0f;
-                const auto border=flux::themeFor(s.settings.accentColor).border;
+                // Theme control is retired; dialogs keep the fixed FLUX white/gray palette.
+                const auto dialogTheme=flux::themeFor(0);
+                const auto border=dialogTheme.border;
                 auto shape = [&](
                     flux::DrawCommand::Kind kind,
                     float x,
@@ -348,7 +352,8 @@ FluxResult FLUX_CALL render(FluxHandle handle, std::uint32_t width, std::uint32_
                     });
                 };
                 shape(flux::DrawCommand::Kind::RoundedFill,dx,dy,dw,dh,flux::kBackground,12);
-                shape(flux::DrawCommand::Kind::RoundedOutline,dx,dy,dw,dh,border,12,3);
+                // Intentionally no full-dialog outer outline. Internal field/selection
+                // outlines remain so the controls stay readable.
                 label(dx+18,dy+12,s.dialog==Session::Dialog::Save?"Save Profile":"Load Profile");
                 shape(flux::DrawCommand::Kind::Rectangle,dx+18,dy+45,dw-36,2,border);
                 if (s.dialog==Session::Dialog::Save) {
@@ -362,7 +367,7 @@ FluxResult FLUX_CALL render(FluxHandle handle, std::uint32_t width, std::uint32_
                             dy + 143,
                             110,
                             35,
-                            flux::themeFor(s.settings.accentColor).selection,
+                            dialogTheme.selection,
                             6);
                     } else {
                         shape(
@@ -371,7 +376,7 @@ FluxResult FLUX_CALL render(FluxHandle handle, std::uint32_t width, std::uint32_
                             dy + 143,
                             110,
                             35,
-                            flux::themeFor(s.settings.accentColor).selection,
+                            dialogTheme.selection,
                             6);
                     }
                     label(dx + 43, dy + 151, "Cancel");
@@ -389,7 +394,7 @@ FluxResult FLUX_CALL render(FluxHandle handle, std::uint32_t width, std::uint32_
                             const float rowY=dy+57+static_cast<float>(i)*29.0f;
                             if (index==s.profileIndex)
                                 shape(flux::DrawCommand::Kind::RoundedFill,dx+18,rowY-3,dw-36,27,
-                                      flux::themeFor(s.settings.accentColor).selection,5);
+                                      dialogTheme.selection,5);
                             label(dx+27,rowY,flux::lowercaseProfileName(s.profileNames[index]));
                         }
                     }
