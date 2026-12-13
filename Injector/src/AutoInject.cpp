@@ -59,21 +59,22 @@ void emit(flux::win::Logger& log, const StatusSink& onStatus,
     log.write(details);
     onStatus(display);
 }
-void waitForProcessExit(DWORD pid, HANDLE stop, flux::win::Logger& log) {
+bool waitForProcessExit(DWORD pid, HANDLE stop, flux::win::Logger& log) {
     // No automatic re-injection on a failed attempt or while the same game
     // session is alive. Closing Injector never calls FluxStopV2.
     UniqueHandle game(OpenProcess(SYNCHRONIZE, FALSE, pid));
     if (game) {
         HANDLE events[2]{stop, game.get()};
-        (void)WaitForMultipleObjects(2, events, FALSE, INFINITE);
-        return;
+        const DWORD result = WaitForMultipleObjects(2, events, FALSE, INFINITE);
+        return result == WAIT_OBJECT_0 + 1;
     }
     log.write("Could not obtain CS2 lifetime handle; using bounded process-list polling");
     while (!waitOrStop(stop, 500)) {
         const auto processes = observeCs2();
         if (std::none_of(processes.begin(), processes.end(),
-            [pid](const ObservedProcess& p) { return p.pid == pid; })) return;
+            [pid](const ObservedProcess& p) { return p.pid == pid; })) return true;
     }
+    return false;
 }
 void injectOnce(DWORD pid, HANDLE stop, const std::filesystem::path& output,
                 flux::win::Logger& log, const StatusSink& onStatus) {
@@ -161,8 +162,10 @@ void injectOnce(DWORD pid, HANDLE stop, const std::filesystem::path& output,
     }
 }
 }
-void runAutoInject(HANDLE shutdown, const std::filesystem::path& output,
-                   const StatusSink& onStatus) noexcept {
+AutoInjectExitReason runAutoInject(
+    HANDLE shutdown,
+    const std::filesystem::path& output,
+    const StatusSink& onStatus) noexcept {
     flux::win::Logger log;
     try {
         log.open(output / L"logs", "injector");
@@ -191,15 +194,30 @@ void runAutoInject(HANDLE shutdown, const std::filesystem::path& output,
                 else
                     onStatus(L"Load failed. See injector logs. Waiting for restart.");
             }
-            if (stopped(shutdown)) break;
-            try { waitForProcessExit(pid, shutdown, log); }
-            catch (const std::exception& e) { log.write(e.what()); }
-            if (!stopped(shutdown))
-                emit(log, onStatus, L"Waiting for Counter-Strike 2...", "CS2 session ended; injector rearmed for a new process");
+            if (stopped(shutdown))
+                return AutoInjectExitReason::Shutdown;
+
+            bool gameExited = false;
+            try {
+                gameExited = waitForProcessExit(pid, shutdown, log);
+            } catch (const std::exception& e) {
+                log.write(e.what());
+            }
+
+            if (stopped(shutdown))
+                return AutoInjectExitReason::Shutdown;
+
+            if (gameExited) {
+                log.write("CS2 session ended; injector closing");
+                return AutoInjectExitReason::GameExited;
+            }
         }
+
+        return AutoInjectExitReason::Shutdown;
     } catch (const std::exception& e) {
         log.write(e.what());
         onStatus(L"Injector error. See logs.");
+        return AutoInjectExitReason::FatalError;
     }
 }
 } // namespace injector

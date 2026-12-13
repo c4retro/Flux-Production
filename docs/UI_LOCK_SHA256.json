@@ -1,14 +1,14 @@
 {
-  "checkpoint": "FLUX menu cleanup candidate: owner-approved border removal and hidden unfinished rows",
-  "note": "Owner-approved menu cleanup: preserve the existing FLUX visual identity, remove the full-panel outer border, retire Theme from the in-game menu, and hide unavailable feature rows. Renderer and Injector visuals remain locked.",
+  "checkpoint": "FLUX Injector owner-approved embedded logo and centered artwork candidate",
+  "note": "Owner-approved Injector visual correction: use the embedded approved transparent logo artwork, preserve the native Windows frame and existing FLUX visual identity, and keep the centered artwork compact. Menu and renderer visuals remain locked.",
   "files": {
     "Flux_DLL/src/menu/MenuLayout.cpp": "2a8d4e51aba85b0924c6b94f53b1bef84a2543ef194885131887f683a9ee6845",
     "Flux_DLL/src/menu/MenuLayout.h": "00df22747946d6314417317f71241d59e58f50ee0d8c7c55d00df957b1ed40c7",
     "Flux_DLL/src/renderer/Dx11Renderer.cpp": "2e0da24d2e7050237302801ad9858dc3559e5dce233a363eacf63021797adf33",
     "Flux_DLL/src/renderer/Dx11Renderer.h": "e41cb9a5c5e27f34ec38c787e3b4cdd25333a7c0b5d17800c9078001698d41ae",
-    "Injector/src/main.cpp": "d2147734c32669debe0d6c7842975a19e1d071bfdfe7717647ab6c4ddabe9366",
-    "Injector/resources/Flux.rc": "ec94fcb78b4e2f9dff2334ad678e02e46a6c290a0f203f9fc97c3597b6d66113",
+    "Injector/src/main.cpp": "76a0bbd9b36b1b2662d19b6f3dd1f065b7990b0624fc5bd725fa57958c67a8ef",
+    "Injector/resources/Flux.rc": "fdcb92168d01f1e2d53437103b83c701626d7e439a9bbd264dffa222225c60b5",
     "Injector/resources/Flux.ico": "10a46fe9df03d17265be82c3d69f922f7e8493057b5e52a5908b34807930a94d",
-    "Injector/resources/FluxLogo.png": "aa47a052a3c3442ef9828bce2fd1aeee847c565583e838706d628395df54cd8d"
+    "Injector/resources/FluxLogo.png": "49781dc0590504e3dfe874092b596047cbdeafe132b6f6e0da2d0dff53b60dcf"
   }
 }
