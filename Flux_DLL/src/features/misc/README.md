@@ -68,6 +68,8 @@ No Smoke:
 - no arbitrary console-command interface is exposed
 - the restore command is issued on toggle-off/reset/shutdown when an enable
   command was queued
+- command dispatch does not bypass CS2's normal command/cheat restrictions;
+  runtime visual testing must confirm the private test session accepts it
 
 Both features fail closed when the updated generated profile is absent or the
 exact build/fingerprint gate does not pass. The previous 70-entry profile
