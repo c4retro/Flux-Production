@@ -512,6 +512,15 @@ Runtime test checklist:
 - Matching Dumper branch remains `feature/no-flash-no-smoke-profile-2026-12-13`; matching FLUX branch remains `feature/no-flash-no-smoke-2026-12-13`.
 - Windows/MSVC Release x64 CI was added to both candidate branches before the next owner runtime test.
 
+
+### 2026-12-13 No Smoke v2 profile parser correction
+- Owner runtime screenshot showed `ESP / missing core offset definitions` immediately after following the normal updated-Dumper -> FLUX profile-copy workflow.
+- Root cause was a FLUX profile-contract bug introduced by No Smoke v2, not owner procedure.
+- Cs2Dumper correctly exported `client.RenderSmokes` with `data_type="function"`, but FLUX's strict offsets parser did not yet accept the `function` data type. The parser rejected the whole profile before ESP could consume otherwise-valid core definitions.
+- FLUX now has an explicit `DataType::Function`, accepts `data_type="function"`, treats it as an x64 code-address-sized type, and has a regression test proving a function module RVA parses without weakening rejection of unknown types.
+- Both production projects now copy root `offsets.json` to the output directory on every build instead of relying on `SkipUnchangedFiles`, eliminating stale-profile survival through timestamp heuristics.
+- No Flash and No Smoke v2 runtime logic are otherwise unchanged by this correction.
+
 ## Notes
 
 Add anything here freely. This file is intentionally allowed to be messy while ideas are forming. Promote only tested, stable facts into the dated production handoff.
