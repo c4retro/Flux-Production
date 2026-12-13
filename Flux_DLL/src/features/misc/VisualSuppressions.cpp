@@ -238,19 +238,8 @@ VisualSuppressions::VisualSuppressions(
         o_.health = get("C_BaseEntity.m_iHealth", field);
         o_.lifeState = get("C_BaseEntity.m_lifeState", field);
 
-        o_.flashScreenshotAlpha =
-            get("C_CSPlayerPawnBase.m_flFlashScreenshotAlpha", field);
-        o_.flashOverlayAlpha =
-            get("C_CSPlayerPawnBase.m_flFlashOverlayAlpha", field);
         o_.flashMaxAlpha =
             get("C_CSPlayerPawnBase.m_flFlashMaxAlpha", field);
-        o_.flashDuration =
-            get("C_CSPlayerPawnBase.m_flFlashDuration", field);
-
-        o_.smokeOverlayAlpha =
-            get("C_CSPlayerPawnBase.m_flLastSmokeOverlayAlpha", field);
-        o_.smokeAge =
-            get("C_CSPlayerPawnBase.m_flLastSmokeAge", field);
 
         o_.engineClientCandidate =
             get("Engine.Source2EngineToClient001", module);
@@ -261,17 +250,9 @@ VisualSuppressions::VisualSuppressions(
             o_.localPawn &&
             o_.health &&
             o_.lifeState &&
-            o_.flashScreenshotAlpha &&
-            o_.flashOverlayAlpha &&
-            o_.flashMaxAlpha &&
-            o_.flashDuration;
+            o_.flashMaxAlpha;
 
         smokeDefinitionsReady_ =
-            o_.localPawn &&
-            o_.health &&
-            o_.lifeState &&
-            o_.smokeOverlayAlpha &&
-            o_.smokeAge &&
             o_.engineClientCandidate;
     }
     catch (...) {
@@ -410,14 +391,12 @@ void VisualSuppressions::applyNoFlash(
     }
 
     const bool ok =
-        writeFloatZero(pawn, o_.flashMaxAlpha) &&
-        writeFloatZero(pawn, o_.flashOverlayAlpha) &&
-        writeFloatZero(pawn, o_.flashScreenshotAlpha);
+        writeFloatZero(pawn, o_.flashMaxAlpha);
 
     if (!ok) {
         if (!flashFaultLogged_) {
             log.write(
-                "No Flash write rejected: visual alpha fields failed "
+                "No Flash write rejected: reflected max-alpha field failed "
                 "read/write verification");
             flashFaultLogged_ = true;
         }
@@ -428,7 +407,7 @@ void VisualSuppressions::applyNoFlash(
 
     if (!flashAppliedLogged_) {
         log.write(
-            "No Flash active: local flash visual alpha suppressed; "
+            "No Flash active: local flash max-alpha suppressed; "
             "flash timing/state left engine-owned");
         flashAppliedLogged_ = true;
     }
@@ -458,33 +437,6 @@ void VisualSuppressions::restoreFlashMaxAlpha() noexcept {
 
     flashPawn_ = 0;
     haveFlashMaxSnapshot_ = false;
-}
-
-void VisualSuppressions::applyNoSmokeOverlay(
-    std::uint64_t pawn,
-    flux::win::Logger& log) noexcept {
-
-    if (!smokeDefinitionsReady_) {
-        if (!smokeUnavailableLogged_) {
-            log.write(
-                "No Smoke unavailable: updated generated profile is missing "
-                "required smoke/interface candidates");
-            smokeUnavailableLogged_ = true;
-        }
-        return;
-    }
-
-    if (!writeFloatZero(pawn, o_.smokeOverlayAlpha)) {
-        if (!smokeFaultLogged_) {
-            log.write(
-                "No Smoke overlay write rejected: reflected smoke alpha "
-                "failed read/write verification");
-            smokeFaultLogged_ = true;
-        }
-        return;
-    }
-
-    smokeFaultLogged_ = false;
 }
 
 bool VisualSuppressions::resolveSmokeCommand(
@@ -677,22 +629,16 @@ void VisualSuppressions::tick(
     if (!initialize(log))
         return;
 
-    std::uint64_t pawn = 0;
-    const bool havePawn =
-        readLocalPawn(pawn);
-
     if (noFlash) {
         flashRequested_ = true;
 
-        if (havePawn)
+        std::uint64_t pawn = 0;
+        if (readLocalPawn(pawn))
             applyNoFlash(pawn, log);
     }
 
     if (noSmoke) {
         smokeRequested_ = true;
-
-        if (havePawn)
-            applyNoSmokeOverlay(pawn, log);
 
         if (!smokeVolumeCommandQueued_ &&
             resolveSmokeCommand(log) &&
@@ -702,8 +648,7 @@ void VisualSuppressions::tick(
 
             if (!smokeAppliedLogged_) {
                 log.write(
-                    "No Smoke active: world smoke volume command queued and "
-                    "local smoke overlay alpha suppressed");
+                    "No Smoke active: SmokeVolumeObject scene class hidden");
                 smokeAppliedLogged_ = true;
             }
         }
