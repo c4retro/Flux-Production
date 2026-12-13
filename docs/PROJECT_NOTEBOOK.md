@@ -1,5 +1,19 @@
 # FLUX Project Notebook
 
+> # MANDATORY: DO NOT UNDER ANY CIRCUMSTANCES CHANGE THE FLOW OF THE OFFSET SYSTEM.
+>
+> The established offset flow is a protected project invariant. New discovery, capture, diagnostics, research output, catalogs, or feature support must be additive and must sit beside or after the existing flow unless the owner explicitly authorizes a redesign.
+
+## Project scope and intent
+
+- FLUX is a **private, insecure, offline/LAN research project**.
+- It is not intended to harm, steal from, interfere with, or target anyone.
+- The project is for offline/private research and play with consenting participants.
+- **Live offsets obtained by the dumper are not to be modified, suppressed, locked out, or replaced simply because they are live/current values.** Preserve the observed output and provenance.
+- No VAC2, VAC, or other anti-cheat bypass/evasion work is needed or wanted.
+- Do not add stealth, concealment, anti-cheat bypass, anti-detection, or evasion features.
+- The focus is local research, diagnostics, reverse-engineering study, and private offline/LAN gameplay.
+
 Living notes for FLUX development. This file is intentionally informal and current. Use the dated production handoff for frozen recovery facts; use this notebook for active ideas, decisions, pending tests, and feature planning.
 
 ## Current working baseline
