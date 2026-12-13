@@ -3,8 +3,8 @@
 #include <array>
 
 namespace flux {
-const std::array<MenuRow, 30>& menuRows() {
-    static constexpr std::array<MenuRow, 30> rows{{
+const std::array<MenuRow, 31>& menuRows() {
+    static constexpr std::array<MenuRow, 31> rows{{
         {"Aimbot", RowKind::Heading, nullptr, nullptr, 0, 0, 0, RowCapability::Aimbot},
         {"Bone", RowKind::Numeric, nullptr, &Settings::boneTarget,
          kMinBoneTarget, kMaxBoneTarget, 1, RowCapability::Aimbot},
@@ -38,6 +38,7 @@ const std::array<MenuRow, 30>& menuRows() {
         {"", RowKind::Separator},
         {"Misc", RowKind::Heading},
         {"Bunny Hop", RowKind::Boolean, &Settings::bunnyHop, nullptr, 0, 0, 1},
+        {"Skittles", RowKind::Boolean, &Settings::skittles, nullptr, 0, 0, 1},
         {"Save", RowKind::Save, nullptr, nullptr, 0, 0, 1},
         {"Load", RowKind::Load, nullptr, nullptr, 0, 0, 1}
     }};
