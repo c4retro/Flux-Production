@@ -1,3 +1,0 @@
-PASS all pinned upstream/vendor file hashes and 42 offset provenance entries
-PASS 40 unverified values, 2 explicitly missing values; no installed build/fingerprint/verification invented
-RESULT research provenance passed; installed-game verification NOT TESTED

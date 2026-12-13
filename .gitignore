@@ -44,3 +44,6 @@ cs2-*.json
 *.rar
 Thumbs.db
 .DS_Store
+
+# Generated local/CI test evidence
+/docs/evidence/

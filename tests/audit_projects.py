@@ -20,7 +20,7 @@ for name, project in projects.items():
     configs = {x.attrib['Include'] for x in tree.findall('.//m:ProjectConfiguration', ns)}
     assert configs == {'Debug|x64', 'Release|x64'}, name
     assert {x.text for x in tree.findall('.//m:PlatformToolset', ns)} == {'v145'}, name
-    for kind in ['ClCompile', 'ClInclude', 'ProjectReference']:
+    for kind in ['ClCompile', 'ClInclude', 'ProjectReference', 'ResourceCompile', 'None']:
         for item in tree.findall(f'.//m:{kind}[@Include]', ns):
             target = project.parent / item.attrib['Include'].replace('\\', '/')
             assert target.is_file(), (name, item.attrib)
@@ -55,6 +55,10 @@ for required in [
     'src/integration/Runtime.cpp',
     'Injector/src/AutoInject.cpp',
     'Injector/src/process/ModuleLoader.cpp',
+    'Injector/resources/Flux.rc',
+    'Injector/resources/Flux.ico',
+    'Injector/resources/FluxLogo.png',
+    'Injector/resources/FluxLauncher.manifest',
 ]:
     assert (root / required).is_file(), required
 
