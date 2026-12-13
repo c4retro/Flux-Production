@@ -57,7 +57,7 @@
     <LinkLibraryDependencies>false</LinkLibraryDependencies>
   </ProjectReference></ItemGroup>
   <Target Name="CopyInitialOffsetProfile" AfterTargets="Build">
-    <Copy SourceFiles="$(FluxRoot)offsets.json" DestinationFiles="$(OutDir)offsets.json" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(FluxRoot)offsets.json" DestinationFiles="$(OutDir)offsets.json" />
   </Target>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>
