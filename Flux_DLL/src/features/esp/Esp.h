@@ -47,6 +47,7 @@ private:
         std::uint64_t controller=0,pawn=0;
         std::string name;
         std::string_view weapon="UNKNOWN";
+        std::uint16_t weaponDefinition=0;
         std::chrono::steady_clock::time_point nameAt{};
         std::chrono::steady_clock::time_point weaponAt{};
     };
