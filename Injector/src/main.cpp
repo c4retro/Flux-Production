@@ -173,9 +173,9 @@ void drawLogo(HDC dc) {
     const UINT sourceH = gLogo->GetHeight();
     if (!sourceW || !sourceH) return;
 
-    const double scale = min(
-        static_cast<double>(boxW) / sourceW,
-        static_cast<double>(boxH) / sourceH);
+    const double scaleX = static_cast<double>(boxW) / sourceW;
+    const double scaleY = static_cast<double>(boxH) / sourceH;
+    const double scale = scaleX < scaleY ? scaleX : scaleY;
 
     const int drawW = static_cast<int>(sourceW * scale);
     const int drawH = static_cast<int>(sourceH * scale);
