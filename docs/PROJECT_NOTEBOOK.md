@@ -298,6 +298,15 @@ These are last-phase research features because they may require broader animatio
 - [ ] Injector visual refresh
 - [ ] FLUX Lab UI
 
+## FLUX in-game menu decisions
+
+- Only show controls for features that are actually implemented and usable.
+- Do not display placeholder rows, inactive future features, or misleading disabled entries for work that has not shipped yet.
+- Remove the outer rounded menu border/outline. Keep the dark panel body and clean spacing without the heavy frame.
+- Remove the Theme setting entirely. A theme picker is unnecessary for a utility menu intended to be configured, saved, closed, and ignored during play.
+- Save and Load remain important because the intended workflow is: configure once, save, close the menu, play.
+- Future features should appear in the menu only when their implementation and required runtime dependencies are ready for testing.
+
 ## Decision log
 
 ### 2026-12-13
@@ -314,6 +323,10 @@ These are last-phase research features because they may require broader animatio
 - Locked injector status text and green-only-on-`Ready!` behavior.
 - Locked new injector main logo direction: syringe + FLUX, no shield.
 - Agreed to keep detailed notes in this GitHub notebook.
+- Menu will hide all unimplemented/future features instead of showing inactive placeholders.
+- Removed Theme from the intended menu design.
+- Removed the outer menu border/outline from the intended visual design.
+- Reaffirmed Save/Load as the intended configure-save-close workflow.
 
 ## Notes
 
