@@ -48,6 +48,8 @@ for removed in [
 for required in [
     'Flux_DLL/src/features/esp/Esp.cpp',
     'Flux_DLL/src/features/misc/BunnyHop.cpp',
+    'Flux_DLL/src/features/misc/VisualSuppressions.cpp',
+    'Flux_DLL/src/features/misc/VisualSuppressions.h',
     'Flux_DLL/src/renderer/Dx11Renderer.cpp',
     'Flux_DLL/src/settings/Settings.cpp',
     'src/game/OffsetManager.cpp',
