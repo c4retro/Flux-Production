@@ -487,6 +487,19 @@ Runtime test checklist:
 - Added unit coverage verifying two differently named profiles create two separate JSON files in `saves\`, that the folder is created automatically, that profiles do not leak into the output root, and that a saved profile loads back correctly.
 - Owner build/runtime validation remains pending.
 
+
+### 2026-12-13 No Flash / No Smoke implementation candidate
+- FLUX candidate branch: `feature/no-flash-no-smoke-2026-12-13`, based on the current `saves\`/embedded-logo candidate rather than the frozen checkpoint directly.
+- Matching Cs2Dumper branch: `feature/no-flash-no-smoke-profile-2026-12-13`, based on exact final-capture package commit `18b0423bdf8ab2aed8c505ad5984159a2326b6c2`.
+- Snapshot evidence used for candidate selection came from the owner-tested final-capture v2 snapshot for source build `14201` / Steam build `27215354`.
+- No Flash promotes only reflected `C_CSPlayerPawnBase.m_flFlashMaxAlpha` into the normal FLUX profile. Runtime writes only that visual maximum-alpha field after exact build/fingerprint and local-pawn health/life-state checks. Flash duration/timing is left untouched.
+- No Smoke promotes only the observed `Source2EngineToClient001` interface candidate. Runtime resolves the named interface through engine2 `CreateInterface`, cross-checks it against the generated candidate, validates the current command vtable entry inside engine2 `.text`, and can dispatch only the fixed SmokeVolumeObject hide/restore commands.
+- No generic game-memory writer or arbitrary console-command interface was added.
+- Old 70-entry profiles fail closed and leave both features unavailable; the updated Dumper profile is required.
+- Runtime keeps suppression-only frames off the normal backbuffer/overlay setup path to avoid unnecessary sustained rendering cost.
+- Source-invariant CI passes on intermediate FLUX commits. Dumper exporter and final Windows/runtime validation remain pending at this entry.
+- Required runtime test order: updated Dumper -> copy only `output\flux\offsets.json` -> rebuild FLUX -> test No Flash -> test No Smoke -> test each OFF restore -> regression ESP/Bunny Hop/Skittles/Save-Load -> check FPS/stutter/shutdown.
+
 ## Notes
 
 Add anything here freely. This file is intentionally allowed to be messy while ideas are forming. Promote only tested, stable facts into the dated production handoff.
