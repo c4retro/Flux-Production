@@ -135,12 +135,12 @@ int main() {
             require(ok || s == before, "parser partially committed malformed data");
         }
     });
-    test("menu_preserves_approved_rows_and_adds_bunny_hop_in_misc", [] {
+    test("menu_preserves_feature_rows_without_theme", [] {
         const auto& rows = menuRows();
-        const std::array<std::string_view, 31> names{{
+        const std::array<std::string_view, 30> names{{
             "Aimbot", "Bone", "Fire Key", "Auto Fire", "Triggerbot", "No Spread", "No Recoil", "FOV", "Smoothing", "",
             "ESP", "Box", "X-Ray", "Glow", "Health", "Armor", "Player Name", "Weapon", "Range", "Players", "", "Tools", "Radar", "Anti-Aim", "Resolver", "",
-            "Misc", "Bunny Hop", "Theme", "Save", "Load"
+            "Misc", "Bunny Hop", "Save", "Load"
         }};
         require(rows.size() == names.size(), "unexpected menu size");
         for (std::size_t i = 0; i < names.size(); ++i) require(rows[i].label == names[i], "menu order or label changed");
@@ -150,7 +150,6 @@ int main() {
         require(formatValue(rows[2], defaults) == "NONE", "default Fire Key wrong");
         require(formatValue(rows[1], defaults) == "Head", "default Bone wrong");
         require(formatValue(rows[8], defaults) == "05" && formatValue(rows[7], defaults) == "180", "numeric formatting changed");
-        require(formatValue(rows[28], defaults) == "WHITE", "theme default changed");
         Settings selected = defaults;
         for (int n = 0; n < 4; ++n) {
             selected.fireKey = n;
@@ -160,6 +159,7 @@ int main() {
         }
         selected.fov = 3;
         require(formatValue(rows[7], selected) == "003", "FOV should be three digits");
+        for(const auto& row:rows) require(row.label!="Theme","Theme row reappeared");
     });
     test("production_esp_visual_capabilities_enable_only_implemented_layers", [] {
         MenuModel menu(MenuCapabilities::espVisuals()); Settings settings;
@@ -187,7 +187,7 @@ int main() {
         require(commands.size()>=6,"ESP annotation helpers emitted too few commands");
     });
     test("esp_labels_values_have_separate_aligned_columns", [] {
-        MenuModel menu; Settings settings;
+        MenuModel menu(MenuCapabilities::uiTest()); Settings settings;
         menu.handle(Key::Insert, settings);
         const auto commands=buildMenuLayout(menu,settings,false);
         auto findText=[&](std::string_view text)->const DrawCommand& {
@@ -263,12 +263,12 @@ int main() {
         require(!menu.visible() && menu.selected() == 11, "Box must be first enabled row");
         menu.handle(Key::Insert, s);
         std::set<std::size_t> visited;
-        for (int i = 0; i < 18; ++i) {
+        for (int i = 0; i < 15; ++i) {
             visited.insert(menu.selected());
             require(menu.canSelect(menu.selected(), s), "selected a disabled row");
             menu.handle(Key::Down, s);
         }
-        require(visited == std::set<std::size_t>{11,19,27,28,29,30}, "only Box, Players, Bunny Hop, Theme, Save and Load should be active");
+        require(visited == std::set<std::size_t>{11,19,27,28,29}, "only Box, Players, Bunny Hop, Save and Load should be active");
         require(menu.selected() == 11, "navigation did not wrap to Box");
         for (std::size_t index : {1U,2U,3U,4U,5U,6U,7U,8U,12U,13U,14U,15U,16U,17U,18U,22U,23U,24U}) {
             require(!menu.canSelect(index, s), "unimplemented feature unexpectedly enabled");
@@ -278,30 +278,30 @@ int main() {
         menu.handle(Key::Left, s);
         require(s == before, "left on Load mutated settings");
     });
-    test("shipping_menu_greys_inert_controls_but_keeps_implemented_players_filter", [] {
-        MenuModel menu; Settings settings;
+    test("shipping_menu_hides_unimplemented_controls", [] {
+        MenuModel menu(MenuCapabilities::espVisuals()); Settings settings;
         menu.handle(Key::Insert, settings);
         const auto layout=buildMenuLayout(menu,settings,false);
-        auto colorOf=[&](std::string_view label)->Color {
+        auto hasText=[&](std::string_view label) {
             for(const auto& cmd:layout)
-                if(cmd.kind==DrawCommand::Kind::Text && cmd.text==label) return cmd.color;
-            throw std::runtime_error("missing menu label");
+                if(cmd.kind==DrawCommand::Kind::Text && cmd.text==label) return true;
+            return false;
         };
-        for(auto label:{"Aimbot","Bone","Fire Key","Auto Fire","Triggerbot","No Spread",
-                        "No Recoil","FOV","Smoothing","X-Ray","Glow","Health","Armor","Player Name","Weapon",
-                        "Range","Tools","Radar","Anti-Aim","Resolver","1000"})
-            require(colorOf(label)==kDisabledText,"unimplemented option is not grey");
-        for(auto label:{"ESP","Box","Players","ENEMY","Misc","Bunny Hop","Theme","Save","Load"})
-            require(colorOf(label)==kWhite,"implemented option was greyed out");
+        for(auto label:{"ESP","Box","Health","Armor","Player Name","Weapon","Players","ENEMY","Misc","Bunny Hop","Save","Load"})
+            require(hasText(label),"implemented production option is missing");
+        for(auto label:{"Aimbot","Bone","Fire Key","Auto Fire","Triggerbot","No Spread","No Recoil","FOV","Smoothing",
+                        "X-Ray","Glow","Range","Tools","Radar","Anti-Aim","Resolver","Theme","1000"})
+            require(!hasText(label),"unfinished option rendered in production menu");
+        for(const auto& cmd:layout)
+            if(cmd.kind==DrawCommand::Kind::Text) require(cmd.color!=kDisabledText,"production menu rendered disabled placeholder text");
         select(menu,settings,19);
-        require(menu.canSelect(19,settings),"Players must remain selectable");
         require(menu.handle(Key::Right,settings)==MenuAction::Changed && settings.espPlayers==0,
                 "Players must cycle ENEMY to ALL in shipping mode");
         require(menu.handle(Key::Right,settings)==MenuAction::Changed && settings.espPlayers==2,
                 "Players must cycle ALL to TEAM in shipping mode");
         require(!menu.canSelect(18,settings),"Range has no game implementation and must remain disabled");
         require(menu.handle(Key::Down,settings)==MenuAction::Changed && menu.selected()==27,
-                "navigation must skip placeholders without changing menu row order");
+                "navigation must skip hidden placeholders");
     });
     test("box_and_bunny_hop_toggle_in_shipping_menu", [] {
         Settings s; MenuModel menu;
@@ -379,21 +379,16 @@ int main() {
         decision.rearmAfterUnobservedHop(s.pawn);
         require(!decision.step(s),"reset must discard retry state");
     });
-    test("theme_cycles_both_directions", [] {
+    test("theme_control_is_retired_from_menu", [] {
         MenuModel menu; Settings s;
-        menu.handle(Key::Insert, s);
-        select(menu, s, 28);
-        for (int n=1;n<=kMaxAccent;++n) {
-            require(menu.handle(Key::Right, s)==MenuAction::Changed && s.accentColor==n,
-                    "Theme did not advance through the palette");
-        }
-        require(menu.handle(Key::Right, s)==MenuAction::Changed && s.accentColor==kMinAccent,
-                "Theme did not wrap CYAN to WHITE");
-        require(menu.handle(Key::Left, s)==MenuAction::Changed && s.accentColor==kMaxAccent,
-                "Theme did not wrap WHITE to CYAN");
-        for (int n=kMaxAccent-1;n>=kMinAccent;--n)
-            require(menu.handle(Key::Left, s)==MenuAction::Changed && s.accentColor==n,
-                    "Theme did not reverse through the palette");
+        menu.handle(Key::Insert,s);
+        for(const auto& row:menuRows()) require(row.label!="Theme","Theme row must not be exposed");
+        s.accentColor=4; // legacy profile field remains accepted but is no longer a menu control.
+        const auto layout=buildMenuLayout(menu,s);
+        int fixedSelection=0;
+        for(const auto& cmd:layout)
+            if(cmd.kind==DrawCommand::Kind::RoundedFill && cmd.color==themeFor(0).selection) ++fixedSelection;
+        require(fixedSelection==1,"legacy accent unexpectedly changed the fixed menu selection color");
     });
     test("fire_key_and_players_cycle_both_directions", [] {
         MenuModel menu(MenuCapabilities::uiTest());
@@ -681,9 +676,9 @@ int main() {
         MenuModel menu; Settings s;
         menu.handle(Key::Insert, s);
         require(menu.handle(Key::Enter, s) == MenuAction::None, "Enter triggered a Boolean toggle");
-        select(menu, s, 29);
+        select(menu, s, 28);
         require(menu.handle(Key::Enter, s) == MenuAction::Save, "Save action missing");
-        select(menu, s, 30);
+        select(menu, s, 29);
         require(menu.handle(Key::Enter, s) == MenuAction::Load, "Load action missing");
         require(menu.handle(Key::Down, s) == MenuAction::Changed && menu.selected()==11, "Load did not wrap to Box");
     });
@@ -774,32 +769,33 @@ int main() {
         require(!gate.repeat(Key::Right, start + 10s), "reset allowed repeat");
         require(!gate.repeat(Key::Count, start + 10s), "invalid key repeated");
     });
-    test("rounded_panel_palette_and_disabled_text_colors", [] {
-        MenuModel menu; Settings settings;
+    test("borderless_panel_uses_fixed_palette_and_hides_placeholders", [] {
+        MenuModel menu(MenuCapabilities::espVisuals()); Settings settings;
         require(buildMenuLayout(menu, settings).empty(), "hidden startup rendered graphics");
         menu.handle(Key::Insert, settings);
         const auto layout = buildMenuLayout(menu, settings);
         require(layout.front().kind == DrawCommand::Kind::RoundedFill && layout.front().color == kBackground &&
             layout.front().radius == 16, "rounded translucent background changed");
-        require(layout[1].kind == DrawCommand::Kind::RoundedOutline && layout[1].color == themeFor(0).border &&
-            layout[1].radius == 16 && layout[1].strokeWidth == 3, "rounded border changed");
-        int selected = 0; bool title = false, disabled = false, activeBox = false, activeTheme = false;
+        int selected = 0; bool title = false, activeBox = false, outerBorder = false;
         for (const auto& command : layout) {
             if (command.kind == DrawCommand::Kind::RoundedFill && command.color == themeFor(0).selection) ++selected;
+            if (command.kind == DrawCommand::Kind::RoundedOutline && command.x==40.0f && command.y==34.0f &&
+                command.width==376.0f) outerBorder=true;
             if (command.kind != DrawCommand::Kind::Text) continue;
             title |= command.text == "FLUX" && command.color == kWhite;
-            disabled |= command.text == "Fire Key" && command.color == kDisabledText;
             activeBox |= command.text == "Box" && command.color == kWhite;
-            activeTheme |= command.text == "Theme" && command.color == kWhite;
-            if (command.text == "180") require(command.x+3*kGlyphWidth==392, "value alignment changed");
+            require(command.text!="Theme" && command.text!="Aimbot" && command.text!="Tools",
+                    "retired or empty production section rendered");
+            require(command.color!=kDisabledText,"disabled placeholder text rendered");
         }
-        require(selected == 1 && title && disabled && activeBox && activeTheme,
-            "selection or availability rendering incorrect");
+        require(selected == 1 && title && activeBox && !outerBorder,
+            "borderless fixed-palette production rendering incorrect");
         for (int color=0; color<=kMaxAccent; ++color) {
             settings.accentColor = color;
-            const auto themed = buildMenuLayout(menu, settings);
-            require(themed[1].color == themeFor(color).border && themed.front().color == kBackground,
-                "theme changed rounded background or border incorrectly");
+            const auto fixed = buildMenuLayout(menu, settings);
+            for(const auto& command:fixed)
+                require(!(command.kind==DrawCommand::Kind::RoundedOutline && command.x==40.0f && command.y==34.0f &&
+                          command.width==376.0f),"legacy accent restored the outer border");
         }
     });
     test("current_header_without_branding", [] {
@@ -836,7 +832,7 @@ int main() {
         legacy.accentColor=4;
         Settings roundtrip;
         require(deserialize(serialize(legacy),roundtrip,error) && roundtrip==legacy,"accent not persisted");
-        require(formatValue(menuRows()[28],roundtrip)=="PURPLE","color setting not labeled");
+        for(const auto& row:menuRows()) require(row.label!="Theme","legacy accent leaked back into menu");
         Settings unchanged=roundtrip;
         require(!deserialize("{\"schema_version\":1,\"accent_color\":7}",roundtrip,error),"invalid accent accepted");
         require(roundtrip==unchanged,"invalid accent modified existing settings");
@@ -883,18 +879,11 @@ int main() {
         const auto navMenu = MenuModel{};
         (void)navMenu;
     });
-    test("compact_section_gaps_and_save_dot_keep_correct_geometry", [] {
-        MenuModel menu; Settings settings;
+    test("compact_visible_sections_and_save_dot_keep_correct_geometry", [] {
+        MenuModel menu(MenuCapabilities::espVisuals()); Settings settings;
         menu.handle(Key::Insert, settings);
-        const auto& rows = menuRows();
-        for (auto separator : {9U,18U,23U})
-            require(rows[separator].kind == RowKind::Separator && rows[separator+1].kind == RowKind::Heading,
-                "missing section separator");
-        for (auto heading : {0U,10U,19U,24U})
-            require(rows[heading].kind == RowKind::Heading && rows[heading+1].kind != RowKind::Separator,
-                "unexpected blank after heading");
         constexpr float menuX=40.0f, menuY=34.0f, header=68.0f, rowH=24.0f, gapH=12.0f, footer=26.0f;
-        constexpr float menuHeight=header+26.0f*rowH+3.0f*gapH+footer;
+        constexpr float menuHeight=header+11.0f*rowH+gapH+footer;
         auto textAt=[&](const std::vector<DrawCommand>& layout, std::string_view value)->float {
             for (const auto& cmd : layout)
                 if (cmd.kind==DrawCommand::Kind::Text && cmd.text==value) return cmd.y;
@@ -902,10 +891,14 @@ int main() {
         };
         const auto checkDot = [&](bool saved, Color expected, Color forbidden) {
             const auto layout = buildMenuLayout(menu, settings, saved);
-            const float saveTop = menuY+header+24.0f*rowH+3.0f*gapH;
-            int dots=0;
+            const float saveTop = menuY+header+9.0f*rowH+gapH;
+            int dots=0;bool panel=false;bool outerBorder=false;
             for (const auto& cmd : layout) {
                 require(cmd.color != forbidden, "wrong save-dot state rendered");
+                if(cmd.kind==DrawCommand::Kind::RoundedFill && cmd.x==menuX && cmd.y==menuY &&
+                   cmd.width==376.0f && cmd.height==menuHeight) panel=true;
+                if(cmd.kind==DrawCommand::Kind::RoundedOutline && cmd.x==menuX && cmd.y==menuY &&
+                   cmd.width==376.0f) outerBorder=true;
                 if (cmd.color == expected) {
                     ++dots;
                     require(cmd.kind == DrawCommand::Kind::RoundedFill && cmd.radius == 5.0f,
@@ -916,21 +909,15 @@ int main() {
                         "save dot vertical placement changed");
                 }
             }
-            require(dots==1, "save dot geometry changed");
-            require(textAt(layout,"Aimbot")==menuY+header+2.0f, "Aimbot position changed");
-            require(textAt(layout,"Load")==menuY+header+25.0f*rowH+3.0f*gapH+2.0f,
-                "Load must follow compact section gaps");
-            require(textAt(layout,"ESP")-textAt(layout,"Smoothing")==rowH+gapH,
-                "Aimbot / ESP gap is not compact");
-            require(textAt(layout,"Tools")-textAt(layout,"Players")==rowH+gapH,
-                "ESP / Tools gap is not compact");
-            require(textAt(layout,"Misc")-textAt(layout,"Resolver")==rowH+gapH,
-                "Tools / Misc gap is not compact");
-            bool foundPanel=false;
-            for (const auto& cmd : layout)
-                if (cmd.kind==DrawCommand::Kind::RoundedOutline && cmd.x==menuX && cmd.y==menuY
-                    && cmd.height==menuHeight && cmd.width==376.0f) foundPanel=true;
-            require(foundPanel,"menu height does not match compact spacing");
+            require(dots==1 && panel && !outerBorder, "compact borderless panel geometry changed");
+            require(textAt(layout,"ESP")==menuY+header+2.0f, "ESP must be first visible section");
+            require(textAt(layout,"Misc")-textAt(layout,"Players")==rowH+gapH,
+                "ESP / Misc gap is not compact");
+            require(textAt(layout,"Load")==menuY+header+10.0f*rowH+gapH+2.0f,
+                "Load must follow compact visible rows");
+            for(auto hidden:{"Aimbot","Tools","Theme"})
+                for(const auto& cmd:layout)
+                    require(cmd.kind!=DrawCommand::Kind::Text || cmd.text!=hidden,"hidden section rendered");
         };
         checkDot(false, kUnsavedDot, kSavedDot);
         checkDot(true, kSavedDot, kUnsavedDot);
@@ -1009,7 +996,7 @@ int main() {
         constexpr float rightEdge = 40.0f + 376.0f;
         bool sawPanel = false, sawValue = false;
         for (const auto& command : layout) {
-            if (command.kind == DrawCommand::Kind::RoundedOutline && command.x == 40.0f && command.y == 34.0f)
+            if (command.kind == DrawCommand::Kind::RoundedFill && command.x == 40.0f && command.y == 34.0f)
                 sawPanel |= command.width == 376.0f;
             if (command.kind != DrawCommand::Kind::Text) continue;
             if (command.text == "MIDMOUSE") sawValue = true;
@@ -1018,10 +1005,18 @@ int main() {
         }
         require(sawPanel && sawValue, "slim menu or Fire Key value missing");
     });
-    test("range_label_is_present_legible_and_aligned_with_value", [] {
-        MenuModel menu; Settings settings;
-        menu.handle(Key::Insert,settings);
-        const auto layout=buildMenuLayout(menu,settings);
+    test("range_is_hidden_in_production_but_preserved_for_ui_test", [] {
+        Settings settings;
+        MenuModel production(MenuCapabilities::espVisuals());
+        production.handle(Key::Insert,settings);
+        const auto shipping=buildMenuLayout(production,settings);
+        for(const auto& cmd:shipping)
+            if(cmd.kind==DrawCommand::Kind::Text)
+                require(cmd.text!="Range" && cmd.text!="1000","unfinished Range rendered in production");
+
+        MenuModel uiTest(MenuCapabilities::uiTest());
+        uiTest.handle(Key::Insert,settings);
+        const auto layout=buildMenuLayout(uiTest,settings);
         const DrawCommand* label=nullptr;
         const DrawCommand* value=nullptr;
         for (const auto& cmd : layout) {
@@ -1029,11 +1024,11 @@ int main() {
             if (cmd.text=="Range") label=&cmd;
             if (cmd.text=="1000") value=&cmd;
         }
-        require(label && value,"Range label or value is missing");
+        require(label && value,"Range plumbing missing from UI-test mode");
         require(label->y==value->y,"Range label and value have different baselines");
         require(menuRows()[18].indent==1,"Range indentation must match the other ESP options");
         require(label->x < value->x - 100.0f,"Range label overlaps value column");
-        require(label->color==kDisabledText,"Range must remain visibly disabled");
+        require(label->color==kWhite,"enabled UI-test Range is not active color");
         require(std::string(kMenuVersion)=="v0.2.32","DLL menu release label stale");
     });
     test("new_menu_settings_preserve_old_schema_and_reject_conflicts", [] {
