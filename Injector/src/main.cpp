@@ -24,6 +24,7 @@ constexpr wchar_t kVersion[] = L"v0.2.59.1";
 constexpr int kClientW = 398;
 constexpr int kClientH = 383;
 constexpr UINT_PTR kStatusTimer = 1;
+constexpr int kLogoResourceId = 102;
 
 constexpr COLORREF kSurface = RGB(13, 13, 15);
 constexpr COLORREF kText = RGB(238, 238, 241);
@@ -39,14 +40,13 @@ std::mutex gStatusLock;
 std::wstring gStatus = L"Waiting for Counter-Strike 2...";
 std::wstring gDisplayedStatus;
 
-HFONT gFluxFont = nullptr;
-HFONT gInjectorFont = nullptr;
 HFONT gStatusFont = nullptr;
 HFONT gFooterFont = nullptr;
-HFONT gBinaryFont = nullptr;
 
 HBRUSH gSurfaceBrush = nullptr;
 HICON gAppIcon = nullptr;
+IStream* gLogoStream = nullptr;
+Gdiplus::Bitmap* gLogoBitmap = nullptr;
 
 enum class DisplayState {
     Waiting,
@@ -134,169 +134,77 @@ void drawText(
     SelectObject(dc, oldFont);
 }
 
-void drawSyringeArtwork(HDC dc) {
+bool loadEmbeddedLogo(HINSTANCE instance) {
+    HRSRC resource = FindResourceW(
+        instance,
+        MAKEINTRESOURCEW(kLogoResourceId),
+        RT_RCDATA);
+
+    if (!resource)
+        return false;
+
+    HGLOBAL loaded = LoadResource(instance, resource);
+    const DWORD size = SizeofResource(instance, resource);
+    const void* bytes = loaded ? LockResource(loaded) : nullptr;
+
+    if (!bytes || size == 0)
+        return false;
+
+    HGLOBAL copy = GlobalAlloc(GMEM_MOVEABLE, size);
+    if (!copy)
+        return false;
+
+    void* destination = GlobalLock(copy);
+    if (!destination) {
+        GlobalFree(copy);
+        return false;
+    }
+
+    CopyMemory(destination, bytes, size);
+    GlobalUnlock(copy);
+
+    IStream* stream = nullptr;
+    if (FAILED(CreateStreamOnHGlobal(copy, TRUE, &stream))) {
+        GlobalFree(copy);
+        return false;
+    }
+
+    auto* bitmap = Gdiplus::Bitmap::FromStream(stream, FALSE);
+    if (!bitmap || bitmap->GetLastStatus() != Gdiplus::Ok) {
+        delete bitmap;
+        stream->Release();
+        return false;
+    }
+
+    gLogoStream = stream;
+    gLogoBitmap = bitmap;
+    return true;
+}
+
+void drawApprovedLogo(HDC dc, const RECT& bounds) {
+    if (!gLogoBitmap)
+        return;
+
     Gdiplus::Graphics graphics(dc);
-    graphics.SetSmoothingMode(Gdiplus::SmoothingModeAntiAlias);
+    graphics.SetCompositingMode(Gdiplus::CompositingModeSourceOver);
+    graphics.SetCompositingQuality(Gdiplus::CompositingQualityHighQuality);
     graphics.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
     graphics.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHighQuality);
 
-    const Gdiplus::Color silverLight(255, 242, 242, 244);
-    const Gdiplus::Color silverMid(255, 174, 177, 183);
-    const Gdiplus::Color silverDark(255, 66, 68, 73);
-    const Gdiplus::Color black(255, 7, 7, 9);
-    const Gdiplus::Color red(255, 232, 47, 57);
+    constexpr int drawWidth = 270;
+    constexpr int drawHeight = 294;
+    constexpr int drawTop = 8;
 
-    // Plunger cap.
-    {
-        Gdiplus::Rect cap(165, 24, 68, 13);
-        Gdiplus::LinearGradientBrush brush(
-            cap,
-            silverLight,
-            silverDark,
-            Gdiplus::LinearGradientModeVertical);
+    const int drawLeft =
+        (bounds.right - bounds.left - drawWidth) / 2;
 
-        Gdiplus::Pen edge(Gdiplus::Color(255, 25, 25, 29), 1.5f);
-        graphics.FillRectangle(&brush, cap);
-        graphics.DrawRectangle(&edge, cap);
-    }
-
-    // Red plunger accent.
-    {
-        Gdiplus::SolidBrush accent(red);
-        graphics.FillRectangle(&accent, 177, 37, 44, 7);
-    }
-
-    // Twin plunger rails.
-    {
-        Gdiplus::Pen light(silverLight, 5.0f);
-        Gdiplus::Pen shadow(silverDark, 1.0f);
-        graphics.DrawLine(&light, 184, 43, 184, 67);
-        graphics.DrawLine(&light, 214, 43, 214, 67);
-        graphics.DrawLine(&shadow, 187, 43, 187, 67);
-        graphics.DrawLine(&shadow, 217, 43, 217, 67);
-    }
-
-    // Upper barrel flange.
-    {
-        Gdiplus::Rect flange(158, 62, 82, 17);
-        Gdiplus::LinearGradientBrush brush(
-            flange,
-            silverLight,
-            silverDark,
-            Gdiplus::LinearGradientModeVertical);
-
-        Gdiplus::Pen edge(Gdiplus::Color(255, 25, 25, 29), 1.5f);
-        graphics.FillRectangle(&brush, flange);
-        graphics.DrawRectangle(&edge, flange);
-    }
-
-    // Main barrel.
-    {
-        Gdiplus::Rect barrel(169, 76, 60, 108);
-        Gdiplus::SolidBrush inside(black);
-        Gdiplus::Pen silver(silverLight, 5.0f);
-        Gdiplus::Pen edge(Gdiplus::Color(255, 25, 25, 29), 1.5f);
-
-        graphics.FillRectangle(&inside, barrel);
-        graphics.DrawRectangle(&silver, barrel);
-        graphics.DrawRectangle(&edge, Gdiplus::Rect(166, 73, 66, 114));
-    }
-
-    // Binary "payload" inside the barrel.
-    constexpr const wchar_t* rows[] = {
-        L"101",
-        L"010",
-        L"110",
-        L"001",
-        L"101"
-    };
-
-    constexpr COLORREF rowColors[] = {
-        kRed,
-        kText,
-        kRed,
-        kText,
-        kRed
-    };
-
-    for (int i = 0; i < 5; ++i) {
-        RECT row{
-            173,
-            82 + i * 19,
-            226,
-            101 + i * 19
-        };
-
-        drawText(
-            dc,
-            rows[i],
-            row,
-            gBinaryFont,
-            rowColors[i],
-            DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-    }
-
-    // Lower silver hub.
-    {
-        Gdiplus::Rect hub(182, 184, 34, 18);
-        Gdiplus::LinearGradientBrush brush(
-            hub,
-            silverLight,
-            silverDark,
-            Gdiplus::LinearGradientModeVertical);
-
-        Gdiplus::Pen edge(Gdiplus::Color(255, 25, 25, 29), 1.5f);
-        graphics.FillRectangle(&brush, hub);
-        graphics.DrawRectangle(&edge, hub);
-    }
-
-    // Silver needle, intentionally no red tip.
-    {
-        Gdiplus::PointF needle[] = {
-            Gdiplus::PointF(192.0f, 202.0f),
-            Gdiplus::PointF(206.0f, 202.0f),
-            Gdiplus::PointF(200.0f, 236.0f),
-            Gdiplus::PointF(198.0f, 236.0f)
-        };
-
-        Gdiplus::LinearGradientBrush brush(
-            Gdiplus::Rect(192, 202, 14, 34),
-            silverLight,
-            silverDark,
-            Gdiplus::LinearGradientModeHorizontal);
-
-        Gdiplus::Pen edge(Gdiplus::Color(255, 25, 25, 29), 1.0f);
-        graphics.FillPolygon(&brush, needle, 4);
-        graphics.DrawPolygon(&edge, needle, 4);
-    }
-
-    // FLUX / Injector wordmark.
-    RECT fluRect{104, 226, 253, 278};
-    drawText(
-        dc,
-        L"FLU",
-        fluRect,
-        gFluxFont,
-        kText,
-        DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
-
-    RECT xRect{250, 226, 300, 278};
-    drawText(
-        dc,
-        L"X",
-        xRect,
-        gFluxFont,
-        kRed,
-        DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-
-    RECT injectorRect{118, 271, 280, 299};
-    drawText(
-        dc,
-        L"Injector",
-        injectorRect,
-        gInjectorFont,
-        kRed,
-        DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    graphics.DrawImage(
+        gLogoBitmap,
+        Gdiplus::Rect(
+            drawLeft,
+            drawTop,
+            drawWidth,
+            drawHeight));
 }
 
 HICON createSyringeIcon() {
@@ -359,7 +267,7 @@ void paint(HWND hwnd, HDC paintDc) {
 
     FillRect(dc, &bounds, gSurfaceBrush);
 
-    drawSyringeArtwork(dc);
+    drawApprovedLogo(dc, bounds);
 
     const DisplayState state =
         displayStateFor(gDisplayedStatus);
@@ -505,32 +413,6 @@ int WINAPI wWinMain(
         return 2;
     }
 
-    gFluxFont = CreateFontW(
-        -43, 0, 0, 0,
-        FW_BOLD,
-        TRUE,
-        FALSE,
-        FALSE,
-        DEFAULT_CHARSET,
-        OUT_DEFAULT_PRECIS,
-        CLIP_DEFAULT_PRECIS,
-        CLEARTYPE_QUALITY,
-        DEFAULT_PITCH | FF_SWISS,
-        L"Segoe UI Variable Display");
-
-    gInjectorFont = CreateFontW(
-        -22, 0, 0, 0,
-        FW_BOLD,
-        TRUE,
-        FALSE,
-        FALSE,
-        DEFAULT_CHARSET,
-        OUT_DEFAULT_PRECIS,
-        CLIP_DEFAULT_PRECIS,
-        CLEARTYPE_QUALITY,
-        DEFAULT_PITCH | FF_SWISS,
-        L"Segoe UI Variable Display");
-
     gStatusFont = CreateFontW(
         -16, 0, 0, 0,
         FW_NORMAL,
@@ -557,20 +439,17 @@ int WINAPI wWinMain(
         DEFAULT_PITCH | FF_SWISS,
         L"Segoe UI Variable Text");
 
-    gBinaryFont = CreateFontW(
-        -17, 0, 0, 0,
-        FW_BOLD,
-        FALSE,
-        FALSE,
-        FALSE,
-        DEFAULT_CHARSET,
-        OUT_DEFAULT_PRECIS,
-        CLIP_DEFAULT_PRECIS,
-        CLEARTYPE_QUALITY,
-        FIXED_PITCH | FF_MODERN,
-        L"Cascadia Mono");
-
     gSurfaceBrush = CreateSolidBrush(kSurface);
+
+    if (!loadEmbeddedLogo(instance)) {
+        if (gSurfaceBrush)
+            DeleteObject(gSurfaceBrush);
+
+        Gdiplus::GdiplusShutdown(token);
+        CloseHandle(mutex);
+        return 3;
+    }
+
     gAppIcon = createSyringeIcon();
 
     WNDCLASSEXW klass{sizeof(klass)};
@@ -678,8 +557,8 @@ int WINAPI wWinMain(
     const auto directory =
         appDirectory();
 
-    gWorker = std::thread([directory] {
-        injector::runAutoInject(
+    gWorker = std::thread([directory, hwnd] {
+        const auto reason = injector::runAutoInject(
             gShutdown,
             directory,
             [](const std::wstring& text) {
@@ -688,6 +567,9 @@ int WINAPI wWinMain(
 
                 gStatus = text;
             });
+
+        if (reason == injector::AutoInjectExitReason::GameExited)
+            PostMessageW(hwnd, WM_CLOSE, 0, 0);
     });
 
     ShowWindow(hwnd, show);
@@ -713,26 +595,25 @@ int WINAPI wWinMain(
     if (gShutdown)
         CloseHandle(gShutdown);
 
-    if (gFluxFont)
-        DeleteObject(gFluxFont);
-
-    if (gInjectorFont)
-        DeleteObject(gInjectorFont);
-
     if (gStatusFont)
         DeleteObject(gStatusFont);
 
     if (gFooterFont)
         DeleteObject(gFooterFont);
 
-    if (gBinaryFont)
-        DeleteObject(gBinaryFont);
-
     if (gSurfaceBrush)
         DeleteObject(gSurfaceBrush);
 
     if (gAppIcon)
         DestroyIcon(gAppIcon);
+
+    delete gLogoBitmap;
+    gLogoBitmap = nullptr;
+
+    if (gLogoStream) {
+        gLogoStream->Release();
+        gLogoStream = nullptr;
+    }
 
     Gdiplus::GdiplusShutdown(token);
     CloseHandle(mutex);
