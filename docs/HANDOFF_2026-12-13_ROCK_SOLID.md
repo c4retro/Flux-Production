@@ -149,3 +149,20 @@ Windows runtime changes still require a normal Visual Studio build and private o
 Private, insecure, offline/LAN research and play with consenting participants only.
 
 No anti-cheat bypass, evasion, concealment, anti-detection, or public-matchmaking support.
+
+
+## Final source-hygiene verification
+
+The deep repository audit completed after the owner-approved runtime test.
+
+Final cleanup verification:
+
+- default branch fast-forwarded cleanly from the older production line with no divergent commits
+- runtime feature source remained unchanged from the owner-tested checkpoint during repository cleanup
+- tracked `offsets.json` was verified semantically identical to the owner-supplied/tested profile for source build `14201` / Steam build `27215354`
+- project-layout audit passed
+- repository-hygiene/provenance audit passed
+- owner-approved UI source lock passed
+- authoritative packaging no longer checks out a hard-pinned historical commit
+
+This handoff, `README.md`, `RETURN_TO_CHATGPT.md`, `AGENTS.md`, the project notebook, and the current packaging workflow are now aligned on the same source/recovery rules.
