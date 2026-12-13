@@ -429,6 +429,13 @@ Runtime test checklist:
 - Dialog palette fixed to the retired-Theme neutral white/gray FLUX palette.
 - Runtime/build regression pending.
 
+### Injector lifecycle refinement
+- Desired behavior: when the tracked `cs2.exe` process exits, the FLUX Injector should close automatically.
+- Reason: the injector is easy to leave open after a play session.
+- Scope: lifecycle/UX only; do not change injection behavior, offset flow, or runtime feature logic.
+- Keep existing fixed-size injector behavior and status model intact.
+- Implementation should monitor the already-tracked CS2 process handle/PID and exit the injector cleanly when that process terminates.
+
 ## Notes
 
 Add anything here freely. This file is intentionally allowed to be messy while ideas are forming. Promote only tested, stable facts into the dated production handoff.
