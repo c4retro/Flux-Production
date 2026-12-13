@@ -120,6 +120,6 @@
     <ClInclude Include="..\Shared\Interfaces\IntegrationApi.h" />
   </ItemGroup>
   <Target Name="CopyInitialOffsetProfile" AfterTargets="Build">
-    <Copy SourceFiles="$(FluxRoot)offsets.json" DestinationFiles="$(OutDir)offsets.json" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(FluxRoot)offsets.json" DestinationFiles="$(OutDir)offsets.json" />
   </Target>
 </Project>
