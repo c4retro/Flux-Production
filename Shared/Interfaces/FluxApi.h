@@ -35,6 +35,7 @@ struct FluxStateV1 {
     FluxSettingsV1 settings;
     char status[256];  // UTF-8; copy owned by the caller, not a DLL allocation.
     std::uint32_t bunny_hop; // Additive v0.2.47 extension; preserve older members and offsets.
+    std::uint32_t skittles;  // Additive world-material visual toggle.
 };
 // All functions for a handle run on its creating thread, with no concurrent
 // calls. No allocation crosses the boundary. Shutdown exactly once, then
