@@ -30,6 +30,7 @@ struct Settings {
     bool weapon = false;
     bool walkBot = false; // Legacy config field, no longer shown on menu.
     bool bunnyHop = false; // Experimental: Space scan-code pulse on observed landing; no wheel binding.
+    bool skittles = false; // Static muted world-material rainbow tint; players/UI excluded.
     bool resolver = false;
     bool antiAim = false;
     bool radar = false;
