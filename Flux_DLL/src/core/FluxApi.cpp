@@ -161,6 +161,7 @@ FluxResult FLUX_CALL attachGraphics(
 }
 FluxResult FLUX_CALL detachGraphics(FluxHandle handle) noexcept {
     return withSession(handle, [](Session& s) {
+        s.skittles.reset();
         s.renderer.reset();
         s.log.write("graphics detached");
         return FluxResult::Ok;
@@ -251,6 +252,7 @@ FluxResult FLUX_CALL keyDown(FluxHandle handle, FluxKey key) noexcept {
                 }
             }
             s.layoutValid=false;
+            s.skittles.tick(s.settings.skittles, s.log);
             return FluxResult::Ok;
         }
         const auto action = s.menu.handle(k, s.settings);
@@ -281,6 +283,7 @@ FluxResult FLUX_CALL keyDown(FluxHandle handle, FluxKey key) noexcept {
         case flux::MenuAction::None:
             return FluxResult::Ok;
         }
+        s.skittles.tick(s.settings.skittles, s.log);
         s.log.write(s.status);
         return FluxResult::Ok;
     });
