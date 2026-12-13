@@ -212,11 +212,11 @@ FluxResult FLUX_CALL keyDown(FluxHandle handle, FluxKey key) noexcept {
                         } else {
                             flux::ConfigStore target(s.profilePath(s.profileName));
                             if (target.save(s.settings, why)) {
-                            ++s.saves;
-                            s.saveState.markPersisted(s.settings);
-                            s.persistedProfileName = s.profileName;
-                            s.status = "Saved profile: " + s.profileName;
-                            s.dialog = Session::Dialog::None;
+                                ++s.saves;
+                                s.saveState.markPersisted(s.settings);
+                                s.persistedProfileName = s.profileName;
+                                s.status = "Saved profile: " + s.profileName;
+                                s.dialog = Session::Dialog::None;
                             } else {
                                 s.status = "Save failed: " + why;
                             }
