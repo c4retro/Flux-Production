@@ -938,7 +938,7 @@ int main() {
             require(rows[index].kind == RowKind::Boolean, "No Spread / No Recoil not Boolean rows");
             require(!menu.canSelect(index, settings), "unfinished Aimbot function became selectable");
         }
-        for (int i=0;i<31;++i) menu.handle(Key::Down, settings);
+        for (std::size_t i=0;i<rows.size();++i) menu.handle(Key::Down, settings);
         require(!settings.noSpread && !settings.noRecoil, "menu navigation changed inert Aimbot values");
     });
     test("accent_configuration_backwards_compatible_and_validated", [] {
