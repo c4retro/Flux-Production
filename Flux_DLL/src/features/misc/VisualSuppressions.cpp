@@ -671,7 +671,8 @@ void VisualSuppressions::tick(
 
             if (!smokeAppliedLogged_) {
                 log.write(
-                    "No Smoke active: SmokeVolumeObject scene class hidden");
+                    "No Smoke command queued: runtime visual test must confirm "
+                    "the engine accepted the SmokeVolumeObject class flag");
                 smokeAppliedLogged_ = true;
             }
         }
