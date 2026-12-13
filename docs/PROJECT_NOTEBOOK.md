@@ -470,6 +470,23 @@ Runtime test checklist:
 - Frozen known-good source checkpoint: `checkpoint/2026-12-13-skittles-tuned-tested`, exact tested source commit `8e2262bd745d9e2c66c221a5d5aad57d20cad8d8`.
 - Treat this checkpoint as the recovery baseline for future feature work. New features should be added incrementally and tested against this baseline before promotion.
 
+
+### 2026-12-13 Dedicated menu profile `saves` folder
+- Owner finalized the named menu-profile storage layout: every Save operation writes one JSON file under a dedicated `saves\` folder beside the FLUX binaries.
+- Candidate branch: `fix/profile-saves-folder-2026-12-13`.
+- Example Release layout:
+  - `bin\x64\Release\FluxInjector.exe`
+  - `bin\x64\Release\flux.dll`
+  - `bin\x64\Release\settings.json`
+  - `bin\x64\Release\offsets.json`
+  - `bin\x64\Release\saves\myprofile.json`
+- The `saves` folder is created automatically by the existing atomic config writer on the first named save.
+- Each profile name maps to its own `<name>.json` file. Load and Delete enumerate/use only that same `saves\` directory.
+- No named menu profile is written into the output root.
+- Offset flow, Injector behavior, ESP, Bunny Hop, Skittles, renderer, and menu layout are unchanged.
+- Added unit coverage verifying two differently named profiles create two separate JSON files in `saves\`, that the folder is created automatically, that profiles do not leak into the output root, and that a saved profile loads back correctly.
+- Owner build/runtime validation remains pending.
+
 ## Notes
 
 Add anything here freely. This file is intentionally allowed to be messy while ideas are forming. Promote only tested, stable facts into the dated production handoff.
