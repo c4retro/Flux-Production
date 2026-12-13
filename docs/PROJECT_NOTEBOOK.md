@@ -321,6 +321,14 @@ These are last-phase research features because they may require broader animatio
 
 ## FLUX in-game menu decisions
 
+### Menu input capture
+- Current runtime polls menu/profile keys with `GetAsyncKeyState`; those keys are not consumed, so CS2 can respond to the same keyboard/mouse input while the FLUX menu is open.
+- Observed example: typing `H` while naming/saving a profile also triggered CS2's left-hand weapon binding.
+- Desired behavior: when the FLUX menu or Save/Load dialog is open, FLUX should capture the relevant keyboard and mouse input so gameplay does not react to it.
+- When the menu is closed, FLUX must immediately stop consuming normal gameplay input.
+- Keep only the controls needed to operate/close the menu and the deliberate shutdown shortcut active while input capture is engaged.
+- Implement this as an isolated menu-input change; do not alter the offset system or unrelated runtime features.
+
 - Only show controls for features that are actually implemented and usable.
 - Do not display placeholder rows, inactive future features, or misleading disabled entries for work that has not shipped yet.
 - Remove the outer rounded menu border/outline. Keep the dark panel body and clean spacing without the heavy frame.
@@ -341,10 +349,12 @@ These are last-phase research features because they may require broader animatio
 - Dumper exit code: `0`
 - Snapshot archive generated successfully.
 - This proves the dumper-side max-capture runtime path in Debug x64 for the observed build.
-- **Still pending:** copy only `output\\flux\\offsets.json` to FLUX root, rebuild FLUX, and run the normal private/offline regression.
+- FLUX rebuild and normal private/offline regression subsequently **PASS** per owner report.
 - **Release | x64** remains desirable as the final build-configuration confirmation because the planned test procedure called for Release.
 
 ### 2026-12-13
+- Full FLUX regression after max-capture offsets: **PASS** (owner-reported).
+- Newly observed menu-input issue: while FLUX menu/profile dialog is open, keyboard/mouse input still reaches CS2; add isolated input capture/suppression for menu-open state.
 - Locked the initial FLUX feature set: Aimbot, ESP, Misc, Advanced, Save/Load.
 - Locked target bone UI labels: Head, Neck, Chest, Dick, Leg.
 - Clarified Aim Radius as a smoothing-related radius/zone, distinct from acquisition FOV; Show Radius visualizes it.
