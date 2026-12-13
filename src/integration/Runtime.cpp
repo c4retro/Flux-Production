@@ -258,8 +258,13 @@ struct Runtime {
         }
         input();if(stopping.load())return false;
         FluxStateV1 menu{};menu.struct_size=sizeof(menu);check(api.get_state(session,&menu),"menu visibility");
-        if(!menu.visible && !menu.settings.box && !menu.skittles &&
-           !menu.no_flash && !menu.no_smoke)return false;
+        if(!menu.visible && !menu.settings.box && !menu.skittles) {
+            if(!menu.no_flash && !menu.no_smoke) return false;
+            // Visual suppressions need no backbuffer target. Tick the DLL with
+            // nonzero dimensions and avoid the overlay/context-state path.
+            check(api.render(session,1,1),"visual suppression tick");
+            return false;
+        }
         // Backbuffer and dimensions remain valid until ResizeBuffers or device
         // recreation. Resize hooks explicitly release target + cached dimensions.
         if(!target){
