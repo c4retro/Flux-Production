@@ -6,6 +6,11 @@
 #include <system_error>
 
 namespace flux {
+inline std::filesystem::path profileSaveDirectory(
+    const std::filesystem::path& settingsPath) {
+    return settingsPath.parent_path() / "saves";
+}
+
 // Refuse all user-controlled paths. Only a filename stem previously shown in
 // Load Profile is allowed, and only a regular .json file may be removed.
 inline bool validProfileFilenameStem(std::string_view name) noexcept {
