@@ -378,6 +378,17 @@ These are last-phase research features because they may require broader animatio
 
 ## Menu input cleanup candidate
 
+### 2026-12-13 Release x64 menu-cleanup build
+- Branch: `fix/menu-input-cleanup`
+- Candidate head: `eab8f0b43f62662981bda316a25413f5829dea45`
+- Configuration: **Release | x64**
+- `Flux_DLL`: rebuild succeeded
+- `Injector`: rebuild succeeded
+- Final Visual Studio result: **2 succeeded, 0 failed, 0 skipped**
+- Build time reported by owner: 15.284 seconds
+- Runtime regression remains pending.
+
+
 Branch: `fix/menu-input-cleanup`
 
 Scope:
