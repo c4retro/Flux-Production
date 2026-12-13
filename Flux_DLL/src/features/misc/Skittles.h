@@ -29,6 +29,7 @@ private:
     bool restore(flux::win::Logger* log) noexcept;
 
     void* resourceSystem_ = nullptr;
+    void* getMaterials_ = nullptr;
     void* findParameter_ = nullptr;
     void* updateMaterial_ = nullptr;
 
