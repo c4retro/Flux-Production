@@ -3,8 +3,9 @@
 #include <string_view>
 
 namespace flux {
-// Only Box drives the experimental visualizer in this milestone.
-// All other feature fields are menu/persistence placeholders.
+// Production settings include the owner-tested visual/misc features plus
+// explicitly gated candidates. Unimplemented feature fields remain
+// menu/persistence placeholders until their runtime capability ships.
 struct Settings {
     bool aimbot = false; // Legacy profile key; Aimbot is now a heading, not an interactive toggle.
     bool autoAim = false; // Retained to read pre-0.2.15 profiles.
