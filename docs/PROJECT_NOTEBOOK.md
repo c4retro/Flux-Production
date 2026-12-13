@@ -450,6 +450,28 @@ Runtime test checklist:
 - Treat this UI as locked unless a real runtime defect requires a targeted change.
 - Next major work item: final Cs2Dumper expansion for the full planned feature set.
 
+
+### 2026-12-13 Injector FLUX Lab visual restyle
+- Branch: `style/injector-lab-shell`
+- Base branch: `fix/menu-input-cleanup`
+- Scope is presentation-only. `Injector/src/AutoInject.cpp` remains unchanged from the production checkpoint.
+- Replaced the prior captioned/light-or-dark framed artwork layout with the compact FLUX Lab visual language:
+  - fixed 440 x 244 borderless shell
+  - custom minimize and close controls only
+  - dark-only charcoal/black palette
+  - darker neutral borders
+  - FLUX / Injector / version header treatment
+  - existing `FluxLogo.png` retained as a compact body accent
+  - compact status card with primary UI states: Waiting for CS2 / CS2 Found / Injecting / Ready!
+  - detailed backend status remains visible beneath the primary state
+  - Ready! is green; failure/conflict states are red; normal states remain neutral
+  - `c4retro.com` remains bottom-right
+  - native DWM small-corner request used instead of manual region clipping
+- The backend status strings are mapped for display only; no loader/injection state machine was changed.
+- Existing auto-inject worker lifecycle, one-attempt-per-CS2-session policy, module checks, renderer/frame confirmation, and shutdown behavior remain untouched.
+- Previously requested automatic injector close when the tracked CS2 process exits is still a separate lifecycle refinement and is not implemented by this visual pass.
+- Windows Release x64 build and runtime visual regression are pending.
+
 ## Notes
 
 Add anything here freely. This file is intentionally allowed to be messy while ideas are forming. Promote only tested, stable facts into the dated production handoff.
