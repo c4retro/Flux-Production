@@ -39,6 +39,7 @@ HRESULT STDMETHODCALLTYPE presentHook(IDXGISwapChain*,UINT,UINT);
 HRESULT STDMETHODCALLTYPE present1Hook(IDXGISwapChain1*,UINT,UINT,const DXGI_PRESENT_PARAMETERS*);
 HRESULT STDMETHODCALLTYPE resizeHook(IDXGISwapChain*,UINT,UINT,UINT,DXGI_FORMAT,UINT);
 HRESULT STDMETHODCALLTYPE resize1Hook(IDXGISwapChain3*,UINT,UINT,UINT,DXGI_FORMAT,UINT,const UINT*,IUnknown* const*);
+LRESULT CALLBACK inputWindowProc(HWND,UINT,WPARAM,LPARAM);
 
 void checkHook(MH_STATUS result,const char* operation){if(result!=MH_OK)throw std::runtime_error(std::string(operation)+": "+MH_StatusToString(result));}
 template<class Function> void createHook(void* address,Function hook,Function& original){
@@ -87,6 +88,7 @@ struct Runtime {
     ComPtr<ID3DDeviceContextState> cleanState;ComPtr<ID3D11RenderTargetView> target;
     std::uint32_t targetWidth=0,targetHeight=0;
     flux::KeyGate keys;flux::BunnyHop bunnyHop;bool hadFocus=false;bool hooksInitialized=false;FluxDxgiMethods methods{};
+    std::atomic<bool> captureGameInput{false};HWND inputWindow=nullptr;WNDPROC originalWindowProc=nullptr;bool inputCaptureInstalled=false;
     unsigned deviceLosses=0;
     static flux::win::UniqueHandle event(const wchar_t* name){if(!*name)return {};flux::win::UniqueHandle e(OpenEventW(EVENT_MODIFY_STATE,FALSE,name));if(!e)throw std::runtime_error(flux::win::win32Error("open integration event",GetLastError()));return e;}
     explicit Runtime(const FluxBootstrapV2& r):request(r),bunnyHop(std::filesystem::path(r.settings_path).parent_path()/L"offsets.json"){
@@ -99,6 +101,65 @@ struct Runtime {
     void requestStop() noexcept{if(!stopping.exchange(true))SetEvent(stop.get());}
     void releaseTarget() noexcept{target.Reset();cleanState.Reset();targetWidth=targetHeight=0;}
     void releaseGraphics(){releaseTarget();if(session)check(api.detach_graphics(session),"detach integration graphics");context1.Reset();device1.Reset();context.Reset();device.Reset();chainIdentity=nullptr;}
+    LRESULT windowMessage(HWND window,UINT message,WPARAM wParam,LPARAM lParam) noexcept {
+        const bool keyMessage=message==WM_KEYDOWN||message==WM_KEYUP||message==WM_SYSKEYDOWN||message==WM_SYSKEYUP;
+        // Insert belongs to FLUX even while the menu is closed. Do not let the
+        // game bind react to the same key that opens/closes the menu.
+        if(keyMessage && wParam==VK_INSERT)return 0;
+
+        if(captureGameInput.load(std::memory_order_acquire)) {
+            switch(message) {
+            case WM_INPUT:
+                // WM_INPUT with RIM_INPUT requires DefWindowProc cleanup. Calling
+                // the original game WndProc here would also deliver the raw event.
+                return DefWindowProcW(window,message,wParam,lParam);
+            case WM_KEYDOWN:case WM_KEYUP:case WM_SYSKEYDOWN:case WM_SYSKEYUP:
+            case WM_CHAR:case WM_SYSCHAR:case WM_UNICHAR:
+            case WM_MOUSEMOVE:
+            case WM_LBUTTONDOWN:case WM_LBUTTONUP:case WM_LBUTTONDBLCLK:
+            case WM_RBUTTONDOWN:case WM_RBUTTONUP:case WM_RBUTTONDBLCLK:
+            case WM_MBUTTONDOWN:case WM_MBUTTONUP:case WM_MBUTTONDBLCLK:
+            case WM_XBUTTONDOWN:case WM_XBUTTONUP:case WM_XBUTTONDBLCLK:
+            case WM_MOUSEWHEEL:case WM_MOUSEHWHEEL:
+                return 0;
+            default:
+                break;
+            }
+        }
+        return originalWindowProc
+            ? CallWindowProcW(originalWindowProc,window,message,wParam,lParam)
+            : DefWindowProcW(window,message,wParam,lParam);
+    }
+    void installInputCapture(){
+        if(inputCaptureInstalled)return;
+        inputWindow=reinterpret_cast<HWND>(request.window);
+        if(!IsWindow(inputWindow))throw std::runtime_error("menu input capture window is invalid");
+
+        SetLastError(ERROR_SUCCESS);
+        const auto previous=GetWindowLongPtrW(inputWindow,GWLP_WNDPROC);
+        if(!previous && GetLastError()!=ERROR_SUCCESS)
+            throw std::runtime_error(flux::win::win32Error("read game window procedure",GetLastError()));
+        originalWindowProc=reinterpret_cast<WNDPROC>(previous);
+
+        SetLastError(ERROR_SUCCESS);
+        const auto replaced=SetWindowLongPtrW(inputWindow,GWLP_WNDPROC,reinterpret_cast<LONG_PTR>(&inputWindowProc));
+        if(!replaced && GetLastError()!=ERROR_SUCCESS) {
+            originalWindowProc=nullptr;inputWindow=nullptr;
+            throw std::runtime_error(flux::win::win32Error("install menu input capture",GetLastError()));
+        }
+        inputCaptureInstalled=true;
+        log.write("menu input capture installed; gameplay input is consumed only while menu is visible");
+    }
+    void restoreInputCapture() noexcept {
+        captureGameInput.store(false,std::memory_order_release);
+        if(!inputCaptureInstalled||!inputWindow||!originalWindowProc)return;
+        const auto ours=reinterpret_cast<LONG_PTR>(&inputWindowProc);
+        SetLastError(ERROR_SUCCESS);
+        const auto currentProc=GetWindowLongPtrW(inputWindow,GWLP_WNDPROC);
+        if(currentProc==ours)
+            SetWindowLongPtrW(inputWindow,GWLP_WNDPROC,reinterpret_cast<LONG_PTR>(originalWindowProc));
+        inputCaptureInstalled=false;inputWindow=nullptr;originalWindowProc=nullptr;
+    }
     void input(){
         const HWND window=reinterpret_cast<HWND>(request.window);const bool focused=GetForegroundWindow()==window;
         // Do not poll VK_END: NumPad 1 sends VK_END when Num Lock is off.
@@ -117,7 +178,7 @@ struct Runtime {
         const auto down=[](int vk){return (GetAsyncKeyState(vk)&0x8000)!=0;};
         const auto navigationDown=[&](std::size_t i){return down(codes[i])||(numpad[i]!=0&&down(numpad[i]));};
         const auto quitChord=[&]{return flux::shutdownShortcutActive(down(VK_CONTROL),down(VK_SHIFT),down(VK_F12));};
-        if(!focused){bunnyHop.reset();keys.reset();hadFocus=false;return;}
+        if(!focused){captureGameInput.store(false,std::memory_order_release);bunnyHop.reset();keys.reset();hadFocus=false;return;}
         if(!hadFocus){
             keys.reset();
             for(std::size_t i=0;i<codes.size();++i)if(navigationDown(i))keys.prime(static_cast<flux::Key>(i));
@@ -125,6 +186,8 @@ struct Runtime {
             if(quitChord())keys.prime(flux::Key::End);
             for(std::size_t i=0;i<modalCodes.size();++i)
                 if(down(modalCodes[i]))keys.prime(static_cast<flux::Key>(static_cast<std::size_t>(flux::Key::Escape)+i));
+            FluxStateV1 focusState{};focusState.struct_size=sizeof(focusState);check(api.get_state(session,&focusState),"focus input state");
+            captureGameInput.store(focusState.visible!=0,std::memory_order_release);
             bunnyHop.reset();hadFocus=true;return;
         }
         for(std::size_t i=0;i<codes.size();++i){
@@ -159,7 +222,8 @@ struct Runtime {
                 if(result!=FluxResult::IoError)check(result,"profile input");}
         }
         FluxStateV1 state{};state.struct_size=sizeof(state);check(api.get_state(session,&state),"shutdown state");
-        if(state.shutdown_requested) {bunnyHop.reset();requestStop();return;}
+        captureGameInput.store(state.visible!=0,std::memory_order_release);
+        if(state.shutdown_requested) {captureGameInput.store(false,std::memory_order_release);bunnyHop.reset();requestStop();return;}
         bunnyHop.tick(state.bunny_hop!=0,focused,state.visible!=0,down(VK_SPACE),GetTickCount64(),log);
     }
     bool draw(IDXGISwapChain* chain){
@@ -184,6 +248,7 @@ struct Runtime {
                 const FluxInitV1 init{sizeof(init),request.settings_path,nullptr};
                 check(api.initialize(&init,&session),"initialize game menu");
                 renderThread=GetCurrentThreadId();
+                installInputCapture();
             }
             check(api.attach_graphics(session,device.Get(),context.Get()),"attach game renderer");
             chainIdentity=chain;
@@ -300,12 +365,18 @@ struct Runtime {
             // prologue may not have incremented calls yet. Pinning the DLL and
             // retaining trampolines also protects that late return path.
         }
+        restoreInputCapture();
         {std::lock_guard lock(renderMutex);releaseTarget();if(session){FluxReleaseQuiescentSession(session);session=nullptr;}context1.Reset();device1.Reset();context.Reset();device.Reset();}
         log.write("integration stopped: hooks disabled and menu/GPU resources released; DLL/trampolines remain pinned until process exit");
         if(stoppedEvent)SetEvent(stoppedEvent.get());
         rendererEvent.reset();frameEvent.reset();stoppedEvent.reset();failedEvent.reset();stop.reset();worker.reset();log.close();return 0;
     }
 };
+LRESULT CALLBACK inputWindowProc(HWND window,UINT message,WPARAM wParam,LPARAM lParam){
+    if(auto* r=current.load(std::memory_order_acquire))
+        return r->windowMessage(window,message,wParam,lParam);
+    return DefWindowProcW(window,message,wParam,lParam);
+}
 struct CallScope{Runtime* r;explicit CallScope(Runtime* value):r(value){if(r)++r->calls;}~CallScope(){if(r)--r->calls;}};
 struct PresentScope{bool outer;PresentScope():outer(!inPresent){if(outer)inPresent=true;}~PresentScope(){if(outer)inPresent=false;}};
 template<class Chain> bool before(Runtime* r,Chain* chain,UINT flags,bool outer){if(r&&outer&&!(flags&DXGI_PRESENT_TEST))try{return r->draw(chain);}catch(const std::exception& e){r->fail(e.what());}catch(...){r->fail("unknown menu callback error");}return false;}
