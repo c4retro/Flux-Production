@@ -6,10 +6,21 @@
 #include <system_error>
 
 namespace flux {
-// Refuse all user-controlled paths. Only a filename stem previously shown in
-// Load Profile is allowed, and only a regular .json file may be removed.
+inline bool reservedProfileFilenameStem(std::string_view name) noexcept {
+    auto equalsInsensitive = [](std::string_view left, std::string_view right) noexcept {
+        if (left.size() != right.size()) return false;
+        for (std::size_t i = 0; i < left.size(); ++i)
+            if (lowercaseAscii(left[i]) != lowercaseAscii(right[i])) return false;
+        return true;
+    };
+    return equalsInsensitive(name, "settings") || equalsInsensitive(name, "offsets");
+}
+
+// Named menu profiles live beside the DLL/Injector, so reserved production
+// JSON filenames must never be accepted as profile names.
 inline bool validProfileFilenameStem(std::string_view name) noexcept {
-    if (name.empty() || name.size() > kMaxProfileNameLength) return false;
+    if (name.empty() || name.size() > kMaxProfileNameLength ||
+        reservedProfileFilenameStem(name)) return false;
     for (const char c : name) {
         const bool valid = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
             || (c >= '0' && c <= '9') || c == ' ' || c == '_' || c == '-';
