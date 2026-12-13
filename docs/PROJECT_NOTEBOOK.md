@@ -450,6 +450,17 @@ Runtime test checklist:
 - Treat this UI as locked unless a real runtime defect requires a targeted change.
 - Next major work item: final Cs2Dumper expansion for the full planned feature set.
 
+### 2026-12-13 Combined-source owner runtime test and Skittles follow-up
+- Owner built the verified current Cs2Dumper, FLUX DLL, and Injector sources successfully.
+- Owner reported the combined runtime as otherwise perfect: current Injector/UI source was correct, ESP adjustments behaved correctly, and the current FLUX baseline remained stable.
+- Skittles was functional but appeared lighter than the owner's remembered historical look and was observed to cost approximately 20 FPS.
+- Supplied Injector evidence confirmed the guarded current `flux.dll` load, file fingerprint match, DX11 renderer readiness, first menu frame, and clean Injector shutdown with the CS2 session.
+- Supplied core profile and max-capture snapshot both identify source build `14201` / Steam build `27215354`.
+- Snapshot archive integrity was checked successfully. Manifest reports 163 loaded/hashed modules, 1,046 schema classes, 8,625 typed schema fields, 111 interfaces, and 33 focused offset candidates. The manifest explicitly records `offset_flow_unchanged=true`, `read_only=true`, and candidate-only focused catalogs.
+- Follow-up branch `fix/skittles-dark-performance-2026-12-13` starts from exact tested combined-source commit `164c499932c19dfae60cccffa6d8c0fd123c0927`.
+- Skittles follow-up changes are intentionally isolated: darken the static seven-hue world palette and stop unconditional two-second full material-table rescans. Material count is polled at a lower frequency and a full reapply is triggered only after the material table changes and settles; failed applies retry slowly.
+- Build/runtime validation of this Skittles follow-up is pending owner test. Do not promote it to the recovery checkpoint until that test passes.
+
 ## Notes
 
 Add anything here freely. This file is intentionally allowed to be messy while ideas are forming. Promote only tested, stable facts into the dated production handoff.
