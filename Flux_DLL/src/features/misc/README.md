@@ -2,28 +2,16 @@
 
 ## Bunny Hop
 
-`BunnyHop.cpp` / `BunnyHop.h` own Bunny Hop runtime behavior.
+`BunnyHop.cpp` and `BunnyHop.h` own the production Bunny Hop runtime.
 
-The feature no longer embeds build-specific offsets or the November 2026 fixed
-fingerprint gate. It loads the generated `offsets.json` profile and requires an
-Exact build match through the shared Steam build + client.dll / engine2.dll
-fingerprint comparison.
+The feature uses the generated `offsets.json` profile and the shared exact Steam-build/module-fingerprint compatibility gate. Build-specific addresses must not be embedded directly in Bunny Hop code.
 
-Generated definitions used by Bunny Hop:
+Runtime checks preserve the established pawn identity, health/life-state, and ground-state validation before the existing Space-key behavior is emitted.
 
-- `dwLocalPlayerPawn`
-- `dwLocalPlayerController`
-- `dwEntityList`
-- `CCSPlayerController.m_hPlayerPawn`
-- `C_BaseEntity.m_iHealth`
-- `C_BaseEntity.m_lifeState`
-- `C_BaseEntity.m_fFlags`
-
-`FL_ONGROUND = 1` remains a semantic flag bit, not an offset. The feature still
-requires consistent direct/indexed pawn identity, plausible health/life state and
-fresh ground samples before emitting the existing Space release/press behavior.
+The December 12, 2026 production checkpoint is owner-tested and reported working without observed stutter.
 
 ## Configuration
 
-Save and Load use the real ConfigStore through the DLL core. Their status is logged;
-no separate preview application is part of this project.
+Save/Load behavior remains handled through the production configuration path. There is no separate preview or research application in the production solution.
+
+Project scope remains private, non-VAC LAN/practice testing only.
