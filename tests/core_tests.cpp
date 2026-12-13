@@ -174,18 +174,46 @@ int main() {
         for(auto label:{"X-Ray","Glow","Range"})
             require(!menu.canSelect(indexOf(label),settings),"unfinished ESP visual row is enabled");
     });
-    test("esp_visual_helpers_keep_labels_and_bars_bounded", [] {
+    test("esp_visual_helpers_keep_labels_bars_and_weapon_icons_bounded", [] {
         require(features::weaponName(7)=="AK-47","AK-47 item definition mapping changed");
         require(features::weaponName(60)=="M4A1-S","M4A1-S item definition mapping changed");
         require(features::weaponName(65535)=="UNKNOWN","unknown weapon must fail closed");
         require(features::healthBarColor(100).g==255 && features::healthBarColor(0).r==255,
                 "health gradient endpoints changed");
+
+        require(features::espBarThickness(36.0f)<features::espBarThickness(180.0f),
+                "distant ESP bars must be thinner");
+        require(features::espNameScale(36.0f)<features::espNameScale(180.0f),
+                "distant player names must shrink");
+        require(features::espWeaponScale(36.0f)<features::espWeaponScale(180.0f),
+                "distant weapon labels must shrink");
+        require(features::espNameScale(8.0f)>=0.66f,
+                "far player names became unreadably small");
+        require(features::espWeaponScale(8.0f)>=0.58f,
+                "far weapon labels became unreadably small");
+
         std::vector<DrawCommand> commands;
         features::appendBarShape(commands,100,100,50,200,75,true);
         features::appendBarShape(commands,100,100,50,200,50,false);
-        features::appendBarValue(commands,100,100,50,75,true,1920);
-        features::appendCenteredLabel(commands,125,50,"Player",1920,1080);
-        require(commands.size()>=6,"ESP annotation helpers emitted too few commands");
+        features::appendCenteredLabel(commands,125,50,"Player",1920,1080,
+                                      features::espNameScale(200.0f));
+        features::appendWeaponPresentation(commands,125,300,200,7,"AK-47",1920,1080);
+
+        bool numericBarValue=false;
+        bool weaponText=false;
+        bool weaponIcon=false;
+        for(const auto& command:commands){
+            if(command.kind==DrawCommand::Kind::Text &&
+               (command.text=="75"||command.text=="50"))
+                numericBarValue=true;
+            if(command.kind==DrawCommand::Kind::Text && command.text=="AK-47")
+                weaponText=true;
+            if(command.kind==DrawCommand::Kind::Rectangle && command.y>=300.0f)
+                weaponIcon=true;
+        }
+        require(!numericBarValue,"health/armor numeric values must stay removed");
+        require(weaponText&&weaponIcon,"weapon name/icon presentation incomplete");
+        require(commands.size()>=8,"ESP annotation helpers emitted too few commands");
     });
     test("esp_labels_values_have_separate_aligned_columns", [] {
         MenuModel menu(MenuCapabilities::uiTest()); Settings settings;
