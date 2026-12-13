@@ -12,45 +12,92 @@ MenuTheme themeFor(int accentColor) noexcept {
     default:return {{250,250,250,255},{155,155,155,235}};
     }
 }
+
 std::vector<DrawCommand> buildMenuLayout(const MenuModel& menu,const Settings& settings,bool savedProfile) {
     std::vector<DrawCommand> list;
     if (!menu.visible()) return list;
+
     constexpr float x=40,y=34,w=376,header=68,rowH=24,separatorH=12,footer=26;
     const auto& rows=menuRows();
-    const std::size_t separatorCount = static_cast<std::size_t>(std::count_if(
-        rows.begin(), rows.end(), [](const MenuRow& row) {
-            return row.kind == RowKind::Separator;
-        }));
-    const float h=header+static_cast<float>(rows.size()-separatorCount)*rowH
-        +static_cast<float>(separatorCount)*separatorH+footer;
-    const auto theme=themeFor(settings.accentColor);
+
+    struct VisibleRow {
+        std::size_t index=0;
+        bool separator=false;
+    };
+    std::vector<VisibleRow> visible;
+
+    // Keep future feature rows in the model, but do not render them until their
+    // runtime capability is enabled. Empty headings and separators disappear too.
+    for(std::size_t i=0;i<rows.size();) {
+        if(rows[i].kind!=RowKind::Heading) {
+            if(rows[i].kind!=RowKind::Separator && menu.enabled(i,settings))
+                visible.push_back({i,false});
+            ++i;
+            continue;
+        }
+
+        const std::size_t heading=i++;
+        const std::size_t first=i;
+        while(i<rows.size() && rows[i].kind!=RowKind::Separator && rows[i].kind!=RowKind::Heading) ++i;
+        const std::size_t last=i;
+
+        bool hasVisibleOption=false;
+        for(std::size_t j=first;j<last;++j)
+            if(menu.enabled(j,settings)) {hasVisibleOption=true;break;}
+
+        if(hasVisibleOption) {
+            if(!visible.empty()) visible.push_back({0,true});
+            visible.push_back({heading,false});
+            for(std::size_t j=first;j<last;++j)
+                if(menu.enabled(j,settings)) visible.push_back({j,false});
+        }
+
+        if(i<rows.size() && rows[i].kind==RowKind::Separator) ++i;
+    }
+
+    const std::size_t separatorCount=static_cast<std::size_t>(std::count_if(
+        visible.begin(),visible.end(),[](const VisibleRow& row){return row.separator;}));
+    const float h=header
+        +static_cast<float>(visible.size()-separatorCount)*rowH
+        +static_cast<float>(separatorCount)*separatorH
+        +footer;
+
+    // Theme selection is intentionally retired from the in-game menu. Preserve
+    // legacy profile parsing, but render the menu with its original white/gray look.
+    const auto theme=themeFor(0);
     auto rect=[&](float a,float b,float c,float d,Color color){list.push_back({DrawCommand::Kind::Rectangle,a,b,c,d,color,{}});};
     auto txt=[&](float a,float b,std::string value,Color color=kWhite,float scale=1.0f){list.push_back({DrawCommand::Kind::Text,a,b,0,0,color,std::move(value),0,0,scale});};
+
+    // Keep the existing translucent rounded body, but intentionally omit the
+    // full-panel RoundedOutline. Selected rows retain their subtle local outline.
     list.push_back({DrawCommand::Kind::RoundedFill,x,y,w,h,kBackground,{},16});
-    list.push_back({DrawCommand::Kind::RoundedOutline,x,y,w,h,theme.border,{},16,3});
     txt(x+106,y+14,"FLUX",kWhite,1.45f);
     txt(x+191,y+21,std::string(kMenuVersion),kWhite,0.95f);
     rect(x+22,y+58,w-44,3,theme.border);
+
     float nextTop=y+header;
-    for(size_t i=0;i<rows.size();++i) {
+    for(const auto& entry:visible) {
+        if(entry.separator) {
+            nextTop+=separatorH;
+            continue;
+        }
+
+        const auto i=entry.index;
         const auto& row=rows[i];
         const float top=nextTop;
-        nextTop+=(row.kind==RowKind::Separator ? separatorH : rowH);
-        const bool enabled=menu.enabled(i,settings);
+        nextTop+=rowH;
+
         if(i==menu.selected() && menu.canSelect(i,settings)) {
             list.push_back({DrawCommand::Kind::RoundedFill,x+14,top-1,w-28,rowH,theme.selection,{},5});
             list.push_back({DrawCommand::Kind::RoundedOutline,x+14,top-1,w-28,rowH,theme.border,{},5,1});
         }
-        if(row.kind==RowKind::Separator) continue;
-        const Color color=enabled?kWhite:kDisabledText;
-        // Keep all option labels on one baseline and reserve a clean value column.
-        // Right alignment is based on the same fixed glyph advance as the renderer.
+
         const float textY=top+2.0f;
-        txt(x+24+static_cast<float>(row.indent)*24,textY,std::string(row.label),color);
+        txt(x+24+static_cast<float>(row.indent)*24,textY,std::string(row.label),kWhite);
         auto value=formatValue(row,settings);
         if(!value.empty()) {
             const float valueRight=x+w-24;
-            txt(valueRight-static_cast<float>(value.size())*kGlyphWidth,textY,value,color);
+            txt(valueRight-static_cast<float>(value.size())*kGlyphWidth,textY,value,kWhite);
         }
         if(row.kind==RowKind::Save) {
             const Color dot=savedProfile?kSavedDot:kUnsavedDot;
