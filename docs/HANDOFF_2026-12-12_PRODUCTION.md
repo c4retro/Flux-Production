@@ -4,7 +4,7 @@
 
 This document is the authoritative recovery/handoff point for the FLUX production code after the December 2026 cleanup and native-dumper migration.
 
-The historical repository remains available for audit and recovery, but it is no longer intended to be the long-term active development home after the new production repository is created.
+The historical `c4retro/Flux` repository remains available for audit and recovery. Active development now lives in `c4retro/Flux-Production`.
 
 ## Scope boundary
 
@@ -170,8 +170,8 @@ A temporary `Flux-old` folder may exist as the pre-clone safety copy. It is not 
 For the exact tested production source:
 
 ```powershell
-git clone https://github.com/c4retro/Flux.git
-cd Flux
+git clone https://github.com/c4retro/Flux-Production.git
+cd Flux-Production
 git fetch origin
 git switch checkpoint/2026-12-12-clean-production-tested
 ```
@@ -196,24 +196,20 @@ Previously heavier ESP additions had been associated with stuttering in older bu
 
 Do not redesign the working GUI or change the generated-profile architecture without a concrete reason.
 
-## Repository transition plan
+## Repository transition completed
 
-The historical `c4retro/Flux` repository should remain available as an archive/audit/recovery source.
+The migration to the fresh private production repository is complete.
 
-The next active repository should be a fresh private production repository created from the December 12 tested checkpoint, not from historical `main`.
-
-Recommended new repository name:
+Active repository:
 
 `c4retro/Flux-Production`
 
-Seed the new repository from:
+Default branch:
+
+`main`
+
+Frozen recovery branch:
 
 `checkpoint/2026-12-12-clean-production-tested`
 
-The new repo should start with the cleaned two-project production tree and this handoff documentation, while the old repository retains the long branch/experimental history.
-
-## Current next step
-
-Create the fresh private production repository, import the exact December 12 checkpoint, make the imported state the new default branch, and continue all normal FLUX development there.
-
-The old `c4retro/Flux` repository then becomes recovery/history only.
+The old `c4retro/Flux` repository is retained as historical/audit/recovery material only. Normal development should continue in `Flux-Production`.
