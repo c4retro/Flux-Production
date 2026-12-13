@@ -1,0 +1,27 @@
+name: Package combined current source
+on:
+  push:
+    branches:
+      - "package/current-combined-source-2026-12-13"
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out pinned combined source
+        uses: actions/checkout@v4
+        with:
+          ref: 62e8c3e84d023964a2c5e15a6fd2ee78a9eaf7d1
+          fetch-depth: 1
+      - name: Stage source
+        shell: bash
+        run: |
+          mkdir -p /tmp/source
+          rsync -a --exclude='.git/' ./ /tmp/source/
+      - name: Upload source ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: FLUX-current-combined-source
+          path: /tmp/source/
+          include-hidden-files: true
+          if-no-files-found: error
+          compression-level: 6
