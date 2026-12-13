@@ -51,6 +51,7 @@
     <ClCompile Include="src\core\DllMain.cpp" />
     <ClCompile Include="src\renderer\Dx11Renderer.cpp" />
     <ClCompile Include="src\features\esp\Esp.cpp" />
+    <ClCompile Include="src\features\misc\Skittles.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\features\FeatureInterfaces.h" />
@@ -61,6 +62,8 @@
     <ClInclude Include="src\renderer\Dx11Renderer.h" />
     <ClInclude Include="src\features\esp\Esp.h" />
     <ClInclude Include="src\features\esp\EspVisuals.h" />
+    <ClInclude Include="src\features\misc\Skittles.h" />
+    <ClInclude Include="src\features\misc\SkittlesPalette.h" />
     <ClInclude Include="src\settings\ConfigStore.h" />
     <ClInclude Include="src\settings\SaveState.h" />
     <ClInclude Include="..\Shared\Interfaces\FluxApi.h" />
