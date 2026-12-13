@@ -221,39 +221,91 @@ Use the approved FLUX Injector icon concept as the executable icon and embed pro
 
 ## Feature wishlist
 
-Add desired FLUX features here before changing the dumper.
+This is the current intended FLUX feature ceiling. Keep it focused; do not add extra controls merely because they are possible.
 
-### Aim / combat
-- [ ] Basic aimbot
-- [ ] Additional ideas TBD
+### Aimbot
+- [ ] Aimbot
+- [ ] Auto Fire
+- [ ] FOV
+- [ ] Smoothing
+- [ ] Sensitivity
+- [ ] Aim Radius
+- [ ] Show Radius
+- [ ] Target Bone:
+  - Head
+  - Neck
+  - Chest
+  - Dick
+  - Leg
+- [ ] Visibility Check
+- [ ] Team Check / Enemy Only
+- [ ] Aim Key / Hold Key
+- [ ] No Spread
+- [ ] No Recoil
 
-### ESP / visual
-- [ ] TBD
+#### Aimbot control semantics
+- **FOV** is the target-acquisition limit.
+- **Aim Radius** is intended as part of the smoothing behavior, not as a duplicate acquisition FOV. Treat it as the radius/zone used by the smoothing behavior and keep its implementation distinct from FOV.
+- **Show Radius** draws the Aim Radius visualization.
+- The deliberately unserious bone label **Dick** is intentional UI wording; do not silently rename it to a clinical label.
+- Bone choices should resolve through validated model/skeleton/hitbox data where practical rather than relying forever on unexplained magic bone indices.
 
-### Movement
+### ESP
+- [ ] Box
+- [ ] Weapon
+- [ ] Name
+- [ ] Health
+- [ ] Armor
+
+### Misc
 - [x] Bunny Hop
-- [ ] TBD
+- [ ] Skittles
 
-### Player / weapon information
-- [ ] TBD
+#### Skittles historical definition
+Recovered from the historical repository document `docs/research/MILESTONE_V030_VISUAL_DEVELOPMENT.md` at commit `53ef4f1a5d17a132334adb13081e66f1d7c87f0c`.
 
-### Round / bomb / game-state
-- [ ] TBD
+Skittles means:
+- static muted rainbow **world tint**
+- not player coloring
+- 0 = normal
+- 1 = static color effect
+- no speed control
+- no strength control
+- no cycling
+- no animation
+- world texture details remain visible
+- player art, ESP annotations, and menu colors remain unaffected
+
+The historical design placed Skittles under Misc after Bunny Hop. Preserve the behavior definition even if the final menu ordering changes.
+
+### Advanced
+Implement only after the core Aimbot / ESP / Misc feature set is stable and tested.
+- [ ] Anti Aim
+- [ ] Resolver
+
+These are last-phase research features because they may require broader animation, angle, timing, and network-state capture/validation.
+
+### Config
+- [ ] Save
+- [ ] Load
 
 ### Diagnostics / research
 - [ ] FLUX Lab
 - [ ] Dumper + Probe + Diagnostic integration
 - [ ] Optional raw console view
-- [ ] TBD
 
 ### Quality-of-life / UI
 - [ ] Injector visual refresh
 - [ ] FLUX Lab UI
-- [ ] TBD
 
 ## Decision log
 
 ### 2026-12-13
+- Locked the initial FLUX feature set: Aimbot, ESP, Misc, Advanced, Save/Load.
+- Locked target bone UI labels: Head, Neck, Chest, Dick, Leg.
+- Clarified Aim Radius as a smoothing-related radius/zone, distinct from acquisition FOV; Show Radius visualizes it.
+- Recovered and preserved the historical Skittles definition from the archived repository.
+- Agreed Anti Aim and Resolver come last, after the core feature set is stable.
 - Chose feature-first planning before further dumper expansion.
 - Locked future max-capture focus around skeleton/hitbox, visibility, recoil, and weapon state.
 - Chose working utility name **FLUX Lab**.
