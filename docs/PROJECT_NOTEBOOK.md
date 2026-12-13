@@ -436,6 +436,20 @@ Runtime test checklist:
 - Keep existing fixed-size injector behavior and status model intact.
 - Implementation should monitor the already-tracked CS2 process handle/PID and exit the injector cleanly when that process terminates.
 
+### Menu cleanup status
+- Owner considers the FLUX menu work wrapped.
+- Approved final direction:
+  - borderless main menu body
+  - only implemented rows shown
+  - empty sections hidden
+  - Theme removed
+  - Save/Load dialogs docked beside the menu
+  - Save/Load dialog outer borders removed
+  - existing FLUX font, spacing, header, divider, selection treatment, and general visual identity preserved
+  - gameplay input captured while menu/dialog is open and restored when closed
+- Treat this UI as locked unless a real runtime defect requires a targeted change.
+- Next major work item: final Cs2Dumper expansion for the full planned feature set.
+
 ## Notes
 
 Add anything here freely. This file is intentionally allowed to be messy while ideas are forming. Promote only tested, stable facts into the dated production handoff.
