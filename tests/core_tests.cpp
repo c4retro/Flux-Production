@@ -238,11 +238,11 @@ int main() {
     });
     test("players_filter_is_explicit_and_persists_without_visibility", [] {
         const auto& rows=menuRows();
-        require(rows[17].label=="Players", "Players row unexpectedly moved");
+        require(rows[19].label=="Players", "Players row unexpectedly moved");
         Settings s; std::string error;
         for (auto [stored,label] : {std::pair{0,"ALL"}, std::pair{2,"TEAM"}, std::pair{1,"ENEMY"}}) {
             s.espPlayers=stored;
-            require(formatValue(rows[17],s)==label,"Players setting meaning changed");
+            require(formatValue(rows[19],s)==label,"Players setting meaning changed");
             Settings restored;
             require(deserialize(serialize(s),restored,error) && restored==s,
                     "Players selection not preserved across profiles");
@@ -292,11 +292,17 @@ int main() {
         require(!menu.visible() && menu.selected() == 11, "Box must be first enabled row");
         menu.handle(Key::Insert, s);
         std::set<std::size_t> visited;
-        for (int i = 0; i < 15; ++i) {
+        const auto start = menu.selected();
+        std::size_t steps = 0;
+        do {
             visited.insert(menu.selected());
             require(menu.canSelect(menu.selected(), s), "selected a disabled row");
-            menu.handle(Key::Down, s);
-        }
+            require(menu.handle(Key::Down, s) == MenuAction::Changed,
+                    "Down failed on selectable production row");
+            ++steps;
+            require(steps <= menuRows().size(),
+                    "navigation did not wrap within one menu pass");
+        } while (menu.selected() != start);
         require(visited == std::set<std::size_t>{11,19,27,28,29,30,31,32},
                 "only implemented Box, Players, Misc toggles, Save and Load should be active");
         require(menu.selected() == 11, "navigation did not wrap to Box");
@@ -405,8 +411,8 @@ int main() {
         const auto second=skittlesTintFor("materials/de_dust/a.vmat");
         require(first==second, "Skittles palette assignment is not stable");
         for(float channel:first)
-            require(channel>=0.65f && channel<=1.0f,
-                    "Skittles palette is outside muted range");
+            require(channel>=0.58f && channel<=0.85f,
+                    "Skittles palette is outside approved darker range");
     });
 
     test("no_flash_no_smoke_menu_persistence_and_legacy_defaults", [] {
