@@ -191,12 +191,15 @@ void drawApprovedLogo(HDC dc, const RECT& bounds) {
     graphics.SetInterpolationMode(Gdiplus::InterpolationModeHighQualityBicubic);
     graphics.SetPixelOffsetMode(Gdiplus::PixelOffsetModeHighQuality);
 
-    constexpr int drawWidth = 270;
-    constexpr int drawHeight = 294;
-    constexpr int drawTop = 8;
+    // Keep the approved artwork as one centered unit. The PNG already owns
+    // the syringe / FLUX / Injector alignment, so never position those pieces
+    // independently in GDI again.
+    constexpr int drawWidth = 244;
+    constexpr int drawHeight = 266;
+    constexpr int drawTop = 16;
 
-    const int drawLeft =
-        (bounds.right - bounds.left - drawWidth) / 2;
+    const int clientWidth = bounds.right - bounds.left;
+    const int drawLeft = bounds.left + (clientWidth - drawWidth) / 2;
 
     graphics.DrawImage(
         gLogoBitmap,
@@ -275,9 +278,9 @@ void paint(HWND hwnd, HDC paintDc) {
     // Deliberately smaller than the earlier concept render.
     RECT statusRect{
         32,
-        304,
+        292,
         bounds.right - 32,
-        334
+        322
     };
 
     drawText(
