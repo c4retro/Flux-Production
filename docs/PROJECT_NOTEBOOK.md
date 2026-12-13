@@ -146,6 +146,21 @@ Do not guess field semantics. Discover, preserve, then verify.
 - velocity
 - ground state
 
+### Grenade / smoke / tracer capture needs
+For the planned Nade / Flash / Smoke / Tracer visuals and No Flash / No Smoke behavior, preserve candidates around:
+- grenade/projectile entity classes and handles
+- projectile type / item identity
+- projectile origin and velocity
+- thrower/owner handles
+- detonation / lifetime / spawn-time state where exposed
+- flashbang projectile/state and player flash duration/state
+- smoke projectile/state, smoke effect timing, and relevant smoke/material/particle candidates
+- weapon-fire / bullet-impact / shot-event candidates useful for tracer visualization
+- game-event catalogs if trustworthy
+- material/particle/render interfaces relevant to smoke suppression or world effects
+
+Do not assume exact field names or semantics. Capture and catalog candidates first, then runtime-verify them.
+
 ### Deeper future capture ideas
 - reliable schema field type names
 - class size/alignment
@@ -250,16 +265,22 @@ This is the current intended FLUX feature ceiling. Keep it focused; do not add e
 - The deliberately unserious bone label **Dick** is intentional UI wording; do not silently rename it to a clinical label.
 - Bone choices should resolve through validated model/skeleton/hitbox data where practical rather than relying forever on unexplained magic bone indices.
 
-### ESP
+### ESP / visual
 - [ ] Box
 - [ ] Weapon
 - [ ] Name
 - [ ] Health
 - [ ] Armor
+- [ ] Nade
+- [ ] Flash
+- [ ] Smoke
+- [ ] Tracer
 
 ### Misc
 - [x] Bunny Hop
 - [ ] Skittles
+- [ ] No Flash
+- [ ] No Smoke
 
 #### Skittles historical definition
 Recovered from the historical repository document `docs/research/MILESTONE_V030_VISUAL_DEVELOPMENT.md` at commit `53ef4f1a5d17a132334adb13081e66f1d7c87f0c`.
@@ -327,6 +348,9 @@ These are last-phase research features because they may require broader animatio
 - Removed Theme from the intended menu design.
 - Removed the outer menu border/outline from the intended visual design.
 - Reaffirmed Save/Load as the intended configure-save-close workflow.
+- Added Nade, Flash, Smoke, and Tracer to the planned ESP/visual feature set.
+- Added No Flash and No Smoke to Misc.
+- Added grenade/projectile, flash/smoke-state, shot-event, and material/particle capture needs to the future max-capture plan.
 
 ## Notes
 
