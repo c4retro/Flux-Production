@@ -420,6 +420,15 @@ Runtime test checklist:
 9. Re-test ESP, Players filter, Bunny Hop, Save, and Load.
 10. Watch for FPS loss, stutter, focus problems, or shutdown/teardown problems.
 
+### 2026-12-13 Profile dialog placement refinement
+- Owner approved mockup with Save/Load dialogs docked beside the main FLUX menu.
+- Dialog anchor changed from `x=464, y=645` to `x=432, y=34`.
+- Position is derived from the current main-menu geometry: `40 + 376 + 16 = 432`, so the dialog sits 16 px to the right and shares the menu top edge.
+- Full Save/Load dialog outer outline removed.
+- Internal input-field and selection outlines retained for readability.
+- Dialog palette fixed to the retired-Theme neutral white/gray FLUX palette.
+- Runtime/build regression pending.
+
 ## Notes
 
 Add anything here freely. This file is intentionally allowed to be messy while ideas are forming. Promote only tested, stable facts into the dated production handoff.
