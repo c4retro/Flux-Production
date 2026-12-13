@@ -6,6 +6,7 @@
 #include "Shared/Interfaces/FluxApi.h"
 #include "Flux_DLL/src/features/FeatureInterfaces.h"
 #include "Flux_DLL/src/features/misc/BunnyHopDecision.h"
+#include "Flux_DLL/src/features/misc/SkittlesPalette.h"
 #include "Flux_DLL/src/features/esp/EspVisuals.h"
 #include "src/integration/ShutdownShortcut.h"
 #include <algorithm>
@@ -137,10 +138,10 @@ int main() {
     });
     test("menu_preserves_feature_rows_without_theme", [] {
         const auto& rows = menuRows();
-        const std::array<std::string_view, 30> names{{
+        const std::array<std::string_view, 31> names{{
             "Aimbot", "Bone", "Fire Key", "Auto Fire", "Triggerbot", "No Spread", "No Recoil", "FOV", "Smoothing", "",
             "ESP", "Box", "X-Ray", "Glow", "Health", "Armor", "Player Name", "Weapon", "Range", "Players", "", "Tools", "Radar", "Anti-Aim", "Resolver", "",
-            "Misc", "Bunny Hop", "Save", "Load"
+            "Misc", "Bunny Hop", "Skittles", "Save", "Load"
         }};
         require(rows.size() == names.size(), "unexpected menu size");
         for (std::size_t i = 0; i < names.size(); ++i) require(rows[i].label == names[i], "menu order or label changed");
@@ -268,7 +269,7 @@ int main() {
             require(menu.canSelect(menu.selected(), s), "selected a disabled row");
             menu.handle(Key::Down, s);
         }
-        require(visited == std::set<std::size_t>{11,19,27,28,29}, "only Box, Players, Bunny Hop, Save and Load should be active");
+        require(visited == std::set<std::size_t>{11,19,27,28,29,30}, "only Box, Players, Bunny Hop, Skittles, Save and Load should be active");
         require(menu.selected() == 11, "navigation did not wrap to Box");
         for (std::size_t index : {1U,2U,3U,4U,5U,6U,7U,8U,12U,13U,14U,15U,16U,17U,18U,22U,23U,24U}) {
             require(!menu.canSelect(index, s), "unimplemented feature unexpectedly enabled");
@@ -287,7 +288,7 @@ int main() {
                 if(cmd.kind==DrawCommand::Kind::Text && cmd.text==label) return true;
             return false;
         };
-        for(auto label:{"ESP","Box","Health","Armor","Player Name","Weapon","Players","ENEMY","Misc","Bunny Hop","Save","Load"})
+        for(auto label:{"ESP","Box","Health","Armor","Player Name","Weapon","Players","ENEMY","Misc","Bunny Hop","Skittles","Save","Load"})
             require(hasText(label),"implemented production option is missing");
         for(auto label:{"Aimbot","Bone","Fire Key","Auto Fire","Triggerbot","No Spread","No Recoil","FOV","Smoothing",
                         "X-Ray","Glow","Range","Tools","Radar","Anti-Aim","Resolver","Theme","1000"})
@@ -327,6 +328,56 @@ int main() {
         require(deserialize("{\"schema_version\":1,\"box\":true}",legacy,error) && !legacy.bunnyHop,
                 "legacy profile unexpectedly enables Bunny Hop");
     });
+    test("skittles_menu_persistence_and_material_policy", [] {
+        MenuModel menu; Settings s;
+        require(!s.skittles, "Skittles should be off by default");
+        menu.handle(Key::Insert,s);
+        select(menu,s,28);
+        require(menuRows()[28].label=="Skittles" && menu.canSelect(28,s),
+                "Skittles not available in Misc");
+        require(menu.handle(Key::Right,s)==MenuAction::Changed && s.skittles,
+                "Skittles did not enable");
+        require(formatValue(menuRows()[28],s)=="1", "Skittles ON value wrong");
+
+        Settings restored; std::string error;
+        require(deserialize(serialize(s),restored,error) && restored==s,
+                "Skittles persistence failed");
+
+        Settings legacy; legacy.skittles=true;
+        require(deserialize("{\"schema_version\":1,\"box\":true}",legacy,error)
+                    && !legacy.skittles,
+                "legacy profile unexpectedly enables Skittles");
+
+        using flux::features::skittlesTintFor;
+        using flux::features::skittlesWorldMaterial;
+
+        require(skittlesWorldMaterial(
+                    "materials/de_dust/hr_dust/hr_dust_ground_01.vmat"),
+                "world material rejected");
+        require(skittlesWorldMaterial(
+                    "materials/models/props/de_dust/barrel.vmat"),
+                "prop material rejected");
+        require(!skittlesWorldMaterial(
+                    "materials/characters/models/ctm_sas/ctm_sas_body.vmat"),
+                "character material accepted");
+        require(!skittlesWorldMaterial(
+                    "materials/models/weapons/v_models/rif_ak47.vmat"),
+                "weapon material accepted");
+        require(!skittlesWorldMaterial(
+                    "materials/panorama/images/hud/test.vmat"),
+                "Panorama material accepted");
+        require(!skittlesWorldMaterial(
+                    "materials/particles/smoke/test.vmat"),
+                "particle material accepted");
+
+        const auto first=skittlesTintFor("materials/de_dust/a.vmat");
+        const auto second=skittlesTintFor("materials/de_dust/a.vmat");
+        require(first==second, "Skittles palette assignment is not stable");
+        for(float channel:first)
+            require(channel>=0.65f && channel<=1.0f,
+                    "Skittles palette is outside muted range");
+    });
+
     test("bunny_hop_decision_ground_transition_and_focus", [] {
         features::BunnyHopDecision decision;
         features::BunnyHopSample s{true,true,false,true,true,true,0x12345,1000};
@@ -676,9 +727,9 @@ int main() {
         MenuModel menu; Settings s;
         menu.handle(Key::Insert, s);
         require(menu.handle(Key::Enter, s) == MenuAction::None, "Enter triggered a Boolean toggle");
-        select(menu, s, 28);
-        require(menu.handle(Key::Enter, s) == MenuAction::Save, "Save action missing");
         select(menu, s, 29);
+        require(menu.handle(Key::Enter, s) == MenuAction::Save, "Save action missing");
+        select(menu, s, 30);
         require(menu.handle(Key::Enter, s) == MenuAction::Load, "Load action missing");
         require(menu.handle(Key::Down, s) == MenuAction::Changed && menu.selected()==11, "Load did not wrap to Box");
     });
@@ -822,7 +873,7 @@ int main() {
             require(rows[index].kind == RowKind::Boolean, "No Spread / No Recoil not Boolean rows");
             require(!menu.canSelect(index, settings), "unfinished Aimbot function became selectable");
         }
-        for (int i=0;i<30;++i) menu.handle(Key::Down, settings);
+        for (int i=0;i<31;++i) menu.handle(Key::Down, settings);
         require(!settings.noSpread && !settings.noRecoil, "menu navigation changed inert Aimbot values");
     });
     test("accent_configuration_backwards_compatible_and_validated", [] {
@@ -913,7 +964,7 @@ int main() {
             require(textAt(layout,"ESP")==menuY+header+2.0f, "ESP must be first visible section");
             require(textAt(layout,"Misc")-textAt(layout,"Players")==rowH+gapH,
                 "ESP / Misc gap is not compact");
-            require(textAt(layout,"Load")==menuY+header+10.0f*rowH+gapH+2.0f,
+            require(textAt(layout,"Load")==menuY+header+11.0f*rowH+gapH+2.0f,
                 "Load must follow compact visible rows");
             for(auto hidden:{"Aimbot","Tools","Theme"})
                 for(const auto& cmd:layout)
