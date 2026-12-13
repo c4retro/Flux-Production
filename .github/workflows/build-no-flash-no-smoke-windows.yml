@@ -1,0 +1,28 @@
+name: Build No Flash No Smoke Windows candidate
+
+on:
+  push:
+    branches:
+      - feature/no-flash-no-smoke-2026-12-13
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: microsoft/setup-msbuild@v2
+      - name: Build FLUX Release x64
+        shell: pwsh
+        run: msbuild FLUX.sln /m /p:Configuration=Release /p:Platform=x64
+      - name: Upload candidate binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: FLUX-no-flash-no-smoke-${{ github.sha }}
+          path: |
+            bin/x64/Release/flux.dll
+            bin/x64/Release/FluxInjector.exe
+          if-no-files-found: error
