@@ -107,6 +107,7 @@ std::uint64_t micros(std::chrono::steady_clock::duration duration) noexcept {
 struct RawPlayerSnapshot {
     std::uint8_t team=0;
     std::int32_t health=0,armor=-1;
+    std::uint16_t weaponDefinition=0;
     std::array<float,3> feet{};
     std::string_view name;
     std::string_view weapon;
@@ -114,6 +115,7 @@ struct RawPlayerSnapshot {
 struct ScreenPlayerSnapshot {
     std::uint8_t team=0;
     std::int32_t health=0,armor=-1;
+    std::uint16_t weaponDefinition=0;
     float x=0,y=0,w=0,h=0;
     std::string_view name;
     std::string_view weapon;
@@ -305,6 +307,7 @@ std::vector<DrawCommand> Esp::drawLive(std::uint32_t width,std::uint32_t height,
         if(cached.pawn!=otherPawn){
             cached.pawn=otherPawn;
             cached.weapon="UNKNOWN";
+            cached.weaponDefinition=0;
             cached.weaponAt={};
         }
 
@@ -326,6 +329,7 @@ std::vector<DrawCommand> Esp::drawLive(std::uint32_t width,std::uint32_t height,
             (cached.weaponAt.time_since_epoch().count()==0||now-cached.weaponAt>=kWeaponRefresh);
         if(weaponDue&&slowRefreshes<kSlowMetadataRefreshesPerFrame){
             cached.weapon="UNKNOWN";
+            cached.weaponDefinition=0;
             std::uint64_t services=0;
             if(readValue(mem,otherPawn,o_.weaponServices,services)&&pointerOkay(mem,services)){
                 std::uint32_t weaponHandle=0;
@@ -335,8 +339,10 @@ std::vector<DrawCommand> Esp::drawLive(std::uint32_t width,std::uint32_t height,
                     std::uint16_t definition=0;
                     if(weapon&&game::checkedAdd(weapon,o_.attributeManager,attribute)&&
                        game::checkedAdd(attribute,o_.item,item)&&
-                       readValue(mem,item,o_.itemDefinition,definition))
+                       readValue(mem,item,o_.itemDefinition,definition)){
+                        cached.weaponDefinition=definition;
                         cached.weapon=features::weaponName(definition);
+                    }
                 }
             }
             cached.weaponAt=now;
@@ -347,7 +353,10 @@ std::vector<DrawCommand> Esp::drawLive(std::uint32_t width,std::uint32_t height,
             auto& snap=raw[rawCount++];
             snap.team=team;snap.health=otherHp;snap.armor=armor;snap.feet=feet;
             if(options.playerName)snap.name=cached.name;
-            if(options.weapon)snap.weapon=cached.weapon;
+            if(options.weapon){
+                snap.weaponDefinition=cached.weaponDefinition;
+                snap.weapon=cached.weapon;
+            }
         }
     }
     const auto scanEnd=std::chrono::steady_clock::now();
@@ -370,6 +379,7 @@ std::vector<DrawCommand> Esp::drawLive(std::uint32_t width,std::uint32_t height,
         if(w<5||x<0||y<0||x+w>width||y+h>height)continue;
         auto& target=screen[screenCount++];
         target.team=source.team;target.health=source.health;target.armor=source.armor;
+        target.weaponDefinition=source.weaponDefinition;
         target.x=x;target.y=y;target.w=w;target.h=h;
         target.name=source.name;target.weapon=source.weapon;
     }
@@ -385,10 +395,16 @@ std::vector<DrawCommand> Esp::drawLive(std::uint32_t width,std::uint32_t height,
     const auto textStart=std::chrono::steady_clock::now();
     for(std::size_t i=0;i<screenCount;++i){
         const auto& p=screen[i];
-        if(options.health)features::appendBarValue(draw,p.x,p.y,p.w,p.health,true,width);
-        if(options.armor&&p.armor>=0)features::appendBarValue(draw,p.x,p.y,p.w,p.armor,false,width);
-        if(options.playerName)features::appendCenteredLabel(draw,p.x+p.w*0.5f,p.y-49.0f,p.name,width,height);
-        if(options.weapon)features::appendCenteredLabel(draw,p.x+p.w*0.5f,p.y+p.h+8.0f,p.weapon,width,height);
+        if(options.playerName){
+            const float nameScale=features::espNameScale(p.h);
+            const float nameY=p.y-kGlyphHeight*nameScale-features::espLabelGap(p.h);
+            features::appendCenteredLabel(
+                draw,p.x+p.w*0.5f,nameY,p.name,width,height,nameScale);
+        }
+        if(options.weapon){
+            features::appendWeaponPresentation(
+                draw,p.x+p.w*0.5f,p.y+p.h,p.h,p.weaponDefinition,p.weapon,width,height);
+        }
     }
     const auto textEnd=std::chrono::steady_clock::now();
     const auto totalEnd=std::chrono::steady_clock::now();
