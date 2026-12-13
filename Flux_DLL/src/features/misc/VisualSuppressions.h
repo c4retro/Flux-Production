@@ -27,13 +27,7 @@ private:
         std::uint64_t health = 0;
         std::uint64_t lifeState = 0;
 
-        std::uint64_t flashScreenshotAlpha = 0;
-        std::uint64_t flashOverlayAlpha = 0;
         std::uint64_t flashMaxAlpha = 0;
-        std::uint64_t flashDuration = 0;
-
-        std::uint64_t smokeOverlayAlpha = 0;
-        std::uint64_t smokeAge = 0;
 
         // Presence/provenance gate only. Runtime obtains the named interface
         // from engine2's exported CreateInterface and verifies this candidate
@@ -46,7 +40,6 @@ private:
 
     void applyNoFlash(std::uint64_t pawn, flux::win::Logger& log) noexcept;
     void restoreFlashMaxAlpha() noexcept;
-    void applyNoSmokeOverlay(std::uint64_t pawn, flux::win::Logger& log) noexcept;
 
     bool resolveSmokeCommand(flux::win::Logger& log) noexcept;
     bool setSmokeVolumeHidden(bool hidden, flux::win::Logger* log) noexcept;
