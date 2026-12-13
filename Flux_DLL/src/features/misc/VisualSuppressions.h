@@ -7,9 +7,9 @@
 
 namespace flux::features {
 
-// Private/offline visual suppression only. Build-specific field locations come
-// exclusively from the generated FLUX profile. No generic memory-write or
-// arbitrary console-command surface is exposed.
+// Private/offline visual suppression only. Build-specific locations come
+// exclusively from the generated FLUX profile. No generic memory-write,
+// arbitrary command, or generic hook surface is exposed.
 class VisualSuppressions {
 public:
     explicit VisualSuppressions(const std::filesystem::path& offsetPath) noexcept;
@@ -26,13 +26,12 @@ private:
         std::uint64_t localPawn = 0;
         std::uint64_t health = 0;
         std::uint64_t lifeState = 0;
-
         std::uint64_t flashMaxAlpha = 0;
 
-        // Presence/provenance gate only. Runtime obtains the named interface
-        // from engine2's exported CreateInterface and verifies this candidate
-        // resolves to the same object (directly or through one pointer).
-        std::uint64_t engineClientCandidate = 0;
+        // RVA of client.dll's smoke renderer, discovered by Cs2Dumper from a
+        // unique executable-section signature and bound to the exact module
+        // fingerprint in the generated profile.
+        std::uint64_t smokeRenderer = 0;
     } o_;
 
     bool initialize(flux::win::Logger& log) noexcept;
@@ -41,8 +40,8 @@ private:
     void applyNoFlash(std::uint64_t pawn, flux::win::Logger& log) noexcept;
     void restoreFlashMaxAlpha() noexcept;
 
-    bool resolveSmokeCommand(flux::win::Logger& log) noexcept;
-    bool setSmokeVolumeHidden(bool hidden, flux::win::Logger* log) noexcept;
+    bool ensureSmokeRenderHook(flux::win::Logger& log) noexcept;
+    void setSmokeSuppressed(bool suppressed, flux::win::Logger* log) noexcept;
 
     game::GameVersion expectedVersion_;
     bool profileLoaded_ = false;
@@ -52,7 +51,6 @@ private:
     bool initialized_ = false;
     bool buildApproved_ = false;
     std::uint64_t clientBase_ = 0;
-    std::uint64_t engineBase_ = 0;
 
     bool flashRequested_ = false;
     bool smokeRequested_ = false;
@@ -66,11 +64,6 @@ private:
     std::uint64_t flashPawn_ = 0;
     float savedFlashMaxAlpha_ = 0.0f;
     bool haveFlashMaxSnapshot_ = false;
-
-    void* engineClient_ = nullptr;
-    void* executeClientCmd_ = nullptr;
-    bool smokeVolumeCommandQueued_ = false;
-    std::uint64_t nextSmokeResolveMs_ = 0;
 };
 
 } // namespace flux::features
