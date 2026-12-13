@@ -65,7 +65,9 @@ struct Session {
     bool layoutValid = false, layoutVisible = false, layoutSaved = false;
     Session(const std::filesystem::path& path, const std::filesystem::path& logs)
         : store(path), esp(path.parent_path() / L"offsets.json") {
-        profilesDirectory = path.parent_path() / L"profiles";
+        // Named menu profiles intentionally live in the same output directory
+        // as FluxInjector.exe, flux.dll, settings.json, and offsets.json.
+        profilesDirectory = path.parent_path();
         log.open(logs, "flux");
         std::string why;
         switch (store.load(settings, why)) {
@@ -205,15 +207,19 @@ FluxResult FLUX_CALL keyDown(FluxHandle handle, FluxKey key) noexcept {
                     else if (!s.profileName.empty() &&
                              s.profileName.find_first_not_of(' ') != std::string::npos) {
                         s.profileName = flux::lowercaseProfileName(s.profileName);
-                        flux::ConfigStore target(s.profilePath(s.profileName));
-                        if (target.save(s.settings, why)) {
+                        if (!flux::validProfileFilenameStem(s.profileName)) {
+                            s.status = "Save failed: reserved or invalid profile name";
+                        } else {
+                            flux::ConfigStore target(s.profilePath(s.profileName));
+                            if (target.save(s.settings, why)) {
                             ++s.saves;
                             s.saveState.markPersisted(s.settings);
                             s.persistedProfileName = s.profileName;
                             s.status = "Saved profile: " + s.profileName;
                             s.dialog = Session::Dialog::None;
-                        } else {
-                            s.status = "Save failed: " + why;
+                            } else {
+                                s.status = "Save failed: " + why;
+                            }
                         }
                     }
                 }
