@@ -53,6 +53,7 @@ bool writableAddress(std::uint64_t address, std::size_t size) noexcept {
     std::uint64_t end = 0;
     return game::checkedAdd(begin, region.RegionSize, end) &&
            address >= begin &&
+           address <= end &&
            size <= end - address;
 }
 
