@@ -4,6 +4,7 @@
 #include "AutoInject.h"
 
 #include <windows.h>
+#include <objidl.h>
 #include <gdiplus.h>
 #include <dwmapi.h>
 
