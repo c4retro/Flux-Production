@@ -1064,6 +1064,14 @@ int main() {
         require(!removeNamedProfile(dir.path,"second",error),"missing profile delete succeeded");
         require(!removeNamedProfile(dir.path,"../first",error),"path traversal was accepted");
         require(!removeNamedProfile(dir.path,"settings.json",error),"filename extension was accepted");
+        write(dir.path/"offsets.json","important offsets");
+        require(!validProfileFilenameStem("settings"),"settings must be reserved from profile saves");
+        require(!validProfileFilenameStem("SETTINGS"),"reserved profile names must be case-insensitive");
+        require(!validProfileFilenameStem("offsets"),"offsets must be reserved from profile saves");
+        require(!removeNamedProfile(dir.path,"settings",error),"settings.json was removable as a profile");
+        require(!removeNamedProfile(dir.path,"offsets",error),"offsets.json was removable as a profile");
+        require(std::filesystem::exists(dir.path/"settings.json"),"settings.json changed during reserved-name test");
+        require(std::filesystem::exists(dir.path/"offsets.json"),"offsets.json changed during reserved-name test");
         require(!removeNamedProfile(dir.path,"",error),"empty profile name was accepted");
         require(std::filesystem::exists(first),"invalid deletion changed the remaining profile");
     });
