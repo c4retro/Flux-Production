@@ -464,6 +464,14 @@ Runtime test checklist:
 - Exact tested Skittles-tuned source commit: `8e2262bd745d9e2c66c221a5d5aad57d20cad8d8`.
 - Freeze this tested source separately before any further feature work.
 
+### 2026-12-13 Rock-solid FLUX baseline milestone
+- FLUX now has a stable, owner-tested production base with a small set of fully working features rather than a broad set of half-finished ones.
+- Known-good tested feature set: ESP, Bunny Hop, and Skittles, with the current Injector and native Cs2Dumper/profile pipeline also verified in the same test cycle.
+- Skittles now uses the approved darker static world tint. On enable, it may take roughly a second to settle and can cause a very small temporary FPS dip while the one-time material pass applies; performance returns to normal after a few seconds with no sustained issue observed.
+- Owner reports the complete current build is clean and stable with no observed regressions.
+- Frozen known-good source checkpoint: `checkpoint/2026-12-13-skittles-tuned-tested`, exact tested source commit `8e2262bd745d9e2c66c221a5d5aad57d20cad8d8`.
+- Treat this checkpoint as the recovery baseline for future feature work. New features should be added incrementally and tested against this baseline before promotion.
+
 ## Notes
 
 Add anything here freely. This file is intentionally allowed to be messy while ideas are forming. Promote only tested, stable facts into the dated production handoff.
