@@ -258,7 +258,7 @@ struct Runtime {
         }
         input();if(stopping.load())return false;
         FluxStateV1 menu{};menu.struct_size=sizeof(menu);check(api.get_state(session,&menu),"menu visibility");
-        if(!menu.visible && !menu.settings.box)return false;
+        if(!menu.visible && !menu.settings.box && !menu.skittles)return false;
         // Backbuffer and dimensions remain valid until ResizeBuffers or device
         // recreation. Resize hooks explicitly release target + cached dimensions.
         if(!target){
