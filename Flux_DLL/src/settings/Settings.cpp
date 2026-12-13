@@ -36,6 +36,7 @@ constexpr std::array fields{
     Field{"weapon", &Settings::weapon, nullptr},
     Field{"walk_bot", &Settings::walkBot, nullptr},
     Field{"bunny_hop", &Settings::bunnyHop, nullptr},
+    Field{"skittles", &Settings::skittles, nullptr},
     Field{"resolver", &Settings::resolver, nullptr},
     Field{"anti_aim", &Settings::antiAim, nullptr},
     Field{"radar", &Settings::radar, nullptr},
