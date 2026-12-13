@@ -9,6 +9,7 @@
 #include "Flux_DLL/src/renderer/Dx11Renderer.h"
 #include "Flux_DLL/src/features/esp/Esp.h"
 #include "Flux_DLL/src/features/misc/Skittles.h"
+#include "Flux_DLL/src/features/misc/VisualSuppressions.h"
 #include <cstdio>
 #include <memory>
 #include <algorithm>
@@ -59,12 +60,15 @@ struct Session {
     std::unique_ptr<flux::Dx11Renderer> renderer;
     flux::Esp esp;
     flux::features::Skittles skittles;
+    flux::features::VisualSuppressions visualSuppressions;
     std::vector<flux::DrawCommand> layoutCache;
     flux::Settings layoutSettings;
     std::size_t layoutSelection = 0;
     bool layoutValid = false, layoutVisible = false, layoutSaved = false;
     Session(const std::filesystem::path& path, const std::filesystem::path& logs)
-        : store(path), esp(path.parent_path() / L"offsets.json") {
+        : store(path),
+          esp(path.parent_path() / L"offsets.json"),
+          visualSuppressions(path.parent_path() / L"offsets.json") {
         savesDirectory = flux::profileSaveDirectory(path);
         log.open(logs, "flux");
         std::string why;
@@ -161,6 +165,7 @@ FluxResult FLUX_CALL attachGraphics(
 }
 FluxResult FLUX_CALL detachGraphics(FluxHandle handle) noexcept {
     return withSession(handle, [](Session& s) {
+        s.visualSuppressions.reset();
         s.skittles.reset();
         s.renderer.reset();
         s.log.write("graphics detached");
@@ -298,6 +303,10 @@ FluxResult FLUX_CALL render(FluxHandle handle, std::uint32_t width, std::uint32_
         }
         try {
             s.skittles.tick(s.settings.skittles, s.log);
+            s.visualSuppressions.tick(
+                s.settings.noFlash,
+                s.settings.noSmoke,
+                s.log);
             const bool saved = s.saveState.isSaved(s.settings);
             if (!s.layoutValid ||
                 s.layoutSettings != s.settings ||
@@ -452,6 +461,8 @@ FluxResult FLUX_CALL getState(FluxHandle handle, FluxStateV1* output) noexcept {
             a.health ? 1U:0U, a.weapon ? 1U:0U, a.walkBot ? 1U:0U};
         state.bunny_hop = a.bunnyHop ? 1U : 0U;
         state.skittles = a.skittles ? 1U : 0U;
+        state.no_flash = a.noFlash ? 1U : 0U;
+        state.no_smoke = a.noSmoke ? 1U : 0U;
         std::snprintf(state.status, sizeof(state.status), "%s", s.status.c_str());
         *output = state;
         return FluxResult::Ok;
@@ -459,6 +470,7 @@ FluxResult FLUX_CALL getState(FluxHandle handle, FluxStateV1* output) noexcept {
 }
 FluxResult FLUX_CALL shutdown(FluxHandle handle) noexcept {
     return withSession(handle, [handle](Session& s) {
+        s.visualSuppressions.reset();
         s.skittles.reset();
         s.renderer.reset();
         s.log.write("shutdown complete; all DLL graphics released");
