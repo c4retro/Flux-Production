@@ -23,6 +23,9 @@
     <ClCompile Include="src\features\esp\Esp.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="src\features\misc\VisualSuppressions.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="src\core\FluxApi.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -36,6 +39,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="src\features\esp\Esp.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="src\features\misc\VisualSuppressions.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="src\features\FeatureInterfaces.h">
