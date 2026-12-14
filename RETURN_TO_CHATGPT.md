@@ -52,3 +52,7 @@ Offset generation belongs only to:
 Do not use old feature/package/test branches as source-download shortcuts. Do not restore retired source trees, historical offset snapshots, embedded dumpers, or hidden offset fallbacks.
 
 Preserve the private offline/LAN scope, generated-profile architecture, exact-build/module-fingerprint validation, and the UI/source integrity guards.
+
+## Optional recovery capsule
+
+If a saved recovery capsule is available, read `docs/RECOVERY_CAPSULE.md` and inspect its `FLUX_RECOVERY_MANIFEST.json` for SHA-256 file identity. A capsule is optional evidence only and is never required to build or run FLUX.
