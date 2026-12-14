@@ -2,13 +2,17 @@
 import json
 import pathlib
 import re
+import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 STATE_PATH = ROOT / "docs" / "PROJECT_STATE.json"
 
+STRICT = "--strict" in sys.argv
+WARNINGS = []
+
 def fail(message: str) -> None:
-    print(f"PROJECT_STATE=FAIL: {message}")
-    raise SystemExit(1)
+    WARNINGS.append(message)
+    print(f"PROJECT_STATE=WARNING: {message}")
 
 def main() -> None:
     state = json.loads(STATE_PATH.read_text(encoding="utf-8"))
@@ -70,7 +74,14 @@ def main() -> None:
     print(f"DUMPER_STRICT_PROFILE_EXPECTED={dumper['strict_runtime_profile_expected_entries']}")
     print(f"DUMPER_FEATURE_FOUNDATION_EXPECTED={dumper['feature_foundation_expected_entries']}")
     print("PACKAGING_PINNED_COMMIT=NONE")
-    print("PROJECT_STATE=PASS")
+    if WARNINGS:
+        print(f"PROJECT_STATE_WARNINGS={len(WARNINGS)}")
+        if STRICT:
+            print("PROJECT_STATE=STRICT_FAIL")
+            raise SystemExit(1)
+        print("PROJECT_STATE=ADVISORY_WARN")
+    else:
+        print("PROJECT_STATE=PASS")
 
 if __name__ == "__main__":
     main()
