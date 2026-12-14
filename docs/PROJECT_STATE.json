@@ -26,7 +26,7 @@
       "No Flash": "owner_runtime_pass",
       "No Smoke v1 command path": "owner_runtime_fail_removed",
       "No Smoke v2 RenderSmokes path": "owner_runtime_fail_removed",
-      "No Smoke v3 scene-object path": "pending_owner_runtime_test"
+      "No Smoke v3 scene-object path": "owner_runtime_pass"
     }
   },
   "dumper": {
@@ -143,6 +143,28 @@
     "matching_dumper_checkpoint": {
       "branch": "checkpoint/2026-12-14-research-foundation-ci",
       "commit": "7cd09d3abf9b9d89d9778f53b4acbce0b7cff26b"
+    }
+  },
+  "owner_runtime_checkpoint": {
+    "branch": "checkpoint/2026-12-14-no-smoke-v3-owner-tested",
+    "commit": "c17f13a476e968b16da643489d2939cf3d5edbc4",
+    "owner_tested": true,
+    "tested_source_build": "14201",
+    "tested_steam_build": "27215354",
+    "features_confirmed": [
+      "ESP",
+      "Bunny Hop",
+      "Skittles",
+      "No Flash",
+      "No Smoke",
+      "Injector",
+      "generated profile pipeline"
+    ],
+    "performance": "Owner reported everything performed normally with no observed regression.",
+    "no_smoke_v3": "PASS: scene DrawSceneData + CSmokeVolumeSceneObjectDesc vtable gate + local smoke overlay suppression.",
+    "matching_dumper_checkpoint": {
+      "branch": "checkpoint/2026-12-14-live-capture-owner-tested",
+      "commit": "6d9425ac83250703817bc44501335108787064bb"
     }
   }
 }
