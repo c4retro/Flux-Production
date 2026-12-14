@@ -8,6 +8,7 @@
 #include "Flux_DLL/src/features/misc/BunnyHopDecision.h"
 #include "Flux_DLL/src/features/misc/SkittlesPalette.h"
 #include "Flux_DLL/src/features/esp/EspVisuals.h"
+#include "Flux_DLL/src/features/esp/SemanticBones.h"
 #include "src/integration/ShutdownShortcut.h"
 #include <algorithm>
 #include <atomic>
@@ -16,6 +17,7 @@
 #include <fstream>
 #include <functional>
 #include <iostream>
+#include <limits>
 #include <random>
 #include <set>
 #include <stdexcept>
@@ -1253,6 +1255,57 @@ int main() {
         for (int i = 0; i < 100; ++i) if (!store.save((i & 1) ? one : two, error)) { writeOk = false; break; }
         stop = true; reader.join();
         require(writeOk && readerErrors == 0, "reader saw partial data or replacement failed");
+    });
+
+    test("semantic_bone_names_and_bounded_lookup", [] {
+        using namespace flux::features;
+        require(kSemanticBoneCount == 16, "semantic bone count changed");
+        require(semanticBoneName(SemanticBone::Head) == "head", "head semantic name changed");
+        require(semanticBoneName(SemanticBone::LeftKnee) == "left_knee", "left knee semantic name changed");
+        SemanticSkeleton skeleton;
+        require(skeleton.find(SemanticBone::Head) == nullptr, "empty semantic bone unexpectedly present");
+        require(skeleton.set(SemanticBone::Head, 6, {1.0f, 2.0f, 3.0f}), "head pose rejected");
+        require(skeleton.set(SemanticBone::Chest, 4, {4.0f, 5.0f, 6.0f}), "chest pose rejected");
+        require(validateSemanticSkeleton(skeleton), "valid semantic skeleton rejected");
+        const auto* head = skeleton.find(SemanticBone::Head);
+        require(head && head->sourceIndex == 6 && head->position.z == 3.0f, "semantic head lookup changed");
+    });
+    test("semantic_skeleton_rejects_invalid_or_duplicate_sources", [] {
+        using namespace flux::features;
+        SemanticSkeleton skeleton;
+        require(!skeleton.set(SemanticBone::Head, kInvalidBoneIndex, {}), "invalid source index accepted");
+        require(!skeleton.set(SemanticBone::Head, 6,
+            {std::numeric_limits<float>::quiet_NaN(), 0.0f, 0.0f}), "non-finite pose accepted");
+        require(skeleton.set(SemanticBone::Head, 6, {0.0f, 0.0f, 1.0f}), "valid head rejected");
+        require(skeleton.set(SemanticBone::Neck, 6, {0.0f, 0.0f, 0.5f}), "valid neck rejected");
+        require(!validateSemanticSkeleton(skeleton), "duplicate source index accepted");
+    });
+    test("semantic_hitboxes_validate_capacity_and_lookup", [] {
+        using namespace flux::features;
+        SemanticHitboxSet<2> set;
+        const SemanticHitbox head{1, 6, SemanticBone::Head, HitboxShape::Capsule,
+            {-1.0f, -2.0f, -3.0f}, {1.0f, 2.0f, 3.0f}, 2.0f};
+        const SemanticHitbox chest{2, 4, SemanticBone::Chest, HitboxShape::Box,
+            {-4.0f, -3.0f, -2.0f}, {4.0f, 3.0f, 2.0f}, 0.0f};
+        require(validateSemanticHitbox(head) && validateSemanticHitbox(chest), "valid semantic hitbox rejected");
+        require(set.push(head) && set.push(chest), "valid semantic hitbox insertion failed");
+        require(set.findById(1) == &set.hitboxes[0], "hitbox id lookup changed");
+        require(set.findFirst(SemanticBone::Chest) == &set.hitboxes[1], "semantic hitbox lookup changed");
+        require(!set.push(head), "hitbox set ignored capacity or duplicate id");
+        auto malformed = chest;
+        malformed.min.x = 5.0f;
+        require(!validateSemanticHitbox(malformed), "inverted hitbox bounds accepted");
+        malformed = chest;
+        malformed.radius = 1.0f;
+        require(!validateSemanticHitbox(malformed), "box with capsule radius accepted");
+    });
+    test("semantic_hitbox_center_is_deterministic", [] {
+        using namespace flux::features;
+        const SemanticHitbox hitbox{9, 3, SemanticBone::Pelvis, HitboxShape::Box,
+            {-6.0f, 2.0f, -10.0f}, {2.0f, 8.0f, 4.0f}, 0.0f};
+        const auto center = hitboxCenterLocal(hitbox);
+        require(center.x == -2.0f && center.y == 5.0f && center.z == -3.0f,
+            "local hitbox center changed");
     });
     const auto [gamePassed, gameFailed] = runGameTests(); passed += gamePassed; failed += gameFailed;
     std::cout << "RESULT " << passed << " passed, " << failed << " failed\n";

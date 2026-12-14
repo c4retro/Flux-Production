@@ -560,6 +560,17 @@ Runtime test checklist:
 - Triggerbot was subsequently restored to the roadmap after the owner noticed it had been omitted. It is represented in the Dumper feature matrix using the existing visibility-trace, target-validity, weapon-readiness, and input foundations; no new speculative crosshair offset was added.
 - Core rule remains: **capture broadly, promote narrowly**. A captured candidate means it was found on the exact installed build; it does not become a runtime dependency until its ABI/semantics are deliberately validated.
 
+
+### 2026-12-14 Semantic Bones / Hitboxes v1 foundation
+- Branch: `feature/semantic-bones-hitboxes-v1`, based exactly on owner-tested No Smoke v3 checkpoint `c17f13a476e968b16da643489d2939cf3d5edbc4`.
+- This first pass is deliberately data-only and does not consume offsets, game memory, model pointers, or live runtime state.
+- Added bounded semantic bone vocabulary for head/neck/chest/pelvis and bilateral arm/leg landmarks.
+- Added validated semantic skeleton snapshots with explicit source-index identity and duplicate-index rejection.
+- Added bounded hitbox descriptors for box/capsule geometry, semantic association, local bounds, radius validation, deterministic local-center calculation, and ID/semantic lookup.
+- Added portable regression tests for naming/lookup, non-finite and invalid indices, duplicate source indices, hitbox bounds/radius validation, capacity, and deterministic center geometry.
+- Offset/profile flow, ESP runtime, Injector, No Flash, No Smoke, Bunny Hop, Skittles, renderer, and menu are unchanged.
+- Next promotion step is to validate model/skeleton/hitbox discovery semantics separately before any runtime consumer is allowed to depend on this layer.
+
 ## Notes
 
 Add anything here freely. This file is intentionally allowed to be messy while ideas are forming. Promote only tested, stable facts into the dated production handoff.

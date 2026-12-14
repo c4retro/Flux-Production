@@ -38,6 +38,9 @@
     <ClInclude Include="src\features\esp\EspVisuals.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="src\features\esp\SemanticBones.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="src\features\esp\Esp.h">
       <Filter>Header Files</Filter>
     </ClInclude>
