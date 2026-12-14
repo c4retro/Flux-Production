@@ -654,3 +654,20 @@ Add anything here freely. This file is intentionally allowed to be messy while i
 - Dumper Windows MSVC Release x64 build: PASS.
 - No view-angle write, input synthesis, firing behavior, visibility bypass, or anti-cheat behavior exists in this checkpoint.
 - Remaining live gate: prove semantic source indices for the observed player model(s). Prior project records contain no exact head/neck/chest/etc. index mapping, so no mapping has been invented or promoted.
+
+
+### 2026-12-14 Read-only aim bone semantic probe CI checkpoint
+- Diagnostic branch: `feature/aim-bone-semantic-probe-v1`.
+- Exact probe commit: `dc81f6c05393e9a063cc37f36af44574bed2388d`.
+- Frozen probe checkpoint: `checkpoint/2026-12-14-aim-bone-semantic-probe-ci`.
+- Required matching Dumper checkpoint: `checkpoint/2026-12-14-aim-runtime-model-identity-ci` at `70d89e4b47fb6e8d73aea854c92e370f9e0054bd`.
+- Required generated strict-runtime profile size: 80 entries.
+- Model-binding regression reference remains `checkpoint/2026-12-14-aim-runtime-model-binding-ci` at `b22d6b29164c7503b203c22d09c13bf0e7efff50`.
+- Probe behavior: identify one living on-screen enemy; show exact bounded `.vmdl` model path; scan at most 128 source bone records; reject non-finite/implausible positions; project surviving positions; draw raw source indices.
+- Raw probe results are observation only and can never auto-populate `SemanticBoneBinding`.
+- Validation on exact probe commit:
+  - source integrity: PASS
+  - portable release regression: PASS
+  - Windows MSVC Release x64 build: PASS
+- The next owner action is a private/offline runtime pass using a fresh 80-entry profile. Record model path plus visible indices for Head, Neck, Chest, Pelvis and desired leg/lower-body target points.
+- Only after that runtime evidence is recorded should a model-specific semantic binding be promoted and the aim application layer be enabled.

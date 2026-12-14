@@ -20,15 +20,16 @@
     "immutable": true
   },
   "active_research_candidate": {
-    "branch": "feature/aim-runtime-model-binding-v1",
-    "head_policy": "Use git HEAD and exact-source package provenance. Do not hard-code a moving candidate head here.",
+    "branch": "feature/aim-bone-semantic-probe-v1",
+    "head_policy": "Diagnostic branch only. Use exact source/package provenance; raw observed indices never auto-promote to semantic bindings.",
     "runtime_status": {
       "Aim Math v1": "ci_validated",
       "Aim Target Selection v1": "ci_validated",
       "Aim Runtime Acquisition v1": "ci_validated_owner_runtime_pending",
       "Semantic Capture + Proof Ingest": "ci_validated",
       "Exact Runtime Model Binding": "ci_validated_owner_runtime_pending",
-      "Semantic Bone Index Proof": "owner_runtime_probe_required",
+      "Read-only Bone Semantic Probe": "ci_validated_owner_runtime_pending",
+      "Semantic Bone Index Proof": "owner_runtime_observation_required",
       "Visibility Check": "not_implemented_fail_closed",
       "View-angle application": "not_implemented"
     }
@@ -175,5 +176,22 @@
       "ci_validated": true
     },
     "purpose": "Preserve exact-build, exact-model, model-specific semantic binding before owner runtime semantic-bone validation."
+  },
+  "aim_bone_semantic_probe_ci_checkpoint": {
+    "branch": "checkpoint/2026-12-14-aim-bone-semantic-probe-ci",
+    "commit": "dc81f6c05393e9a063cc37f36af44574bed2388d",
+    "ci_validated": true,
+    "owner_runtime_validated": false,
+    "matching_dumper_checkpoint": {
+      "branch": "checkpoint/2026-12-14-aim-runtime-model-identity-ci",
+      "commit": "70d89e4b47fb6e8d73aea854c92e370f9e0054bd",
+      "profile_entries": 80,
+      "ci_validated": true
+    },
+    "regression_reference": {
+      "branch": "checkpoint/2026-12-14-aim-runtime-model-binding-ci",
+      "commit": "b22d6b29164c7503b203c22d09c13bf0e7efff50"
+    },
+    "purpose": "Read-only owner validation of exact model-specific raw source bone indices before any semantic binding or aim-write path is enabled."
   }
 }
