@@ -571,7 +571,11 @@ Runtime test checklist:
 - Hitboxes can now be cross-checked against the explicit semantic binding before downstream code accepts them.
 - Added portable regression tests for naming/lookup, non-finite and invalid indices, duplicate source indices, hitbox bounds/radius validation, capacity, and deterministic center geometry.
 - Offset/profile flow, ESP runtime, Injector, No Flash, No Smoke, Bunny Hop, Skittles, renderer, and menu are unchanged.
-- Next promotion step is to validate model/skeleton/hitbox discovery semantics separately before any runtime consumer is allowed to depend on this layer.
+- Added pure metadata semantic validation for captured model skeletons: exact caller-supplied aliases, unique-match requirements, parent-index/cycle checks, and explicit ancestor constraints.
+- Semantic resolution is atomic: ambiguous/missing/structurally invalid candidates never partially update the accepted binding.
+- Added model-hitbox validation that verifies bone-index range and geometry, promotes only hitboxes attached to already-bound semantic bones, and keeps failure/capacity handling atomic.
+- Added dedicated branch CI for sanitized + release portable tests and Windows Release x64 compilation so this foundation is checked beyond source-integrity audits.
+- Next promotion step is to feed exact captured model metadata into these validators and record which semantic mappings are proven for the observed build before any runtime consumer is allowed to depend on them.
 
 ## Notes
 

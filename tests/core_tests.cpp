@@ -8,7 +8,7 @@
 #include "Flux_DLL/src/features/misc/BunnyHopDecision.h"
 #include "Flux_DLL/src/features/misc/SkittlesPalette.h"
 #include "Flux_DLL/src/features/esp/EspVisuals.h"
-#include "Flux_DLL/src/features/esp/SemanticBones.h"
+#include "Flux_DLL/src/features/esp/SemanticBones.h"\n#include "Flux_DLL/src/features/esp/SemanticModelValidation.h"
 #include "src/integration/ShutdownShortcut.h"
 #include <algorithm>
 #include <atomic>
@@ -1350,6 +1350,155 @@ int main() {
         require(hitboxMatchesBinding(head, binding), "matching semantic hitbox rejected");
         head.boneIndex = 7;
         require(!hitboxMatchesBinding(head, binding), "mismatched semantic hitbox accepted");
+    });
+
+    test("model_semantics_require_exact_unambiguous_names_and_parent_proof", [] {
+        using namespace flux::features;
+        constexpr std::array<ModelBoneMetadata, 8> bones{{
+            {"root", -1},
+            {"pelvis", 0},
+            {"spine_a", 1},
+            {"chest", 2},
+            {"neck", 3},
+            {"head", 4},
+            {"hand_l", 3},
+            {"hand_r", 3}
+        }};
+        constexpr std::array<std::string_view, 1> headNames{{"head"}};
+        constexpr std::array<std::string_view, 1> neckNames{{"neck"}};
+        constexpr std::array<std::string_view, 1> chestNames{{"chest"}};
+        constexpr std::array<std::string_view, 1> pelvisNames{{"pelvis"}};
+        const std::array<SemanticBoneRule, 4> rules{{
+            {SemanticBone::Head, headNames, true},
+            {SemanticBone::Neck, neckNames, true},
+            {SemanticBone::Chest, chestNames, true},
+            {SemanticBone::Pelvis, pelvisNames, true}
+        }};
+        constexpr std::array<SemanticParentConstraint, 3> constraints{{
+            {SemanticBone::Head, SemanticBone::Neck, 1},
+            {SemanticBone::Neck, SemanticBone::Chest, 2},
+            {SemanticBone::Chest, SemanticBone::Pelvis, 3}
+        }};
+
+        SemanticBoneBinding binding;
+        ModelValidationReport report;
+        require(resolveSemanticBoneBinding(bones, rules, constraints, binding, report),
+            "valid model semantics rejected");
+        require(report.valid(), "successful semantic validation left failure report");
+        require(binding.sourceIndex(SemanticBone::Head) == 5, "head source index changed");
+        require(binding.sourceIndex(SemanticBone::Neck) == 4, "neck source index changed");
+        require(binding.sourceIndex(SemanticBone::Chest) == 3, "chest source index changed");
+        require(binding.sourceIndex(SemanticBone::Pelvis) == 1, "pelvis source index changed");
+    });
+    test("model_semantics_fail_closed_on_ambiguity_without_partial_commit", [] {
+        using namespace flux::features;
+        constexpr std::array<ModelBoneMetadata, 4> bones{{
+            {"root", -1}, {"head", 0}, {"head_alt", 0}, {"chest", 0}
+        }};
+        constexpr std::array<std::string_view, 2> headNames{{"head", "head_alt"}};
+        constexpr std::array<std::string_view, 1> chestNames{{"chest"}};
+        const std::array<SemanticBoneRule, 2> rules{{
+            {SemanticBone::Head, headNames, true},
+            {SemanticBone::Chest, chestNames, true}
+        }};
+
+        SemanticBoneBinding output;
+        require(output.bind(SemanticBone::Pelvis, 0), "fixture output setup failed");
+        ModelValidationReport report;
+        require(!resolveSemanticBoneBinding(bones, rules, {}, output, report),
+            "ambiguous head mapping accepted");
+        require(report.status == ModelValidationStatus::AmbiguousSemantic &&
+            report.semantic == SemanticBone::Head, "ambiguity failure classification changed");
+        require(output.sourceIndex(SemanticBone::Pelvis) == 0 &&
+            output.sourceIndex(SemanticBone::Head) == kInvalidBoneIndex,
+            "failed semantic resolution partially committed output");
+    });
+    test("model_metadata_rejects_bad_parents_and_cycles", [] {
+        using namespace flux::features;
+        ModelValidationReport report;
+        constexpr std::array<ModelBoneMetadata, 2> outOfRange{{
+            {"root", -1}, {"head", 9}
+        }};
+        require(!validateModelSkeletonMetadata(outOfRange, report) &&
+            report.status == ModelValidationStatus::InvalidParent,
+            "out-of-range parent accepted");
+
+        constexpr std::array<ModelBoneMetadata, 3> cycle{{
+            {"a", 1}, {"b", 2}, {"c", 0}
+        }};
+        require(!validateModelSkeletonMetadata(cycle, report) &&
+            report.status == ModelValidationStatus::ParentCycle,
+            "parent cycle accepted");
+    });
+    test("model_semantic_parent_constraints_reject_wrong_structure", [] {
+        using namespace flux::features;
+        constexpr std::array<ModelBoneMetadata, 5> bones{{
+            {"root", -1}, {"chest", 0}, {"neck", 1}, {"head", 0}, {"other", 2}
+        }};
+        constexpr std::array<std::string_view, 1> headNames{{"head"}};
+        constexpr std::array<std::string_view, 1> neckNames{{"neck"}};
+        const std::array<SemanticBoneRule, 2> rules{{
+            {SemanticBone::Head, headNames, true},
+            {SemanticBone::Neck, neckNames, true}
+        }};
+        constexpr std::array<SemanticParentConstraint, 1> constraints{{
+            {SemanticBone::Head, SemanticBone::Neck, 2}
+        }};
+        SemanticBoneBinding binding;
+        ModelValidationReport report;
+        require(!resolveSemanticBoneBinding(bones, rules, constraints, binding, report) &&
+            report.status == ModelValidationStatus::ConstraintFailed,
+            "structurally unrelated head/neck accepted");
+    });
+    test("model_hitboxes_promote_only_semantically_bound_bones", [] {
+        using namespace flux::features;
+        SemanticBoneBinding binding;
+        require(binding.bind(SemanticBone::Head, 5) &&
+            binding.bind(SemanticBone::Chest, 3), "fixture binding failed");
+        constexpr std::array<ModelHitboxMetadata, 3> source{{
+            {10, 5, HitboxShape::Capsule, {-1.0f,-1.0f,-1.0f}, {1.0f,1.0f,1.0f}, 2.0f},
+            {11, 3, HitboxShape::Box, {-2.0f,-3.0f,-4.0f}, {2.0f,3.0f,4.0f}, 0.0f},
+            {12, 7, HitboxShape::Capsule, {-1.0f,-1.0f,-2.0f}, {1.0f,1.0f,2.0f}, 1.0f}
+        }};
+        SemanticHitboxSet<4> hitboxes;
+        ModelValidationReport report;
+        require(collectSemanticHitboxes(binding, source, 8, hitboxes, report),
+            "valid model hitboxes rejected");
+        require(hitboxes.count == 2, "unbound model hitbox was promoted");
+        require(hitboxes.findFirst(SemanticBone::Head) &&
+            hitboxes.findFirst(SemanticBone::Head)->boneIndex == 5,
+            "head hitbox semantic binding changed");
+        require(hitboxes.findFirst(SemanticBone::Chest) &&
+            hitboxes.findFirst(SemanticBone::Chest)->boneIndex == 3,
+            "chest hitbox semantic binding changed");
+    });
+    test("model_hitbox_validation_is_atomic_on_bad_geometry_or_capacity", [] {
+        using namespace flux::features;
+        SemanticBoneBinding binding;
+        require(binding.bind(SemanticBone::Head, 1), "fixture binding failed");
+        SemanticHitboxSet<1> output;
+        require(output.push({99, 1, SemanticBone::Head, HitboxShape::Box,
+            {-1.0f,-1.0f,-1.0f}, {1.0f,1.0f,1.0f}, 0.0f}), "fixture output setup failed");
+
+        constexpr std::array<ModelHitboxMetadata, 1> bad{{
+            {1, 1, HitboxShape::Box, {2.0f,0.0f,0.0f}, {1.0f,1.0f,1.0f}, 0.0f}
+        }};
+        ModelValidationReport report;
+        require(!collectSemanticHitboxes(binding, bad, 2, output, report) &&
+            report.status == ModelValidationStatus::InvalidHitbox,
+            "malformed hitbox geometry accepted");
+        require(output.count == 1 && output.hitboxes[0].id == 99,
+            "failed hitbox collection partially committed output");
+
+        constexpr std::array<ModelHitboxMetadata, 2> tooMany{{
+            {1, 1, HitboxShape::Box, {-1.0f,-1.0f,-1.0f}, {1.0f,1.0f,1.0f}, 0.0f},
+            {2, 1, HitboxShape::Capsule, {-2.0f,-1.0f,-1.0f}, {2.0f,1.0f,1.0f}, 1.0f}
+        }};
+        require(!collectSemanticHitboxes(binding, tooMany, 2, output, report) &&
+            report.status == ModelValidationStatus::HitboxCapacity,
+            "semantic hitbox capacity overflow accepted");
+        require(output.count == 1 && output.hitboxes[0].id == 99,
+            "capacity failure partially committed output");
     });
     const auto [gamePassed, gameFailed] = runGameTests(); passed += gamePassed; failed += gameFailed;
     std::cout << "RESULT " << passed << " passed, " << failed << " failed\n";

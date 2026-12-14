@@ -63,7 +63,7 @@
     <ClInclude Include="src\renderer\Dx11Renderer.h" />
     <ClInclude Include="src\features\esp\Esp.h" />
     <ClInclude Include="src\features\esp\EspVisuals.h" />
-    <ClInclude Include="src\features\esp\SemanticBones.h" />
+    <ClInclude Include="src\features\esp\SemanticBones.h" />\n    <ClInclude Include="src\features\esp\SemanticModelValidation.h" />
     <ClInclude Include="src\features\misc\Skittles.h" />
     <ClInclude Include="src\features\misc\SkittlesPalette.h" />
     <ClInclude Include="src\features\misc\VisualSuppressions.h" />
