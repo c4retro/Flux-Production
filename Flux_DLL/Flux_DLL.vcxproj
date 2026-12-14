@@ -53,6 +53,7 @@
     <ClCompile Include="src\features\esp\Esp.cpp" />
     <ClCompile Include="src\features\misc\Skittles.cpp" />
     <ClCompile Include="src\features\misc\VisualSuppressions.cpp" />
+    <ClCompile Include="src\features\aim\AimBoneSemanticProbe.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\features\FeatureInterfaces.h" />
@@ -71,6 +72,7 @@
     <ClInclude Include="src\features\aim\AimMath.h" />
     <ClInclude Include="src\features\aim\AimTargeting.h" />
     <ClInclude Include="src\features\aim\AimRuntimeAcquisition.h" />
+    <ClInclude Include="src\features\aim\AimBoneSemanticProbe.h" />
     <ClInclude Include="src\features\misc\Skittles.h" />
     <ClInclude Include="src\features\misc\SkittlesPalette.h" />
     <ClInclude Include="src\features\misc\VisualSuppressions.h" />
