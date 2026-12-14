@@ -62,6 +62,7 @@ private:
     bool smokeUnavailableLogged_ = false;
     bool flashFaultLogged_ = false;
     bool smokeFaultLogged_ = false;
+    bool smokeOverlayFaultLogged_ = false;
     bool flashAppliedLogged_ = false;
     bool smokeAppliedLogged_ = false;
 
