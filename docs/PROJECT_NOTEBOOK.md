@@ -690,3 +690,11 @@ Add anything here freely. This file is intentionally allowed to be messy while i
   - portable release regression: PASS
   - Windows MSVC Release x64 diagnostic build: PASS
 - The older probe checkpoint remains historical evidence only and should not be used for further owner runtime testing.
+
+
+### 2026-12-14 Aim bone probe menu/render correction
+- Owner runtime test found the diagnostic labels appeared only while the FLUX menu was open.
+- Root cause: the production integration intentionally skips the backbuffer render path when the menu is hidden and Box/Skittles are disabled. The diagnostic probe had not been added to that branch-only render decision.
+- Corrected the diagnostic branch so the probe keeps the overlay render path alive with the menu closed.
+- Reduced diagnostic draw load by retaining only plausible central-body bones within a bounded 34-unit horizontal radius and -4..92 vertical range from pawn origin.
+- This filtering is diagnostic-only and does not change semantic proof, target selection, production ESP, or the frozen clean aim-runtime checkpoints.

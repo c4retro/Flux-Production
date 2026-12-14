@@ -300,6 +300,19 @@ bool AimBoneSemanticProbe::refreshWorldSnapshot(
         if (!plausibleBoneNear(position,target.origin))
             continue;
 
+        // Owner validation only needs the central body chain. Finger, weapon,
+        // backpack and other attachment bones create most of the text/vertex
+        // load while adding no value for Head/Neck/Chest/Pelvis/Leg mapping.
+        const float dx = position.x - target.origin.x;
+        const float dy = position.y - target.origin.y;
+        const float dz = position.z - target.origin.z;
+        const float radialSquared = dx*dx + dy*dy;
+        if (!std::isfinite(radialSquared) ||
+            radialSquared > 34.0f * 34.0f ||
+            dz < -4.0f ||
+            dz > 92.0f)
+            continue;
+
         if (nextCount >= nextPoints.size())
             break;
 

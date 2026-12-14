@@ -34,6 +34,9 @@ struct Runtime;
 std::atomic<Runtime*> current{nullptr};
 std::atomic<bool> starting{false};
 thread_local bool inPresent=false;
+// Diagnostic branch only: unlike production overlays, the semantic probe must
+// keep the backbuffer render path alive even when the FLUX menu is hidden.
+inline constexpr bool kAimBoneProbeDiagnosticOverlay = true;
 Present originalPresent=nullptr;Present1 originalPresent1=nullptr;Resize originalResize=nullptr;Resize1 originalResize1=nullptr;
 HRESULT STDMETHODCALLTYPE presentHook(IDXGISwapChain*,UINT,UINT);
 HRESULT STDMETHODCALLTYPE present1Hook(IDXGISwapChain1*,UINT,UINT,const DXGI_PRESENT_PARAMETERS*);
@@ -258,7 +261,8 @@ struct Runtime {
         }
         input();if(stopping.load())return false;
         FluxStateV1 menu{};menu.struct_size=sizeof(menu);check(api.get_state(session,&menu),"menu visibility");
-        if(!menu.visible && !menu.settings.box && !menu.skittles) {
+        if(!menu.visible && !menu.settings.box && !menu.skittles &&
+           !kAimBoneProbeDiagnosticOverlay) {
             if(!menu.no_flash && !menu.no_smoke) return false;
             // Visual suppressions need no backbuffer target. Tick the DLL with
             // nonzero dimensions and avoid the overlay/context-state path.
