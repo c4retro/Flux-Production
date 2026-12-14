@@ -601,6 +601,15 @@ Runtime test checklist:
   - release portable suite: 105/105 PASS
   - Windows MSVC Release x64 solution build: PASS, 0 warnings, 0 errors
 
+
+### 2026-12-14 Semantic Capture Ingest v1
+- Branch: `feature/semantic-capture-ingest-v1`, based exactly on Aim Math v1 validated head `ecd764abbdb699343b694678a0d8cb0069047f85`.
+- Added strict ingestion for `docs/SEMANTIC_MODEL_CAPTURE_CONTRACT.md` JSON artifacts.
+- Parser validates schema/game/build provenance, model identity, declared bone count, contiguous source indices, exact bone names, parent range/cycles, unique hitbox-set IDs, unique hitbox IDs, supported shapes, finite/ordered bounds, radius rules, and bone-index range.
+- Parsing is atomic: malformed or semantically invalid input does not partially replace caller state.
+- Added conversion helpers from owned capture records to the existing model-bone and hitbox validator inputs; no runtime memory, model pointer, hook, or input path is involved.
+- A valid capture can now flow directly: JSON -> owned capture -> model metadata -> semantic binding -> semantic hitbox set.
+
 ## Notes
 
 Add anything here freely. This file is intentionally allowed to be messy while ideas are forming. Promote only tested, stable facts into the dated production handoff.

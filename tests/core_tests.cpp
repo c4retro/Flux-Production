@@ -10,6 +10,7 @@
 #include "Flux_DLL/src/features/esp/EspVisuals.h"
 #include "Flux_DLL/src/features/esp/SemanticBones.h"
 #include "Flux_DLL/src/features/esp/SemanticModelValidation.h"
+#include "Flux_DLL/src/features/esp/SemanticModelCapture.h"
 #include "Flux_DLL/src/features/aim/AimMath.h"
 #include "src/integration/ShutdownShortcut.h"
 #include <algorithm>
@@ -1601,6 +1602,180 @@ int main() {
         const CandidateScore lowerId{2.0f,50.0f,3};
         require(betterCandidate(lowerId, near),
             "stable id did not break complete tie deterministically");
+    });
+
+    test("semantic_capture_parses_and_feeds_model_validator", [] {
+        using namespace flux::features;
+        const std::string json = R"JSON({
+          "schema_version":1,
+          "game":"cs2",
+          "source_build_number":14201,
+          "steam_build_id":"27215354",
+          "model":{"name":"characters/models/test_player.vmdl","bone_count":5},
+          "bones":[
+            {"index":0,"name":"root","parent_index":-1},
+            {"index":1,"name":"pelvis","parent_index":0},
+            {"index":2,"name":"chest","parent_index":1},
+            {"index":3,"name":"neck","parent_index":2},
+            {"index":4,"name":"head","parent_index":3}
+          ],
+          "hitbox_sets":[
+            {"id":0,"name":"default","hitboxes":[
+              {"id":10,"name":"head","bone_index":4,"shape":"capsule",
+               "min":[-1.0,-1.0,-1.0],"max":[1.0,1.0,1.0],"radius":2.0},
+              {"id":11,"name":"chest","bone_index":2,"shape":"box",
+               "min":[-2.0,-3.0,-4.0],"max":[2.0,3.0,4.0],"radius":0.0}
+            ]}
+          ]
+        })JSON";
+
+        SemanticModelCapture capture;
+        CaptureParseReport parseReport;
+        require(parseSemanticModelCapture(json, capture, parseReport),
+            "valid semantic capture rejected");
+        require(parseReport.valid() && capture.bones.size() == 5 &&
+            capture.hitboxSets.size() == 1, "semantic capture contents changed");
+
+        std::vector<ModelBoneMetadata> bones;
+        std::vector<ModelHitboxMetadata> hitboxes;
+        require(buildModelBoneMetadataViews(capture, bones),
+            "capture bone views rejected");
+        require(buildModelHitboxMetadata(capture, 0, hitboxes) && hitboxes.size() == 2,
+            "capture hitbox conversion rejected");
+
+        constexpr std::array<std::string_view,1> headNames{{"head"}};
+        constexpr std::array<std::string_view,1> neckNames{{"neck"}};
+        constexpr std::array<std::string_view,1> chestNames{{"chest"}};
+        const std::array<SemanticBoneRule,3> rules{{
+            {SemanticBone::Head, headNames, true},
+            {SemanticBone::Neck, neckNames, true},
+            {SemanticBone::Chest, chestNames, true}
+        }};
+        constexpr std::array<SemanticParentConstraint,2> constraints{{
+            {SemanticBone::Head, SemanticBone::Neck, 1},
+            {SemanticBone::Neck, SemanticBone::Chest, 1}
+        }};
+        SemanticBoneBinding binding;
+        ModelValidationReport modelReport;
+        require(resolveSemanticBoneBinding(bones, rules, constraints, binding, modelReport),
+            "capture did not feed semantic binding");
+        require(binding.sourceIndex(SemanticBone::Head) == 4 &&
+            binding.sourceIndex(SemanticBone::Chest) == 2,
+            "capture semantic source mapping changed");
+
+        SemanticHitboxSet<4> semanticHitboxes;
+        require(collectSemanticHitboxes(binding, hitboxes, capture.bones.size(),
+            semanticHitboxes, modelReport), "capture hitboxes did not feed semantic validator");
+        require(semanticHitboxes.count == 2,
+            "capture semantic hitbox count changed");
+    });
+    test("semantic_capture_rejects_bad_provenance_atomically", [] {
+        using namespace flux::features;
+        SemanticModelCapture output;
+        output.modelName = "unchanged";
+        CaptureParseReport report;
+        const std::string json =
+            R"({"schema_version":1,"game":"cs2","source_build_number":0,"
+            R"(steam_build_id":"x","model":{"name":"m","bone_count":1},)"
+            R"("bones":[{"index":0,"name":"root","parent_index":-1}],)"
+            R"("hitbox_sets":[]})";
+        require(!parseSemanticModelCapture(json, output, report) &&
+            report.status == CaptureParseStatus::InvalidProvenance,
+            "invalid capture provenance accepted");
+        require(output.modelName == "unchanged",
+            "failed capture parse partially modified output");
+    });
+    test("semantic_capture_requires_contiguous_bones_and_matching_count", [] {
+        using namespace flux::features;
+        CaptureParseReport report;
+        SemanticModelCapture output;
+        const std::string badIndex = R"({
+          "schema_version":1,"game":"cs2","source_build_number":1,"steam_build_id":"1",
+          "model":{"name":"m","bone_count":2},
+          "bones":[
+            {"index":0,"name":"root","parent_index":-1},
+            {"index":2,"name":"head","parent_index":0}
+          ],
+          "hitbox_sets":[]
+        })";
+        require(!parseSemanticModelCapture(badIndex, output, report) &&
+            report.status == CaptureParseStatus::InvalidBoneIndex,
+            "non-contiguous bone indices accepted");
+
+        const std::string badCount = R"({
+          "schema_version":1,"game":"cs2","source_build_number":1,"steam_build_id":"1",
+          "model":{"name":"m","bone_count":3},
+          "bones":[
+            {"index":0,"name":"root","parent_index":-1},
+            {"index":1,"name":"head","parent_index":0}
+          ],
+          "hitbox_sets":[]
+        })";
+        require(!parseSemanticModelCapture(badCount, output, report) &&
+            report.status == CaptureParseStatus::InvalidBoneTable,
+            "bone-count mismatch accepted");
+    });
+    test("semantic_capture_rejects_unknown_or_malformed_hitboxes", [] {
+        using namespace flux::features;
+        CaptureParseReport report;
+        SemanticModelCapture output;
+        const std::string badShape = R"({
+          "schema_version":1,"game":"cs2","source_build_number":1,"steam_build_id":"1",
+          "model":{"name":"m","bone_count":1},
+          "bones":[{"index":0,"name":"root","parent_index":-1}],
+          "hitbox_sets":[{"id":0,"name":"default","hitboxes":[
+            {"id":1,"bone_index":0,"shape":"sphere",
+             "min":[-1,-1,-1],"max":[1,1,1],"radius":1}
+          ]}]
+        })";
+        require(!parseSemanticModelCapture(badShape, output, report) &&
+            report.status == CaptureParseStatus::InvalidHitboxShape,
+            "unknown hitbox shape accepted");
+
+        const std::string badBounds = R"({
+          "schema_version":1,"game":"cs2","source_build_number":1,"steam_build_id":"1",
+          "model":{"name":"m","bone_count":1},
+          "bones":[{"index":0,"name":"root","parent_index":-1}],
+          "hitbox_sets":[{"id":0,"name":"default","hitboxes":[
+            {"id":1,"bone_index":0,"shape":"box",
+             "min":[2,0,0],"max":[1,1,1],"radius":0}
+          ]}]
+        })";
+        require(!parseSemanticModelCapture(badBounds, output, report) &&
+            report.status == CaptureParseStatus::InvalidHitbox,
+            "inverted captured hitbox bounds accepted");
+    });
+    test("semantic_capture_rejects_duplicate_hitbox_identity", [] {
+        using namespace flux::features;
+        CaptureParseReport report;
+        SemanticModelCapture output;
+        const std::string duplicateSet = R"({
+          "schema_version":1,"game":"cs2","source_build_number":1,"steam_build_id":"1",
+          "model":{"name":"m","bone_count":1},
+          "bones":[{"index":0,"name":"root","parent_index":-1}],
+          "hitbox_sets":[
+            {"id":0,"name":"a","hitboxes":[]},
+            {"id":0,"name":"b","hitboxes":[]}
+          ]
+        })";
+        require(!parseSemanticModelCapture(duplicateSet, output, report) &&
+            report.status == CaptureParseStatus::DuplicateHitboxSet,
+            "duplicate hitbox-set id accepted");
+
+        const std::string duplicateHitbox = R"({
+          "schema_version":1,"game":"cs2","source_build_number":1,"steam_build_id":"1",
+          "model":{"name":"m","bone_count":1},
+          "bones":[{"index":0,"name":"root","parent_index":-1}],
+          "hitbox_sets":[{"id":0,"name":"a","hitboxes":[
+            {"id":1,"bone_index":0,"shape":"box",
+             "min":[-1,-1,-1],"max":[1,1,1],"radius":0},
+            {"id":1,"bone_index":0,"shape":"box",
+             "min":[-2,-2,-2],"max":[2,2,2],"radius":0}
+          ]}]
+        })";
+        require(!parseSemanticModelCapture(duplicateHitbox, output, report) &&
+            report.status == CaptureParseStatus::DuplicateHitboxId,
+            "duplicate hitbox id accepted");
     });
     const auto [gamePassed, gameFailed] = runGameTests(); passed += gamePassed; failed += gameFailed;
     std::cout << "RESULT " << passed << " passed, " << failed << " failed\n";
