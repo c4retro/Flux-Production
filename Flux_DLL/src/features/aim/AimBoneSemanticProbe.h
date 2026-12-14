@@ -2,10 +2,12 @@
 #include "Flux_DLL/src/menu/MenuLayout.h"
 #include "Flux_DLL/src/features/aim/AimRuntimeAcquisition.h"
 #include "src/game/WindowsGameContext.h"
+#include <array>
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace flux::features::aim {
@@ -24,10 +26,18 @@ public:
         std::uint32_t height) noexcept;
 
 private:
+    struct ProbePoint {
+        std::uint16_t index = 0;
+        SemanticVec3 world{};
+    };
+
+    static constexpr std::size_t kProbeBoneCount = 128;
+
     void initialize() noexcept;
-    std::vector<DrawCommand> sample(
+    bool refreshWorldSnapshot(
+        const std::array<float,16>& matrix,
         std::uint32_t width,
-        std::uint32_t height);
+        std::uint32_t height) noexcept;
 
     game::OffsetProfile profile_;
     AimRuntimeOffsets offsets_{};
@@ -43,8 +53,11 @@ private:
         Rejected
     };
     State state_ = State::Disabled;
-    std::chrono::steady_clock::time_point lastSample_{};
-    std::vector<DrawCommand> cache_;
+
+    std::chrono::steady_clock::time_point lastSnapshot_{};
+    std::array<ProbePoint,kProbeBoneCount> points_{};
+    std::size_t pointCount_ = 0;
+    std::string status_;
 };
 
 } // namespace flux::features::aim

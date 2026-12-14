@@ -4,15 +4,17 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstring>
+#include <limits>
 #include <span>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace flux::features::aim {
 namespace {
 
-constexpr std::uint32_t kProbeBoneCount = 128;
-constexpr auto kProbeRefresh = std::chrono::milliseconds{100};
+constexpr auto kSnapshotRefresh = std::chrono::milliseconds{250};
 constexpr float kProbeTextScale = 0.58f;
 constexpr Color kProbePanel{0,0,0,190};
 constexpr Color kProbeText{255,255,255,255};
@@ -83,8 +85,10 @@ AimBoneSemanticProbe::AimBoneSemanticProbe(
 
         viewMatrixOffset_ = *matrix->value;
         expectedVersion_ = profile_.expectedVersion;
+        status_ = "AIM BONE PROBE / initializing";
         state_ = State::Idle;
     } catch (...) {
+        status_ = "AIM BONE PROBE / initialization rejected";
         state_ = State::Rejected;
     }
 }
@@ -104,6 +108,7 @@ void AimBoneSemanticProbe::initialize() noexcept {
             !game::userAddress(
                 client->base,
                 static_cast<std::size_t>(client->imageSize))) {
+            status_ = "AIM BONE PROBE / exact build mismatch";
             state_ = State::Rejected;
             return;
         }
@@ -111,69 +116,37 @@ void AimBoneSemanticProbe::initialize() noexcept {
         moduleBase_ = client->base;
         memory_ = std::make_unique<game::WindowsReadOnlyMemory>(
             GetCurrentProcessId());
+        status_ = "AIM BONE PROBE / ready";
         state_ = State::Ready;
     } catch (...) {
         memory_.reset();
+        status_ = "AIM BONE PROBE / initialization failed";
         state_ = State::Rejected;
     }
 }
 
-std::vector<DrawCommand> AimBoneSemanticProbe::draw(
+bool AimBoneSemanticProbe::refreshWorldSnapshot(
+    const std::array<float,16>& matrix,
     std::uint32_t width,
     std::uint32_t height) noexcept {
-    try {
-        if (!width || !height)
-            return {};
-        if (state_ == State::Idle)
-            initialize();
-        if (state_ != State::Ready || !memory_)
-            return {};
-
-        const auto now = std::chrono::steady_clock::now();
-        if (!cache_.empty() && now - lastSample_ < kProbeRefresh)
-            return cache_;
-
-        cache_ = sample(width, height);
-        lastSample_ = now;
-        return cache_;
-    } catch (...) {
-        cache_.clear();
-        state_ = State::Rejected;
-        return {};
-    }
-}
-
-std::vector<DrawCommand> AimBoneSemanticProbe::sample(
-    std::uint32_t width,
-    std::uint32_t height) {
     using namespace game::research;
+    if (!memory_)
+        return false;
+
     const auto& memory = *memory_;
-    std::vector<DrawCommand> draw;
-    draw.reserve(96);
+    std::array<ProbePoint,kProbeBoneCount> nextPoints{};
+    std::size_t nextCount = 0;
+    std::string nextStatus;
 
     std::uint64_t controller = 0;
     std::uint64_t list = 0;
-    std::array<float,16> matrix{};
-
-    if (!aimRead(
-            memory,
-            moduleBase_,
-            offsets_.localController,
-            controller) ||
-        !aimPointerOkay(memory, controller) ||
-        !aimRead(
-            memory,
-            moduleBase_,
-            offsets_.entityList,
-            list) ||
-        !aimPointerOkay(memory, list) ||
-        !aimRead(
-            memory,
-            moduleBase_,
-            viewMatrixOffset_,
-            matrix)) {
-        appendProbeStatus(draw, width, "AIM BONE PROBE / waiting for local game state");
-        return draw;
+    if (!aimRead(memory,moduleBase_,offsets_.localController,controller) ||
+        !aimPointerOkay(memory,controller) ||
+        !aimRead(memory,moduleBase_,offsets_.entityList,list) ||
+        !aimPointerOkay(memory,list)) {
+        pointCount_ = 0;
+        status_ = "AIM BONE PROBE / waiting for local game state";
+        return false;
     }
 
     const auto resolve = [&](std::uint32_t index) noexcept -> std::uint64_t {
@@ -181,26 +154,29 @@ std::vector<DrawCommand> AimBoneSemanticProbe::sample(
             return 0;
         std::uint64_t chunk = 0;
         std::uint64_t entity = 0;
-        if (!aimRead(memory, list, chunkPointerOffset(index), chunk) ||
-            !aimPointerOkay(memory, chunk) ||
-            !aimRead(memory, chunk, espEntryPointerOffset(index), entity) ||
-            !aimPointerOkay(memory, entity))
+        if (!aimRead(memory,list,chunkPointerOffset(index),chunk) ||
+            !aimPointerOkay(memory,chunk) ||
+            !aimRead(memory,chunk,espEntryPointerOffset(index),entity) ||
+            !aimPointerOkay(memory,entity))
             return 0;
         return entity;
     };
 
     std::uint32_t localHandle = 0;
-    if (!aimRead(memory, controller, offsets_.pawnHandle, localHandle)) {
-        appendProbeStatus(draw, width, "AIM BONE PROBE / local pawn handle unavailable");
-        return draw;
+    if (!aimRead(memory,controller,offsets_.pawnHandle,localHandle)) {
+        pointCount_ = 0;
+        status_ = "AIM BONE PROBE / local pawn handle unavailable";
+        return false;
     }
+
     const auto localPawn = resolve(handleToIndex(localHandle));
     std::uint8_t localTeam = 0;
     if (!localPawn ||
-        !aimRead(memory, localPawn, offsets_.team, localTeam) ||
+        !aimRead(memory,localPawn,offsets_.team,localTeam) ||
         (localTeam != 2 && localTeam != 3)) {
-        appendProbeStatus(draw, width, "AIM BONE PROBE / local team unavailable");
-        return draw;
+        pointCount_ = 0;
+        status_ = "AIM BONE PROBE / local team unavailable";
+        return false;
     }
 
     struct Target {
@@ -215,7 +191,7 @@ std::vector<DrawCommand> AimBoneSemanticProbe::sample(
             continue;
 
         std::uint32_t handle = 0;
-        if (!aimRead(memory, otherController, offsets_.pawnHandle, handle))
+        if (!aimRead(memory,otherController,offsets_.pawnHandle,handle))
             continue;
         const auto pawn = resolve(handleToIndex(handle));
         if (!pawn || pawn == localPawn)
@@ -223,18 +199,18 @@ std::vector<DrawCommand> AimBoneSemanticProbe::sample(
 
         std::int32_t health = 0;
         std::uint8_t team = 0;
-        if (!aimRead(memory, pawn, offsets_.health, health) ||
+        if (!aimRead(memory,pawn,offsets_.health,health) ||
             health <= 0 || health > 100 ||
-            !aimRead(memory, pawn, offsets_.team, team) ||
+            !aimRead(memory,pawn,offsets_.team,team) ||
             (team != 2 && team != 3) ||
             team == localTeam)
             continue;
 
         std::uint64_t scene = 0;
         SemanticVec3 origin{};
-        if (!aimRead(memory, pawn, offsets_.sceneNode, scene) ||
-            !aimPointerOkay(memory, scene) ||
-            !aimRead(memory, scene, offsets_.absOrigin, origin) ||
+        if (!aimRead(memory,pawn,offsets_.sceneNode,scene) ||
+            !aimPointerOkay(memory,scene) ||
+            !aimRead(memory,scene,offsets_.absOrigin,origin) ||
             !plausibleAimPosition(origin))
             continue;
 
@@ -251,94 +227,177 @@ std::vector<DrawCommand> AimBoneSemanticProbe::sample(
         if (!screen || !screen->onScreen)
             continue;
 
-        target = {pawn, scene, origin};
+        target = {pawn,scene,origin};
         break;
     }
 
     if (!target.pawn) {
-        appendProbeStatus(draw, width, "AIM BONE PROBE / put one living enemy on screen");
-        return draw;
+        pointCount_ = 0;
+        status_ = "AIM BONE PROBE / put one living enemy on screen";
+        return false;
     }
 
     std::uint64_t modelState = 0;
     std::uint64_t modelString = 0;
     std::uint64_t boneArrayAddress = 0;
     std::uint64_t boneArray = 0;
-    if (!game::checkedAdd(
-            target.scene,
-            offsets_.modelState,
-            modelState) ||
-        !aimRead(
-            memory,
-            modelState,
-            offsets_.modelName,
-            modelString) ||
-        !aimPointerOkay(memory, modelString) ||
-        !game::checkedAdd(
-            modelState,
-            offsets_.boneArray,
-            boneArrayAddress) ||
+    if (!game::checkedAdd(target.scene,offsets_.modelState,modelState) ||
+        !aimRead(memory,modelState,offsets_.modelName,modelString) ||
+        !aimPointerOkay(memory,modelString) ||
+        !game::checkedAdd(modelState,offsets_.boneArray,boneArrayAddress) ||
         !memory.read(
             boneArrayAddress,
-            std::as_writable_bytes(
-                std::span<std::uint64_t>(&boneArray,1))) ||
-        !aimPointerOkay(memory, boneArray)) {
-        appendProbeStatus(draw, width, "AIM BONE PROBE / model state unavailable");
-        return draw;
+            std::as_writable_bytes(std::span<std::uint64_t>(&boneArray,1))) ||
+        !aimPointerOkay(memory,boneArray)) {
+        pointCount_ = 0;
+        status_ = "AIM BONE PROBE / model state unavailable";
+        return false;
     }
 
     std::string modelName;
-    if (!readBoundedAimModelName(memory, modelString, modelName)) {
-        appendProbeStatus(draw, width, "AIM BONE PROBE / model name rejected");
-        return draw;
+    if (!readBoundedAimModelName(memory,modelString,modelName)) {
+        pointCount_ = 0;
+        status_ = "AIM BONE PROBE / model name rejected";
+        return false;
     }
 
-    appendProbeStatus(
-        draw,
-        width,
-        "AIM BONE PROBE / READ ONLY / " + modelName);
+    if (offsets_.boneStride == 0 ||
+        offsets_.boneStride > 256 ||
+        offsets_.bonePositionOffset >
+            offsets_.boneStride - sizeof(SemanticVec3) ||
+        kProbeBoneCount >
+            (std::numeric_limits<std::size_t>::max)() /
+                static_cast<std::size_t>(offsets_.boneStride)) {
+        pointCount_ = 0;
+        status_ = "AIM BONE PROBE / invalid bone layout";
+        return false;
+    }
+
+    const std::size_t bytesRequired =
+        kProbeBoneCount * static_cast<std::size_t>(offsets_.boneStride);
+    std::vector<std::byte> boneBuffer(bytesRequired);
+    if (!memory.read(boneArray,boneBuffer)) {
+        pointCount_ = 0;
+        status_ = "AIM BONE PROBE / bone buffer unavailable";
+        return false;
+    }
 
     for (std::uint32_t index = 0; index < kProbeBoneCount; ++index) {
-        std::uint64_t address = 0;
-        const auto recordOffset =
-            static_cast<std::uint64_t>(index) * offsets_.boneStride;
-        if (!game::checkedAdd(boneArray, recordOffset, address) ||
-            !game::checkedAdd(
-                address,
-                offsets_.bonePositionOffset,
-                address))
-            continue;
+        const std::size_t offset =
+            static_cast<std::size_t>(index) *
+                static_cast<std::size_t>(offsets_.boneStride) +
+            static_cast<std::size_t>(offsets_.bonePositionOffset);
+
+        if (offset > boneBuffer.size() - sizeof(SemanticVec3))
+            break;
 
         SemanticVec3 position{};
-        if (!memory.read(
-                address,
-                std::as_writable_bytes(
-                    std::span<SemanticVec3>(&position,1))) ||
-            !plausibleBoneNear(position, target.origin))
+        std::memcpy(
+            &position,
+            boneBuffer.data() + offset,
+            sizeof(position));
+
+        if (!plausibleBoneNear(position,target.origin))
             continue;
 
-        const std::array<float,3> world{
-            position.x,
-            position.y,
-            position.z
+        if (nextCount >= nextPoints.size())
+            break;
+
+        nextPoints[nextCount++] = {
+            static_cast<std::uint16_t>(index),
+            position
         };
-        const auto screen = projectWorld(
-            matrix,
-            world,
-            static_cast<int>(width),
-            static_cast<int>(height));
-        if (!screen || !screen->onScreen)
-            continue;
-
-        const std::string label = std::to_string(index);
-        const float x = static_cast<float>(screen->x) + 2.0f +
-            static_cast<float>(index % 3U) * 3.0f;
-        const float y = static_cast<float>(screen->y) - 4.0f -
-            static_cast<float>(index % 2U) * 5.0f;
-        appendProbeText(draw, x, y, label);
     }
 
-    return draw;
+    points_ = nextPoints;
+    pointCount_ = nextCount;
+    status_ = "AIM BONE PROBE / READ ONLY / " + modelName;
+    return nextCount != 0;
+}
+
+std::vector<DrawCommand> AimBoneSemanticProbe::draw(
+    std::uint32_t width,
+    std::uint32_t height) noexcept {
+    try {
+        if (!width || !height)
+            return {};
+
+        if (state_ == State::Idle)
+            initialize();
+
+        std::vector<DrawCommand> draw;
+        draw.reserve(96);
+
+        if (state_ != State::Ready || !memory_) {
+            if (!status_.empty())
+                appendProbeStatus(draw,width,status_);
+            return draw;
+        }
+
+        std::array<float,16> matrix{};
+        if (!aimRead(
+                *memory_,
+                moduleBase_,
+                viewMatrixOffset_,
+                matrix)) {
+            appendProbeStatus(
+                draw,
+                width,
+                "AIM BONE PROBE / view matrix unavailable");
+            return draw;
+        }
+
+        const auto now = std::chrono::steady_clock::now();
+        if (lastSnapshot_.time_since_epoch().count() == 0 ||
+            now - lastSnapshot_ >= kSnapshotRefresh) {
+            (void)refreshWorldSnapshot(matrix,width,height);
+            lastSnapshot_ = now;
+        }
+
+        appendProbeStatus(
+            draw,
+            width,
+            status_.empty()
+                ? "AIM BONE PROBE / waiting"
+                : status_);
+
+        // World-space points are cached, but projection is intentionally done
+        // every frame using the current matrix. Camera motion therefore stays
+        // visually attached to the model instead of dragging behind a cached
+        // set of screen coordinates.
+        for (std::size_t i = 0; i < pointCount_; ++i) {
+            const auto& point = points_[i];
+            const std::array<float,3> world{
+                point.world.x,
+                point.world.y,
+                point.world.z
+            };
+
+            const auto screen = game::research::projectWorld(
+                matrix,
+                world,
+                static_cast<int>(width),
+                static_cast<int>(height));
+            if (!screen || !screen->onScreen)
+                continue;
+
+            const std::string label = std::to_string(point.index);
+            const float x =
+                static_cast<float>(screen->x) + 2.0f +
+                static_cast<float>(point.index % 3U) * 3.0f;
+            const float y =
+                static_cast<float>(screen->y) - 4.0f -
+                static_cast<float>(point.index % 2U) * 5.0f;
+            appendProbeText(draw,x,y,label);
+        }
+
+        return draw;
+    } catch (...) {
+        pointCount_ = 0;
+        status_ = "AIM BONE PROBE / runtime rejected";
+        state_ = State::Rejected;
+        return {};
+    }
 }
 
 } // namespace flux::features::aim
