@@ -101,7 +101,8 @@
     "Unaffected working features are preserved when isolating a failure.",
     "Exact source/package provenance is authoritative for moving candidate branches.",
     "Do not restore retired production trees or alternate solutions.",
-    "Do not add anti-cheat bypass, evasion, concealment, anti-detection, or public-matchmaking support."
+    "Do not add anti-cheat bypass, evasion, concealment, anti-detection, or public-matchmaking support.",
+    "Recovery/provenance checks are advisory and must never lock the owner out of normal build, packaging, or runtime."
   ],
   "recovery_read_order": [
     "docs/PROJECT_STATE.json",
@@ -116,5 +117,12 @@
     "python3 tests/audit_projects.py",
     "python3 tests/audit_repository_hygiene.py",
     "python3 tools/check_ui_lock.py"
-  ]
+  ],
+  "recovery_checks": {
+    "mode": "advisory",
+    "must_not_block_normal_build": true,
+    "must_not_block_source_packaging": true,
+    "must_not_block_runtime": true,
+    "strict_mode": "manual diagnostics only; never part of the normal owner workflow"
+  }
 }
