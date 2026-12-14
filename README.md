@@ -91,9 +91,13 @@ Do not add anti-cheat bypass, evasion, concealment, anti-detection, or public-ma
 
 If context is lost:
 
-1. read `RETURN_TO_CHATGPT.md`
-2. read `docs/HANDOFF_2026-12-13_ROCK_SOLID.md`
-3. read `docs/PROJECT_NOTEBOOK.md`
-4. compare against `checkpoint/2026-12-13-skittles-tuned-tested`
+1. read `docs/PROJECT_STATE.json`
+2. read `docs/OPERATING_PROTOCOL.md`
+3. read `RETURN_TO_CHATGPT.md`
+4. read `docs/HANDOFF_2026-12-13_ROCK_SOLID.md`
+5. read `docs/PROJECT_NOTEBOOK.md`
+6. compare against `checkpoint/2026-12-13-skittles-tuned-tested`
+
+Run `python3 tools/verify_project_state.py` before treating a recovered working tree as authoritative.
 
 The old `c4retro/Flux` repository and deleted historical files remain available through Git history for archaeology only. They are not current production source.
