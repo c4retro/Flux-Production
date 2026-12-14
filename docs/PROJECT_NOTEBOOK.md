@@ -567,6 +567,8 @@ Runtime test checklist:
 - Added bounded semantic bone vocabulary for head/neck/chest/pelvis and bilateral arm/leg landmarks.
 - Added validated semantic skeleton snapshots with explicit source-index identity and duplicate-index rejection.
 - Added bounded hitbox descriptors for box/capsule geometry, semantic association, local bounds, radius validation, deterministic local-center calculation, and ID/semantic lookup.
+- Added an explicit semantic binding table and fail-closed materialization step: validated source indices can be attached to semantic bones and converted from caller-supplied position arrays without guessing names or partially committing failed input.
+- Hitboxes can now be cross-checked against the explicit semantic binding before downstream code accepts them.
 - Added portable regression tests for naming/lookup, non-finite and invalid indices, duplicate source indices, hitbox bounds/radius validation, capacity, and deterministic center geometry.
 - Offset/profile flow, ESP runtime, Injector, No Flash, No Smoke, Bunny Hop, Skittles, renderer, and menu are unchanged.
 - Next promotion step is to validate model/skeleton/hitbox discovery semantics separately before any runtime consumer is allowed to depend on this layer.

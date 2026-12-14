@@ -1307,6 +1307,50 @@ int main() {
         require(center.x == -2.0f && center.y == 5.0f && center.z == -3.0f,
             "local hitbox center changed");
     });
+
+    test("semantic_binding_is_explicit_and_duplicate_safe", [] {
+        using namespace flux::features;
+        SemanticBoneBinding binding;
+        require(binding.sourceIndex(SemanticBone::Head) == kInvalidBoneIndex,
+            "default semantic binding is not unbound");
+        require(binding.bind(SemanticBone::Head, 6), "head binding rejected");
+        require(binding.bind(SemanticBone::Chest, 4), "chest binding rejected");
+        require(validateSemanticBinding(binding), "valid semantic binding rejected");
+        require(binding.sourceIndex(SemanticBone::Head) == 6, "head binding lookup changed");
+        require(binding.bind(SemanticBone::Neck, 6), "neck binding rejected before validation");
+        require(!validateSemanticBinding(binding), "duplicate source index accepted by semantic binding");
+        require(!binding.bind(SemanticBone::Count, 2), "sentinel semantic bone accepted");
+    });
+    test("semantic_binding_materializes_without_partial_commit", [] {
+        using namespace flux::features;
+        SemanticBoneBinding binding;
+        require(binding.bind(SemanticBone::Head, 6) && binding.bind(SemanticBone::Chest, 4),
+            "fixture binding failed");
+        std::array<SemanticVec3, 8> source{};
+        source[6] = {1.0f, 2.0f, 3.0f};
+        source[4] = {4.0f, 5.0f, 6.0f};
+        SemanticSkeleton skeleton;
+        require(materializeSemanticSkeleton(binding, source, skeleton), "semantic materialization failed");
+        require(skeleton.find(SemanticBone::Head) && skeleton.find(SemanticBone::Chest),
+            "materialized semantic bones missing");
+        const auto before = skeleton;
+        const std::span<const SemanticVec3> tooShort(source.data(), 5);
+        require(!materializeSemanticSkeleton(binding, tooShort, skeleton),
+            "out-of-range binding materialized");
+        require(skeleton.find(SemanticBone::Head) &&
+            skeleton.find(SemanticBone::Head)->position.z == before.find(SemanticBone::Head)->position.z,
+            "failed materialization partially changed output");
+    });
+    test("semantic_hitbox_binding_requires_matching_bone", [] {
+        using namespace flux::features;
+        SemanticBoneBinding binding;
+        require(binding.bind(SemanticBone::Head, 6), "head binding rejected");
+        SemanticHitbox head{1, 6, SemanticBone::Head, HitboxShape::Capsule,
+            {-1.0f, -1.0f, -1.0f}, {1.0f, 1.0f, 1.0f}, 2.0f};
+        require(hitboxMatchesBinding(head, binding), "matching semantic hitbox rejected");
+        head.boneIndex = 7;
+        require(!hitboxMatchesBinding(head, binding), "mismatched semantic hitbox accepted");
+    });
     const auto [gamePassed, gameFailed] = runGameTests(); passed += gamePassed; failed += gameFailed;
     std::cout << "RESULT " << passed << " passed, " << failed << " failed\n";
     return failed == 0 ? 0 : 1;

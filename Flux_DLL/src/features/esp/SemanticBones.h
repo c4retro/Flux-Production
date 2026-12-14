@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <span>
 #include <string_view>
 
 namespace flux::features {
@@ -112,6 +113,51 @@ inline bool validateSemanticSkeleton(const SemanticSkeleton& skeleton) noexcept 
     return true;
 }
 
+
+struct SemanticBoneBinding {
+    std::array<std::uint16_t, kSemanticBoneCount> sourceIndices{};
+
+    SemanticBoneBinding() noexcept { sourceIndices.fill(kInvalidBoneIndex); }
+
+    bool bind(SemanticBone semantic, std::uint16_t sourceIndex) noexcept {
+        if (!validSemanticBone(semantic) || sourceIndex == kInvalidBoneIndex) return false;
+        sourceIndices[static_cast<std::size_t>(semantic)] = sourceIndex;
+        return true;
+    }
+
+    std::uint16_t sourceIndex(SemanticBone semantic) const noexcept {
+        if (!validSemanticBone(semantic)) return kInvalidBoneIndex;
+        return sourceIndices[static_cast<std::size_t>(semantic)];
+    }
+};
+
+inline bool validateSemanticBinding(const SemanticBoneBinding& binding) noexcept {
+    for (std::size_t i = 0; i < binding.sourceIndices.size(); ++i) {
+        const auto source = binding.sourceIndices[i];
+        if (source == kInvalidBoneIndex) continue;
+        for (std::size_t n = i + 1; n < binding.sourceIndices.size(); ++n)
+            if (binding.sourceIndices[n] == source) return false;
+    }
+    return true;
+}
+
+inline bool materializeSemanticSkeleton(const SemanticBoneBinding& binding,
+                                        std::span<const SemanticVec3> sourcePositions,
+                                        SemanticSkeleton& output) noexcept {
+    if (!validateSemanticBinding(binding)) return false;
+    SemanticSkeleton next;
+    for (std::size_t i = 0; i < binding.sourceIndices.size(); ++i) {
+        const auto source = binding.sourceIndices[i];
+        if (source == kInvalidBoneIndex) continue;
+        const auto sourceIndex = static_cast<std::size_t>(source);
+        if (sourceIndex >= sourcePositions.size()) return false;
+        if (!next.set(static_cast<SemanticBone>(i), source, sourcePositions[sourceIndex])) return false;
+    }
+    if (!validateSemanticSkeleton(next)) return false;
+    output = next;
+    return true;
+}
+
 enum class HitboxShape : std::uint8_t {
     Box,
     Capsule
@@ -135,6 +181,13 @@ inline bool validateSemanticHitbox(const SemanticHitbox& hitbox) noexcept {
         return false;
     if (hitbox.shape == HitboxShape::Box && hitbox.radius != 0.0f) return false;
     return true;
+}
+
+
+inline bool hitboxMatchesBinding(const SemanticHitbox& hitbox,
+                                 const SemanticBoneBinding& binding) noexcept {
+    return validateSemanticHitbox(hitbox) && validateSemanticBinding(binding) &&
+        binding.sourceIndex(hitbox.semantic) == hitbox.boneIndex;
 }
 
 inline SemanticVec3 hitboxCenterLocal(const SemanticHitbox& hitbox) noexcept {
