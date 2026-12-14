@@ -616,3 +616,23 @@ Add anything here freely. This file is intentionally allowed to be messy while i
 - Added atomic/fail-closed tests for filtering, requested-bone availability, relaxed team/visibility policy, deterministic ties, and malformed policy input.
 - Added dedicated portable sanitized/release validation and Windows Release x64 build workflows for this branch.
 - Next step after CI/build validation: wire a read-only runtime acquisition adapter that supplies local eye position/current view angles plus semantic enemy candidates to this selector. Do not enable menu controls or write view angles until that acquisition path is validated.
+
+
+### 2026-12-14 Aim Runtime Acquisition v1 CI checkpoint
+- FLUX branch: `feature/aim-runtime-acquisition-v1`.
+- Profile-contract commit: `89e741887908ce0ce4e1405aaf2b780f62668fe8`.
+- Acquisition commit: `419cce3755aceda87a92de11212ae63aa1bdf1ba`.
+- Frozen CI checkpoint: `checkpoint/2026-12-14-aim-runtime-acquisition-ci` at `419cce3755aceda87a92de11212ae63aa1bdf1ba`.
+- Matching Dumper candidate: `c4retro/Cs2Dumper:feature/aim-runtime-profile-v1` at `9e96b6a6fc4fa776b48dcd5bcf4cc2adbdc585a2`.
+- Dumper candidate exports 79 strict-runtime profile entries, including `C_BaseModelEntity.m_vecViewOffset`, `CModelState.bone_joint_stride`, and `CModelState.bone_joint_position_offset`.
+- Fixed the FLUX parser/manager contract so `layout_constant` values are build-bound data values and can never be promoted as process addresses.
+- Added bounded read-only local eye/current-view acquisition and semantic-bone target snapshots.
+- Bone reads require an explicit `SemanticBoneBinding`; no hard-coded or guessed semantic indices were introduced.
+- Unknown visibility remains fail-closed. A policy with Visibility Check enabled selects no target until a separately validated visibility reader exists.
+- Validation for exact acquisition commit `419cce3`:
+  - source-integrity workflow: PASS
+  - sanitized portable suite: PASS
+  - release portable suite: PASS
+  - Windows MSVC Release x64 solution build: PASS
+- This is CI/build validation only, not owner runtime validation.
+- The next live gate is to generate a fresh 79-entry profile with the matching Dumper branch and supply/prove an exact semantic model binding for the observed player model before enabling any aim-write path.

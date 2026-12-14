@@ -20,19 +20,21 @@
     "immutable": true
   },
   "active_research_candidate": {
-    "branch": "feature/no-flash-no-smoke-2026-12-13",
+    "branch": "feature/aim-runtime-acquisition-v1",
     "head_policy": "Use git HEAD and exact-source package provenance. Do not hard-code a moving candidate head here.",
     "runtime_status": {
-      "No Flash": "owner_runtime_pass",
-      "No Smoke v1 command path": "owner_runtime_fail_removed",
-      "No Smoke v2 RenderSmokes path": "owner_runtime_fail_removed",
-      "No Smoke v3 scene-object path": "pending_owner_runtime_test"
+      "Aim Math v1": "ci_validated",
+      "Aim Target Selection v1": "ci_validated",
+      "Aim Runtime Acquisition v1": "ci_validated_owner_runtime_pending",
+      "Semantic model binding": "captured_artifact_required",
+      "Visibility Check": "not_implemented_fail_closed",
+      "View-angle application": "not_implemented"
     }
   },
   "dumper": {
     "repository": "c4retro/Cs2Dumper",
-    "branch": "feature/no-flash-no-smoke-profile-2026-12-13",
-    "strict_runtime_profile_expected_entries": 76,
+    "branch": "feature/aim-runtime-profile-v1",
+    "strict_runtime_profile_expected_entries": 79,
     "feature_foundation_expected_entries": 163,
     "strict_runtime_profile": "output/flux/offsets.json",
     "feature_foundation": "output/flux/feature_foundation.json",
@@ -143,6 +145,20 @@
     "matching_dumper_checkpoint": {
       "branch": "checkpoint/2026-12-14-research-foundation-ci",
       "commit": "7cd09d3abf9b9d89d9778f53b4acbce0b7cff26b"
+    }
+  },
+  "aim_runtime_ci_checkpoint": {
+    "branch": "checkpoint/2026-12-14-aim-runtime-acquisition-ci",
+    "commit": "419cce3755aceda87a92de11212ae63aa1bdf1ba",
+    "ci_validated": true,
+    "owner_runtime_validated": false,
+    "purpose": "Preserve the read-only aim runtime acquisition layer after source invariants, sanitized/release portable tests, and Windows Release x64 build passed.",
+    "matching_dumper_candidate": {
+      "branch": "feature/aim-runtime-profile-v1",
+      "commit": "9e96b6a6fc4fa776b48dcd5bcf4cc2adbdc585a2",
+      "profile_entries": 79,
+      "exporter_ci_validated": true,
+      "windows_release_ci_validated": true
     }
   }
 }
