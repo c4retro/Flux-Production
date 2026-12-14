@@ -1,5 +1,6 @@
 #pragma once
 #include "Flux_DLL/src/features/aim/AimTargeting.h"
+#include "Flux_DLL/src/features/aim/AimSemanticProofBinding.h"
 #include "Flux_DLL/src/features/esp/EspControlledPawn.h"
 #include "src/game/EntityProjection.h"
 #include "src/game/GameContext.h"
@@ -21,11 +22,11 @@ struct AimRuntimeOffsets {
     std::uint64_t localPawn=0,localController=0,entityList=0,viewAngles=0;
     std::uint64_t health=0,team=0,pawnHandle=0,controllingBot=0,controllerAlive=0;
     std::uint64_t originalController=0,sceneNode=0,absOrigin=0,viewOffset=0;
-    std::uint64_t modelState=0,boneArray=0,boneStride=0,bonePositionOffset=0;
+    std::uint64_t modelState=0,modelName=0,boneArray=0,boneStride=0,bonePositionOffset=0;
     bool complete() const noexcept {
         return localPawn&&localController&&entityList&&viewAngles&&health&&team&&
             pawnHandle&&controllingBot&&controllerAlive&&originalController&&sceneNode&&
-            absOrigin&&viewOffset&&modelState&&boneArray&&boneStride;
+            absOrigin&&viewOffset&&modelState&&modelName&&boneArray&&boneStride;
     }
 };
 
@@ -34,6 +35,7 @@ struct AimObservedTarget {
     std::uint8_t team=0;
     bool enemy=false;
     bool visible=false;
+    std::string modelName;
     SemanticSkeleton skeleton{};
 };
 
@@ -77,6 +79,7 @@ inline bool extractAimRuntimeOffsets(const flux::game::OffsetProfile& profile,
     next.absOrigin=value("CGameSceneNode.m_vecAbsOrigin",field);
     next.viewOffset=value("C_BaseModelEntity.m_vecViewOffset",field);
     next.modelState=value("CSkeletonInstance.m_modelState",field);
+    next.modelName=value("CModelState.m_ModelName",field);
     next.boneArray=value("CModelState.bone_array",field);
     next.boneStride=value("CModelState.bone_joint_stride",constant);
     const auto* position=aimOffset(profile,"CModelState.bone_joint_position_offset",constant);
@@ -120,6 +123,31 @@ inline bool plausibleBoneNear(const SemanticVec3& bone,
     return std::isfinite(d2)&&d2<=512.0f*512.0f;
 }
 
+inline bool readBoundedAimModelName(
+    const flux::game::ReadOnlyMemory& memory,
+    std::uint64_t stringAddress,
+    std::string& output) noexcept {
+    if (!flux::game::userAddress(stringAddress, 1)) return false;
+    std::string next;
+    next.reserve(128);
+    constexpr std::size_t kMaxModelName = 384;
+    for (std::size_t i = 0; i < kMaxModelName; ++i) {
+        std::uint64_t address = 0;
+        if (!flux::game::checkedAdd(stringAddress, i, address)) return false;
+        std::byte byte{};
+        if (!memory.read(address, std::span<std::byte>(&byte, 1))) return false;
+        const unsigned char ch = static_cast<unsigned char>(byte);
+        if (ch == 0) {
+            if (next.empty() || next.find(".vmdl") == std::string::npos) return false;
+            output = std::move(next);
+            return true;
+        }
+        if (ch < 0x20 || ch > 0x7e) return false;
+        next.push_back(static_cast<char>(ch));
+    }
+    return false;
+}
+
 inline bool readBoundSemanticSkeleton(const flux::game::ReadOnlyMemory& memory,
     std::uint64_t boneArray,std::uint64_t stride,std::uint64_t positionOffset,
     const SemanticBoneBinding& binding,SemanticVec3 referenceOrigin,
@@ -147,10 +175,11 @@ inline bool readBoundSemanticSkeleton(const flux::game::ReadOnlyMemory& memory,
 }
 
 inline bool acquireAimRuntimeFrame(const flux::game::GameContext& context,
-    const flux::game::OffsetProfile& profile,const SemanticBoneBinding& binding,
+    const flux::game::OffsetProfile& profile,
+    std::span<const RuntimeModelBinding> modelBindings,
     AimRuntimeFrame& output,std::string& error) noexcept {
-    if(!context.memory||!validateSemanticBinding(binding)){
-        error="aim-runtime memory or semantic binding unavailable";return false;
+    if(!context.memory||modelBindings.empty()){
+        error="aim-runtime memory or model-specific semantic bindings unavailable";return false;
     }
     std::string compatibility;
     if(flux::game::compareVersions(profile.expectedVersion,context.version,compatibility)!=
@@ -246,18 +275,24 @@ inline bool acquireAimRuntimeFrame(const flux::game::GameContext& context,
         std::uint64_t scene=0;SemanticVec3 origin{};
         if(!aimRead(memory,otherPawn,o.sceneNode,scene)||!aimPointerOkay(memory,scene)||
            !aimRead(memory,scene,o.absOrigin,origin)||!plausibleAimPosition(origin))continue;
-        std::uint64_t modelState=0,boneArrayAddress=0,boneArray=0;
+        std::uint64_t modelState=0,modelString=0,boneArrayAddress=0,boneArray=0;
         if(!flux::game::checkedAdd(scene,o.modelState,modelState)||
-           !flux::game::checkedAdd(modelState,o.boneArray,boneArrayAddress)||
+           !aimRead(memory,modelState,o.modelName,modelString)||
+           !aimPointerOkay(memory,modelString))continue;
+        std::string modelName;
+        if(!readBoundedAimModelName(memory,modelString,modelName))continue;
+        const auto* binding=findRuntimeModelBinding(modelBindings,modelName);
+        if(!binding)continue;
+        if(!flux::game::checkedAdd(modelState,o.boneArray,boneArrayAddress)||
            !memory.read(boneArrayAddress,std::as_writable_bytes(std::span<std::uint64_t>(&boneArray,1)))||
            !aimPointerOkay(memory,boneArray))continue;
         SemanticSkeleton skeleton;
         if(!readBoundSemanticSkeleton(memory,boneArray,o.boneStride,o.bonePositionOffset,
-            binding,origin,skeleton))continue;
+            *binding,origin,skeleton))continue;
         if(next.targetCount>=next.targets.size())break;
         auto& target=next.targets[next.targetCount++];
         target.stableId=slot;target.team=team;target.enemy=team!=localTeam;
-        target.visible=false;target.skeleton=skeleton;
+        target.visible=false;target.modelName=std::move(modelName);target.skeleton=skeleton;
     }
     output=next;error.clear();return true;
 }

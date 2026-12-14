@@ -191,6 +191,7 @@ std::pair<int,int> runGameTests(){
         add("CGameSceneNode.m_vecAbsOrigin","field_offset","vec3","0x40");
         add("C_BaseModelEntity.m_vecViewOffset","field_offset","vec3","0x50");
         add("CSkeletonInstance.m_modelState","field_offset","opaque","0x60");
+        add("CModelState.m_ModelName","field_offset","pointer64","0x68");
         add("CModelState.bone_array","field_offset","opaque","0x80");
         add("CModelState.bone_joint_stride","layout_constant","uint32","0x20");
         add("CModelState.bone_joint_position_offset","layout_constant","uint32","0x0");
@@ -215,6 +216,26 @@ std::pair<int,int> runGameTests(){
             "undersized bone stride accepted");
         require(skeleton.find(SemanticBone::Head)&&skeleton.find(SemanticBone::Head)->position.z==
             before.find(SemanticBone::Head)->position.z,"failed bone read partially modified output");
+    });
+    test("aim_runtime_model_name_reader_is_bounded_and_atomic",[]{
+        using namespace flux::features::aim;
+        Buffer memory;
+        const std::string valid="characters/models/player/test_player.vmdl";
+        std::memcpy(memory.bytes.data()+0x500,valid.c_str(),valid.size()+1);
+        std::string output="old";
+        require(readBoundedAimModelName(memory,memory.base+0x500,output)&&output==valid,
+            "valid bounded model name rejected");
+
+        std::fill(memory.bytes.begin()+0x600,memory.bytes.begin()+0x600+384,std::byte{'a'});
+        const auto before=output;
+        require(!readBoundedAimModelName(memory,memory.base+0x600,output),
+            "unterminated model name accepted");
+        require(output==before,"failed model-name read partially modified output");
+
+        const std::array<unsigned char,8> bad{{'x','.', 'v','m','d','l',1,0}};
+        std::memcpy(memory.bytes.data()+0x800,bad.data(),bad.size());
+        require(!readBoundedAimModelName(memory,memory.base+0x800,output),
+            "control byte in model name accepted");
     });
     test("aim_runtime_selection_keeps_unknown_visibility_fail_closed",[]{
         using namespace flux::features;using namespace flux::features::aim;AimRuntimeFrame frame;

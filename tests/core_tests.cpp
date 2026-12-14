@@ -2166,6 +2166,37 @@ int main() {
             "duplicate semantic binding accepted");
     });
 
+    test("aim_runtime_model_binding_catalog_is_exact_and_ambiguity_safe", [] {
+        using namespace flux::features;
+        using namespace flux::features::aim;
+        flux::game::OffsetProfile profile;
+        profile.sourceBuildNumber = 14201;
+        profile.expectedVersion.steamBuildId = "27215354";
+
+        SemanticProofReport proof;
+        proof.sourceBuildNumber = 14201;
+        proof.steamBuildId = "27215354";
+        proof.modelName = "characters/models/a.vmdl";
+        proof.bindings.push_back({
+            SemanticBone::Head, true, true, 6, "head", {}
+        });
+
+        RuntimeModelBinding model;
+        std::string error;
+        require(buildReadOnlyModelBinding(proof, profile, model, error),
+            "valid model-specific proof did not build catalog entry");
+        const std::array<RuntimeModelBinding,1> catalog{{model}};
+        const auto* binding = findRuntimeModelBinding(catalog, proof.modelName);
+        require(binding && binding->sourceIndex(SemanticBone::Head) == 6,
+            "exact model catalog lookup failed");
+        require(findRuntimeModelBinding(catalog, "characters/models/b.vmdl") == nullptr,
+            "model catalog crossed exact model identity");
+
+        const std::array<RuntimeModelBinding,2> ambiguous{{model,model}};
+        require(findRuntimeModelBinding(ambiguous, proof.modelName) == nullptr,
+            "duplicate model evidence was not rejected as ambiguous");
+    });
+
     const auto [gamePassed, gameFailed] = runGameTests(); passed += gamePassed; failed += gameFailed;
     std::cout << "RESULT " << passed << " passed, " << failed << " failed\n";
     return failed == 0 ? 0 : 1;

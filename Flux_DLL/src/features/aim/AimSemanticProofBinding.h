@@ -5,6 +5,8 @@
 #include <limits>
 #include <string>
 #include <string_view>
+#include <span>
+#include <utility>
 
 namespace flux::features::aim {
 
@@ -79,6 +81,42 @@ inline bool buildReadOnlySemanticBinding(
     output = next;
     error.clear();
     return true;
+}
+
+struct RuntimeModelBinding {
+    std::string modelName;
+    SemanticBoneBinding binding{};
+};
+
+inline bool buildReadOnlyModelBinding(
+    const SemanticProofReport& proof,
+    const flux::game::OffsetProfile& profile,
+    RuntimeModelBinding& output,
+    std::string& error) noexcept {
+    SemanticBoneBinding binding;
+    if (!buildReadOnlySemanticBinding(
+            proof, profile, proof.modelName, binding, error))
+        return false;
+    RuntimeModelBinding next;
+    next.modelName = proof.modelName;
+    next.binding = binding;
+    output = std::move(next);
+    error.clear();
+    return true;
+}
+
+inline const SemanticBoneBinding* findRuntimeModelBinding(
+    std::span<const RuntimeModelBinding> bindings,
+    std::string_view modelName) noexcept {
+    if (modelName.empty()) return nullptr;
+    const SemanticBoneBinding* match = nullptr;
+    for (const auto& candidate : bindings) {
+        if (candidate.modelName != modelName) continue;
+        if (match != nullptr) return nullptr; // duplicate model evidence is ambiguous.
+        if (!validateSemanticBinding(candidate.binding)) return nullptr;
+        match = &candidate.binding;
+    }
+    return match;
 }
 
 } // namespace flux::features::aim
