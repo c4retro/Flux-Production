@@ -604,3 +604,15 @@ Runtime test checklist:
 ## Notes
 
 Add anything here freely. This file is intentionally allowed to be messy while ideas are forming. Promote only tested, stable facts into the dated production handoff.
+
+
+### 2026-12-14 Aim Target Selection v1 candidate
+- Branch: `feature/aim-target-selection-v1`
+- Base: validated Aim Math v1 head `ecd764abbdb699343b694678a0d8cb0069047f85`.
+- Added a pure, read-only target-selection layer on top of `AimMath.h` and semantic skeleton data.
+- Selection policy explicitly gates requested semantic bone, acquisition FOV, enemy-only filtering, visibility filtering, and alive state.
+- Ranking remains deterministic: angular error first, world distance second, stable entity ID third.
+- The selector performs no process-memory reads, no view-angle writes, no input synthesis, and no cross-frame target retention.
+- Added atomic/fail-closed tests for filtering, requested-bone availability, relaxed team/visibility policy, deterministic ties, and malformed policy input.
+- Added dedicated portable sanitized/release validation and Windows Release x64 build workflows for this branch.
+- Next step after CI/build validation: wire a read-only runtime acquisition adapter that supplies local eye position/current view angles plus semantic enemy candidates to this selector. Do not enable menu controls or write view angles until that acquisition path is validated.

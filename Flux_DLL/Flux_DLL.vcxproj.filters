@@ -47,6 +47,9 @@
     <ClInclude Include="src\features\aim\AimMath.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="src\features\aim\AimTargeting.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="src\features\esp\Esp.h">
       <Filter>Header Files</Filter>
     </ClInclude>

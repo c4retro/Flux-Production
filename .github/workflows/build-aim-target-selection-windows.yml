@@ -1,0 +1,20 @@
+name: Build Aim Target Selection Windows candidate
+
+on:
+  push:
+    branches:
+      - feature/aim-target-selection-v1
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: microsoft/setup-msbuild@v2
+      - name: Build FLUX Release x64
+        shell: pwsh
+        run: msbuild FLUX.sln /m /p:Configuration=Release /p:Platform=x64

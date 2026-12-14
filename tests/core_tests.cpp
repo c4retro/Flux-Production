@@ -11,6 +11,7 @@
 #include "Flux_DLL/src/features/esp/SemanticBones.h"
 #include "Flux_DLL/src/features/esp/SemanticModelValidation.h"
 #include "Flux_DLL/src/features/aim/AimMath.h"
+#include "Flux_DLL/src/features/aim/AimTargeting.h"
 #include "src/integration/ShutdownShortcut.h"
 #include <algorithm>
 #include <atomic>
@@ -1602,6 +1603,132 @@ int main() {
         require(betterCandidate(lowerId, near),
             "stable id did not break complete tie deterministically");
     });
+    test("aim_target_selection_filters_and_ranks_candidates", [] {
+        using namespace flux::features;
+        using namespace flux::features::aim;
+
+        SemanticSkeleton nearCenter;
+        SemanticSkeleton offCenter;
+        SemanticSkeleton teammate;
+        require(nearCenter.set(SemanticBone::Head, 1, {100.0f, 5.0f, 0.0f}),
+            "near-center head fixture failed");
+        require(offCenter.set(SemanticBone::Head, 2, {100.0f, 20.0f, 0.0f}),
+            "off-center head fixture failed");
+        require(teammate.set(SemanticBone::Head, 3, {100.0f, 1.0f, 0.0f}),
+            "teammate head fixture failed");
+
+        const std::array<TargetCandidate, 5> candidates{{
+            {10, &offCenter, true, true, true},
+            {20, &nearCenter, true, true, true},
+            {30, &teammate, true, false, true},
+            {40, &nearCenter, false, true, true},
+            {50, &nearCenter, true, true, false}
+        }};
+
+        TargetSelection selected;
+        const TargetSelectionPolicy policy{SemanticBone::Head, 30.0f, true, true};
+        require(selectBestTarget({0.0f,0.0f,0.0f}, {0.0f,0.0f},
+            candidates, policy, selected), "valid target set produced no selection");
+        require(selected.stableId == 20, "best angular target was not selected");
+        require(selected.bone == SemanticBone::Head &&
+            selected.position.x == 100.0f && selected.position.y == 5.0f,
+            "selected semantic target position changed");
+    });
+    test("aim_target_selection_policy_can_allow_team_and_occluded_targets", [] {
+        using namespace flux::features;
+        using namespace flux::features::aim;
+
+        SemanticSkeleton team;
+        SemanticSkeleton enemy;
+        require(team.set(SemanticBone::Chest, 4, {100.0f, 1.0f, 0.0f}),
+            "team chest fixture failed");
+        require(enemy.set(SemanticBone::Chest, 5, {100.0f, 8.0f, 0.0f}),
+            "enemy chest fixture failed");
+
+        const std::array<TargetCandidate, 2> candidates{{
+            {1, &team, true, false, false},
+            {2, &enemy, true, true, true}
+        }};
+
+        TargetSelection selected;
+        const TargetSelectionPolicy policy{SemanticBone::Chest, 45.0f, false, false};
+        require(selectBestTarget({0.0f,0.0f,0.0f}, {0.0f,0.0f},
+            candidates, policy, selected), "relaxed policy produced no selection");
+        require(selected.stableId == 1,
+            "relaxed team/visibility policy did not admit the better target");
+    });
+    test("aim_target_selection_requires_requested_semantic_bone", [] {
+        using namespace flux::features;
+        using namespace flux::features::aim;
+
+        SemanticSkeleton skeleton;
+        require(skeleton.set(SemanticBone::Chest, 4, {100.0f, 0.0f, 0.0f}),
+            "chest fixture failed");
+        const std::array<TargetCandidate, 1> candidates{{
+            {7, &skeleton, true, true, true}
+        }};
+
+        TargetSelection output;
+        output.stableId = 99;
+        output.position = {9.0f,8.0f,7.0f};
+        const auto before = output;
+
+        const TargetSelectionPolicy policy{SemanticBone::Head, 45.0f, true, true};
+        require(!selectBestTarget({0.0f,0.0f,0.0f}, {0.0f,0.0f},
+            candidates, policy, output), "candidate missing requested bone was accepted");
+        require(output.stableId == before.stableId &&
+            output.position.x == before.position.x &&
+            output.position.y == before.position.y &&
+            output.position.z == before.position.z,
+            "failed target selection partially modified output");
+    });
+    test("aim_target_selection_ties_are_stable_and_deterministic", [] {
+        using namespace flux::features;
+        using namespace flux::features::aim;
+
+        SemanticSkeleton one;
+        SemanticSkeleton two;
+        require(one.set(SemanticBone::Head, 1, {100.0f, 10.0f, 0.0f}),
+            "first head fixture failed");
+        require(two.set(SemanticBone::Head, 2, {100.0f, 10.0f, 0.0f}),
+            "second head fixture failed");
+        const std::array<TargetCandidate, 2> candidates{{
+            {22, &one, true, true, true},
+            {11, &two, true, true, true}
+        }};
+
+        TargetSelection selected;
+        const TargetSelectionPolicy policy{SemanticBone::Head, 45.0f, true, true};
+        require(selectBestTarget({0.0f,0.0f,0.0f}, {0.0f,0.0f},
+            candidates, policy, selected), "equal-score targets produced no selection");
+        require(selected.stableId == 11,
+            "stable id did not deterministically break a complete target tie");
+    });
+    test("aim_target_selection_rejects_invalid_policy_atomically", [] {
+        using namespace flux::features;
+        using namespace flux::features::aim;
+
+        SemanticSkeleton skeleton;
+        require(skeleton.set(SemanticBone::Head, 1, {100.0f, 0.0f, 0.0f}),
+            "head fixture failed");
+        const std::array<TargetCandidate, 1> candidates{{
+            {1, &skeleton, true, true, true}
+        }};
+
+        TargetSelection output;
+        output.stableId = 123;
+        const TargetSelectionPolicy bad{
+            SemanticBone::Head,
+            std::numeric_limits<float>::quiet_NaN(),
+            true,
+            true
+        };
+        require(!selectBestTarget({0.0f,0.0f,0.0f}, {0.0f,0.0f},
+            candidates, bad, output), "non-finite acquisition FOV accepted");
+        require(output.stableId == 123,
+            "invalid target policy modified output");
+    });
+
     const auto [gamePassed, gameFailed] = runGameTests(); passed += gamePassed; failed += gameFailed;
     std::cout << "RESULT " << passed << " passed, " << failed << " failed\n";
     return failed == 0 ? 0 : 1;
