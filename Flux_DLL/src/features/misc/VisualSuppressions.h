@@ -26,12 +26,14 @@ private:
         std::uint64_t localPawn = 0;
         std::uint64_t health = 0;
         std::uint64_t lifeState = 0;
-        std::uint64_t flashMaxAlpha = 0;
 
-        // RVA of client.dll's smoke renderer, discovered by Cs2Dumper from a
-        // unique executable-section signature and bound to the exact module
-        // fingerprint in the generated profile.
-        std::uint64_t smokeRenderer = 0;
+        std::uint64_t flashMaxAlpha = 0;
+        std::uint64_t smokeOverlayAlpha = 0;
+
+        std::uint64_t drawSceneData = 0;
+        std::uint64_t smokeSceneDescVtable = 0;
+        std::uint64_t sceneDataSceneObject = 0;
+        std::uint64_t sceneObjectDesc = 0;
     } o_;
 
     bool initialize(flux::win::Logger& log) noexcept;
@@ -40,7 +42,8 @@ private:
     void applyNoFlash(std::uint64_t pawn, flux::win::Logger& log) noexcept;
     void restoreFlashMaxAlpha() noexcept;
 
-    bool ensureSmokeRenderHook(flux::win::Logger& log) noexcept;
+    void applyNoSmokeOverlay(std::uint64_t pawn, flux::win::Logger& log) noexcept;
+    bool ensureSmokeSceneHook(flux::win::Logger& log) noexcept;
     void setSmokeSuppressed(bool suppressed, flux::win::Logger* log) noexcept;
 
     game::GameVersion expectedVersion_;
@@ -51,6 +54,7 @@ private:
     bool initialized_ = false;
     bool buildApproved_ = false;
     std::uint64_t clientBase_ = 0;
+    std::uint64_t sceneSystemBase_ = 0;
 
     bool flashRequested_ = false;
     bool smokeRequested_ = false;
