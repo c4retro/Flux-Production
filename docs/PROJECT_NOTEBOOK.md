@@ -671,3 +671,22 @@ Add anything here freely. This file is intentionally allowed to be messy while i
   - Windows MSVC Release x64 build: PASS
 - The next owner action is a private/offline runtime pass using a fresh 80-entry profile. Record model path plus visible indices for Head, Neck, Chest, Pelvis and desired leg/lower-body target points.
 - Only after that runtime evidence is recorded should a model-specific semantic binding be promoted and the aim application layer be enabled.
+
+
+### 2026-12-14 Aim bone semantic probe performance correction
+- Owner runtime observation on the first probe reported severe slowdown and visibly glitchy/trailing labels.
+- Root causes identified in the diagnostic implementation:
+  - one protected memory read was performed for each of up to 128 candidate bones,
+  - already-projected screen coordinates were cached for 100 ms, so labels visibly lagged during camera motion.
+- Corrected commit: `a107950f54282e43dca071397f67474d8bd45f2b`.
+- Frozen optimized checkpoint: `checkpoint/2026-12-14-aim-bone-semantic-probe-optimized-ci`.
+- Correction:
+  - one bounded contiguous bone-buffer read per world snapshot,
+  - world snapshot refresh at 4 Hz,
+  - cached data is world-space only,
+  - current view matrix is read and cached world points are re-projected every rendered frame.
+- Validation on corrected commit:
+  - source integrity: PASS
+  - portable release regression: PASS
+  - Windows MSVC Release x64 diagnostic build: PASS
+- The older probe checkpoint remains historical evidence only and should not be used for further owner runtime testing.

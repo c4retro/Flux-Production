@@ -21,14 +21,10 @@
   },
   "active_research_candidate": {
     "branch": "feature/aim-bone-semantic-probe-v1",
-    "head_policy": "Diagnostic branch only. Use exact source/package provenance; raw observed indices never auto-promote to semantic bindings.",
+    "head_policy": "Diagnostic branch only. Use the optimized CI checkpoint for owner runtime validation; raw observed indices never auto-promote.",
     "runtime_status": {
-      "Aim Math v1": "ci_validated",
-      "Aim Target Selection v1": "ci_validated",
-      "Aim Runtime Acquisition v1": "ci_validated_owner_runtime_pending",
-      "Semantic Capture + Proof Ingest": "ci_validated",
-      "Exact Runtime Model Binding": "ci_validated_owner_runtime_pending",
-      "Read-only Bone Semantic Probe": "ci_validated_owner_runtime_pending",
+      "Aim Runtime Model Binding": "ci_validated_owner_runtime_pending",
+      "Read-only Bone Semantic Probe": "optimized_ci_validated_owner_runtime_pending",
       "Semantic Bone Index Proof": "owner_runtime_observation_required",
       "Visibility Check": "not_implemented_fail_closed",
       "View-angle application": "not_implemented"
@@ -193,5 +189,22 @@
       "commit": "b22d6b29164c7503b203c22d09c13bf0e7efff50"
     },
     "purpose": "Read-only owner validation of exact model-specific raw source bone indices before any semantic binding or aim-write path is enabled."
+  },
+  "aim_bone_semantic_probe_optimized_ci_checkpoint": {
+    "branch": "checkpoint/2026-12-14-aim-bone-semantic-probe-optimized-ci",
+    "commit": "a107950f54282e43dca071397f67474d8bd45f2b",
+    "ci_validated": true,
+    "owner_runtime_validated": false,
+    "changes": [
+      "one contiguous bounded bone-buffer read instead of per-bone protected reads",
+      "entity/model/bone world snapshot refresh reduced to 4 Hz",
+      "current view matrix still read every frame",
+      "cached world positions are re-projected every frame to eliminate camera-motion label trailing"
+    ],
+    "matching_dumper_checkpoint": {
+      "branch": "checkpoint/2026-12-14-aim-runtime-model-identity-ci",
+      "commit": "70d89e4b47fb6e8d73aea854c92e370f9e0054bd",
+      "profile_entries": 80
+    }
   }
 }
