@@ -53,6 +53,7 @@ private:
 
     bool initialized_ = false;
     bool buildApproved_ = false;
+    bool sceneSystemApproved_ = false;
     std::uint64_t clientBase_ = 0;
     std::uint64_t sceneSystemBase_ = 0;
 
