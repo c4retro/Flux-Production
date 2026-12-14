@@ -1,0 +1,120 @@
+{
+  "schema_version": 1,
+  "project": "FLUX",
+  "authoritative_repository": "c4retro/Flux-Production",
+  "authoritative_main_branch": "main",
+  "scope": "private offline/LAN research and play with consenting participants",
+  "frozen_runtime_checkpoint": {
+    "branch": "checkpoint/2026-12-13-skittles-tuned-tested",
+    "commit": "8e2262bd745d9e2c66c221a5d5aad57d20cad8d8",
+    "owner_tested": true,
+    "features": [
+      "ESP",
+      "Bunny Hop",
+      "Skittles",
+      "Injector",
+      "native Cs2Dumper/profile pipeline"
+    ],
+    "tested_source_build": "14201",
+    "tested_steam_build": "27215354",
+    "immutable": true
+  },
+  "active_research_candidate": {
+    "branch": "feature/no-flash-no-smoke-2026-12-13",
+    "head_policy": "Use git HEAD and exact-source package provenance. Do not hard-code a moving candidate head here.",
+    "runtime_status": {
+      "No Flash": "owner_runtime_pass",
+      "No Smoke v1 command path": "owner_runtime_fail_removed",
+      "No Smoke v2 RenderSmokes path": "owner_runtime_fail_removed",
+      "No Smoke v3 scene-object path": "pending_owner_runtime_test"
+    }
+  },
+  "dumper": {
+    "repository": "c4retro/Cs2Dumper",
+    "branch": "feature/no-flash-no-smoke-profile-2026-12-13",
+    "strict_runtime_profile_expected_entries": 76,
+    "feature_foundation_expected_entries": 163,
+    "strict_runtime_profile": "output/flux/offsets.json",
+    "feature_foundation": "output/flux/feature_foundation.json",
+    "max_capture": "output/snapshot",
+    "recovery_contract": "docs/RECOVERY_CONTRACT.json",
+    "rule": "Capture broadly, promote narrowly."
+  },
+  "feature_ceiling": {
+    "Aimbot": [
+      "Aimbot",
+      "Auto Fire",
+      "Triggerbot",
+      "FOV",
+      "Smoothing",
+      "Sensitivity",
+      "Aim Radius",
+      "Show Radius",
+      "Target Bone",
+      "Visibility Check",
+      "Team Check / Enemy Only",
+      "Aim Key / Hold Key",
+      "No Spread",
+      "No Recoil"
+    ],
+    "ESP": [
+      "Box",
+      "Weapon",
+      "Name",
+      "Health",
+      "Armor",
+      "Nade",
+      "Flash",
+      "Smoke",
+      "Tracer"
+    ],
+    "Misc": [
+      "Bunny Hop",
+      "Skittles",
+      "No Flash",
+      "No Smoke"
+    ],
+    "Advanced": [
+      "Anti Aim",
+      "Resolver"
+    ],
+    "Config": [
+      "Save",
+      "Load"
+    ]
+  },
+  "evidence_ladder": [
+    "discovered_or_captured",
+    "candidate",
+    "promotion_ready",
+    "ci_or_build_validated",
+    "owner_runtime_validated",
+    "frozen_checkpoint"
+  ],
+  "hard_invariants": [
+    "Frozen owner-tested checkpoints are immutable.",
+    "The external generated-profile architecture is protected.",
+    "Snapshot and feature-foundation artifacts are never automatic runtime fallbacks.",
+    "Captured or uniquely matched data is not semantic proof.",
+    "CI/build success is not owner runtime validation.",
+    "Failed feature mechanisms are removed and documented rather than retained as hidden fallbacks.",
+    "Unaffected working features are preserved when isolating a failure.",
+    "Exact source/package provenance is authoritative for moving candidate branches.",
+    "Do not restore retired production trees or alternate solutions.",
+    "Do not add anti-cheat bypass, evasion, concealment, anti-detection, or public-matchmaking support."
+  ],
+  "recovery_read_order": [
+    "docs/PROJECT_STATE.json",
+    "docs/OPERATING_PROTOCOL.md",
+    "docs/HANDOFF_2026-12-13_ROCK_SOLID.md",
+    "docs/PROJECT_NOTEBOOK.md",
+    "AGENTS.md",
+    "RETURN_TO_CHATGPT.md"
+  ],
+  "validation_commands": [
+    "python3 tools/verify_project_state.py",
+    "python3 tests/audit_projects.py",
+    "python3 tests/audit_repository_hygiene.py",
+    "python3 tools/check_ui_lock.py"
+  ]
+}
