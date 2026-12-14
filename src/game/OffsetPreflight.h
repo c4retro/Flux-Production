@@ -7,7 +7,7 @@ namespace flux::game {
 // bounds only. They NEVER establish that an address has the intended meaning.
 enum class PreflightStatus {
     MissingValue, ModuleNotObserved, ImageSizeUnknown,
-    RvaInImage, RvaOutsideImage, FieldInstanceRequired
+    RvaInImage, RvaOutsideImage, FieldInstanceRequired, LayoutConstantAvailable
 };
 const char* preflightName(PreflightStatus) noexcept;
 struct PreflightResult {

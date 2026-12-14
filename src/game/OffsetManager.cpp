@@ -24,6 +24,7 @@ OffsetResult OffsetManager::inspect(std::string_view name,const GameContext& con
             return {OffsetStatus::InvalidAddress,0,structural.detail};
         return {OffsetStatus::AvailableUnverified,0,reason+"; "+structural.detail};
     }
+    if(d->kind==OffsetKind::LayoutConstant)return {OffsetStatus::AvailableUnverified,0,"build-bound layout constant; not a process address"};
     const auto* module=context.version.module(d->module);
     if(!module||!userAddress(module->base,static_cast<std::size_t>(module->imageSize)))return {OffsetStatus::InvalidAddress,0,"module base/image bounds invalid"};
     const auto width=typeSize(d->type);std::uint64_t address=0;
@@ -45,6 +46,7 @@ OffsetResult OffsetManager::inspect(std::string_view name,const GameContext& con
 bool OffsetManager::verify(std::string_view name,const GameContext& context,std::uint64_t object,SemanticVerifier verifier,std::string evidence,std::string& error){
     std::string reason;if(compareVersions(profile_.expectedVersion,context.version,reason)!=Compatibility::Exact){error=reason;return false;}
     const auto* d=definition(name);if(!d||!d->value||!verifier||evidence.empty()){error="definition, semantic verifier and local evidence required";return false;}
+    if(d->kind==OffsetKind::LayoutConstant){error="layout constants are values, not verifiable process addresses";return false;}
     // Use the same resolver and region checks without treating an existing proof
     // as approval for a different object or replacement profile.
     const auto* module=context.version.module(d->module);std::uint64_t address=0;const auto width=typeSize(d->type);
@@ -58,5 +60,13 @@ bool OffsetManager::verify(std::string_view name,const GameContext& context,std:
 }
 std::optional<std::uint64_t> OffsetManager::validatedAddress(std::string_view name,const GameContext& context,std::uint64_t object) const{
     const auto result=inspect(name,context,object);if(result.status!=OffsetStatus::Verified)return std::nullopt;return result.address;
+}
+std::optional<std::uint64_t> OffsetManager::layoutConstant(std::string_view name,const GameContext& context,std::string& reason) const{
+    const auto* d=definition(name);
+    if(!d||d->kind!=OffsetKind::LayoutConstant||!d->value){reason="layout constant missing";return std::nullopt;}
+    const auto compatibility=compareVersions(profile_.expectedVersion,context.version,reason);
+    if(compatibility!=Compatibility::Exact)return std::nullopt;
+    reason.clear();
+    return d->value;
 }
 }

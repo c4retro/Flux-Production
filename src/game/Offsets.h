@@ -5,7 +5,7 @@
 #include <optional>
 
 namespace flux::game {
-enum class OffsetKind { ModuleRva, FieldOffset };
+enum class OffsetKind { ModuleRva, FieldOffset, LayoutConstant };
 enum class DataType { Pointer64, Function, Int32, UInt32, UInt8, UInt16, Float32, Vec2, Vec3, Matrix4x4, Handle32, Opaque };
 std::size_t typeSize(DataType type) noexcept;
 struct OffsetDefinition {

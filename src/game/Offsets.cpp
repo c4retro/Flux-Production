@@ -98,9 +98,9 @@ bool parseOffsets(std::string_view json, OffsetProfile& output, std::string& err
             keys(o,{"name","module","structure","kind","data_type","value","source","compatibility_note","verification_status","verified_at","verification_evidence"});
             OffsetDefinition d; d.name=text(o,"name");check(names.insert(d.name).second,"duplicate offset name");
             d.module=text(o,"module");check(modules.contains(d.module),"offset references undeclared module");d.structure=text(o,"structure");
-            const auto kind=text(o,"kind");check(kind=="module_rva"||kind=="field_offset","unknown offset kind");
-            d.kind=kind=="module_rva"?OffsetKind::ModuleRva:OffsetKind::FieldOffset;d.type=dataType(text(o,"data_type"));
-            if(!o.at("value").is_null()) {d.value=hex(o.at("value"));check(*d.value<=(d.kind==OffsetKind::ModuleRva?0xffffffffULL:0x100000ULL),"offset is out of allowed range");check(d.kind!=OffsetKind::ModuleRva||*d.value!=0,"zero module RVA rejected");}
+            const auto kind=text(o,"kind");check(kind=="module_rva"||kind=="field_offset"||kind=="layout_constant","unknown offset kind");
+            d.kind=kind=="module_rva"?OffsetKind::ModuleRva:(kind=="field_offset"?OffsetKind::FieldOffset:OffsetKind::LayoutConstant);d.type=dataType(text(o,"data_type"));
+            if(!o.at("value").is_null()) {d.value=hex(o.at("value"));const auto limit=d.kind==OffsetKind::ModuleRva?0xffffffffULL:0x100000ULL;check(*d.value<=limit,"offset is out of allowed range");check(d.kind!=OffsetKind::ModuleRva||*d.value!=0,"zero module RVA rejected");}
             const auto& s=o.at("source");keys(s,{"url","revision","method","retrieved_at"});
             d.sourceUrl=text(s,"url");check(d.sourceUrl.starts_with("https://"),"source URL must use https");d.sourceRevision=text(s,"revision");d.discoveryMethod=text(s,"method");d.retrievedDate=text(s,"retrieved_at");check(date(d.retrievedDate),"invalid retrieval date");
             d.compatibilityNote=text(o,"compatibility_note");d.claimedStatus=text(o,"verification_status");

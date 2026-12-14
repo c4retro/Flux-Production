@@ -20,6 +20,7 @@ public:
     bool verify(std::string_view name,const GameContext&,std::uint64_t object,
         SemanticVerifier verifier,std::string evidence,std::string& error);
     std::optional<std::uint64_t> validatedAddress(std::string_view name,const GameContext&,std::uint64_t object=0) const;
+    std::optional<std::uint64_t> layoutConstant(std::string_view name,const GameContext&,std::string& reason) const;
 private:
     const OffsetDefinition* definition(std::string_view name) const;
     struct Proof{std::string identity,evidence;std::uint64_t address;SemanticVerifier verify;};

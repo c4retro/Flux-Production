@@ -9,6 +9,7 @@ const char* preflightName(PreflightStatus s) noexcept {
     case PreflightStatus::RvaInImage: return "rva_in_image_unverified";
     case PreflightStatus::RvaOutsideImage: return "rva_outside_image";
     case PreflightStatus::FieldInstanceRequired: return "field_instance_required";
+    case PreflightStatus::LayoutConstantAvailable: return "layout_constant_available";
     }
     return "unknown";
 }
@@ -17,6 +18,10 @@ PreflightResult preflightOffset(const OffsetDefinition& definition,const GameVer
     if(definition.kind==OffsetKind::FieldOffset) return {
         PreflightStatus::FieldInstanceRequired,
         "Field offset requires an independently validated object instance; range alone proves nothing"
+    };
+    if(definition.kind==OffsetKind::LayoutConstant) return {
+        PreflightStatus::LayoutConstantAvailable,
+        "Build-bound layout constant is available; value is not a process address"
     };
     const ModuleInfo* module=version.module(definition.module);
     if(!module) return {PreflightStatus::ModuleNotObserved,"Required game module not observed"};
