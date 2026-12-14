@@ -8,7 +8,8 @@
 #include "Flux_DLL/src/features/misc/BunnyHopDecision.h"
 #include "Flux_DLL/src/features/misc/SkittlesPalette.h"
 #include "Flux_DLL/src/features/esp/EspVisuals.h"
-#include "Flux_DLL/src/features/esp/SemanticBones.h"\n#include "Flux_DLL/src/features/esp/SemanticModelValidation.h"
+#include "Flux_DLL/src/features/esp/SemanticBones.h"
+#include "Flux_DLL/src/features/esp/SemanticModelValidation.h"
 #include "src/integration/ShutdownShortcut.h"
 #include <algorithm>
 #include <atomic>

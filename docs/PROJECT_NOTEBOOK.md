@@ -576,6 +576,7 @@ Runtime test checklist:
 - Added model-hitbox validation that verifies bone-index range and geometry, promotes only hitboxes attached to already-bound semantic bones, and keeps failure/capacity handling atomic.
 - Added dedicated branch CI for sanitized + release portable tests and Windows Release x64 compilation so this foundation is checked beyond source-integrity audits.
 - First CI compile exposed and isolated a source-patch serialization typo (literal `\\n` text in include/project entries); corrected without changing validator semantics.
+- Follow-up CI showed the project XML was fixed but one C++ include-line escape remained; corrected that residue separately, again with no validator-logic change.
 - Next promotion step is to feed exact captured model metadata into these validators and record which semantic mappings are proven for the observed build before any runtime consumer is allowed to depend on them.
 
 ## Notes
