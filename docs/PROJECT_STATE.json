@@ -20,21 +20,23 @@
     "immutable": true
   },
   "active_research_candidate": {
-    "branch": "feature/aim-runtime-acquisition-v1",
+    "branch": "feature/aim-runtime-model-binding-v1",
     "head_policy": "Use git HEAD and exact-source package provenance. Do not hard-code a moving candidate head here.",
     "runtime_status": {
       "Aim Math v1": "ci_validated",
       "Aim Target Selection v1": "ci_validated",
       "Aim Runtime Acquisition v1": "ci_validated_owner_runtime_pending",
-      "Semantic model binding": "captured_artifact_required",
+      "Semantic Capture + Proof Ingest": "ci_validated",
+      "Exact Runtime Model Binding": "ci_validated_owner_runtime_pending",
+      "Semantic Bone Index Proof": "owner_runtime_probe_required",
       "Visibility Check": "not_implemented_fail_closed",
       "View-angle application": "not_implemented"
     }
   },
   "dumper": {
     "repository": "c4retro/Cs2Dumper",
-    "branch": "feature/aim-runtime-profile-v1",
-    "strict_runtime_profile_expected_entries": 79,
+    "branch": "feature/aim-runtime-model-identity-v1",
+    "strict_runtime_profile_expected_entries": 80,
     "feature_foundation_expected_entries": 163,
     "strict_runtime_profile": "output/flux/offsets.json",
     "feature_foundation": "output/flux/feature_foundation.json",
@@ -160,5 +162,18 @@
       "exporter_ci_validated": true,
       "windows_release_ci_validated": true
     }
+  },
+  "aim_runtime_model_binding_ci_checkpoint": {
+    "branch": "checkpoint/2026-12-14-aim-runtime-model-binding-ci",
+    "commit": "b22d6b29164c7503b203c22d09c13bf0e7efff50",
+    "ci_validated": true,
+    "owner_runtime_validated": false,
+    "matching_dumper_checkpoint": {
+      "branch": "checkpoint/2026-12-14-aim-runtime-model-identity-ci",
+      "commit": "70d89e4b47fb6e8d73aea854c92e370f9e0054bd",
+      "profile_entries": 80,
+      "ci_validated": true
+    },
+    "purpose": "Preserve exact-build, exact-model, model-specific semantic binding before owner runtime semantic-bone validation."
   }
 }

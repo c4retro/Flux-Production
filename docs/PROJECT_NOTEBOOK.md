@@ -636,3 +636,21 @@ Add anything here freely. This file is intentionally allowed to be messy while i
   - Windows MSVC Release x64 solution build: PASS
 - This is CI/build validation only, not owner runtime validation.
 - The next live gate is to generate a fresh 79-entry profile with the matching Dumper branch and supply/prove an exact semantic model binding for the observed player model before enabling any aim-write path.
+
+
+### 2026-12-14 Exact runtime model binding CI checkpoint
+- FLUX candidate: `feature/aim-runtime-model-binding-v1` at `b22d6b29164c7503b203c22d09c13bf0e7efff50`.
+- Frozen FLUX checkpoint: `checkpoint/2026-12-14-aim-runtime-model-binding-ci`.
+- Matching Dumper candidate: `feature/aim-runtime-model-identity-v1` at `70d89e4b47fb6e8d73aea854c92e370f9e0054bd`.
+- Frozen Dumper checkpoint: `checkpoint/2026-12-14-aim-runtime-model-identity-ci`.
+- Strict generated runtime profile now contains 80 entries and includes `CModelState.m_ModelName` through normal schema extraction.
+- FLUX reads the bounded live `.vmdl` model name and only accepts a semantic binding whose source build, Steam build, and exact model name match.
+- Duplicate model proof entries are treated as ambiguous and rejected.
+- Source invariants: PASS.
+- Portable sanitized tests: PASS.
+- Portable release tests: PASS.
+- Windows MSVC Release x64 build: PASS.
+- Dumper exporter validation: PASS.
+- Dumper Windows MSVC Release x64 build: PASS.
+- No view-angle write, input synthesis, firing behavior, visibility bypass, or anti-cheat behavior exists in this checkpoint.
+- Remaining live gate: prove semantic source indices for the observed player model(s). Prior project records contain no exact head/neck/chest/etc. index mapping, so no mapping has been invented or promoted.
