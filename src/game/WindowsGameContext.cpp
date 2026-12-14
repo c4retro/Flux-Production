@@ -75,13 +75,16 @@ InstalledGame inspectInstalledGame(DWORD pid){
     WindowsReadOnlyMemory memory(pid);
     do{
         auto name=win::utf8(entry.szModule);for(auto& c:name)if(c>='A'&&c<='Z')c=static_cast<char>(c-'A'+'a');names.insert(name);
-        if(name!="client.dll"&&name!="engine2.dll"&&name!="navsystem.dll"&&name!="rendersystemdx11.dll"&&name!="rendersystemvulkan.dll")continue;
+        if(name!="client.dll"&&name!="engine2.dll"&&name!="navsystem.dll"&&
+           name!="scenesystem.dll"&&name!="rendersystemdx11.dll"&&
+           name!="rendersystemvulkan.dll")continue;
         ModuleInfo m{name,reinterpret_cast<std::uint64_t>(entry.modBaseAddr),entry.modBaseSize,0,{}};
         IMAGE_DOS_HEADER dos{};IMAGE_NT_HEADERS64 nt{};
         if(memory.read(m.base,std::as_writable_bytes(std::span(&dos,1)))&&dos.e_magic==IMAGE_DOS_SIGNATURE&&dos.e_lfanew>0&&static_cast<std::uint32_t>(dos.e_lfanew)<m.imageSize&&
             memory.read(m.base+static_cast<std::uint32_t>(dos.e_lfanew),std::as_writable_bytes(std::span(&nt,1)))&&nt.Signature==IMAGE_NT_SIGNATURE&&nt.FileHeader.Machine==IMAGE_FILE_MACHINE_AMD64&&nt.OptionalHeader.Magic==IMAGE_NT_OPTIONAL_HDR64_MAGIC&&nt.OptionalHeader.SizeOfImage==m.imageSize)m.peTimestamp=nt.FileHeader.TimeDateStamp;
         else throw std::runtime_error("invalid or unsupported loaded PE64 module: "+name);
-        if(name=="client.dll"||name=="engine2.dll"||name=="navsystem.dll")m.sha256=sha256File(entry.szExePath);
+        if(name=="client.dll"||name=="engine2.dll"||name=="navsystem.dll"||
+           name=="scenesystem.dll")m.sha256=sha256File(entry.szExePath);
         result.version.modules.push_back(std::move(m));
     }while(Module32NextW(snapshot.get(),&entry));
     if(GetLastError()!=ERROR_NO_MORE_FILES)throw std::runtime_error(win::win32Error("Module32NextW",GetLastError()));
