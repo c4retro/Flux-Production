@@ -53,22 +53,25 @@ No Flash:
 - the original maximum-alpha value is snapshotted per local pawn and restored
   when the feature is disabled or the FLUX session is reset
 
-No Smoke v2:
+No Smoke v3:
 
-- the first command-based No Smoke candidate failed owner runtime testing and
-  has been removed
-- the updated Dumper must export `client.RenderSmokes`, discovered as a unique
-  `client.dll` executable-section signature and bound to the exact client
-  fingerprint
-- FLUX verifies the generated RVA resolves inside the exact matched
-  `client.dll` `.text` section
-- a MinHook detour is installed only on that smoke-render function
-- No Smoke OFF calls the original renderer normally
-- No Smoke ON skips only that render call
-- no smoke projectile fields, voxel state, smoke timing, console commands, or
-  cheat-permission paths are modified
-- the trampoline remains installed for process lifetime under FLUX's existing
-  pinned-DLL policy; disabling No Smoke simply resumes the original renderer
+- v1 command dispatch and v2 `RenderSmokes` hook both failed owner runtime testing and have been removed
+- updated Dumper profile must provide:
+  - `C_CSPlayerPawnBase.m_flLastSmokeOverlayAlpha`
+  - `Scene.DrawSceneData`
+  - `Scene.CSmokeVolumeSceneObjectDesc_vtable`
+  - `Scene.CBaseSceneData.sceneObject`
+  - `Scene.CSceneObject.m_pDesc`
+- `scenesystem.dll` is fingerprinted and checked independently for No Smoke
+- FLUX hooks only the generated `DrawSceneData` function in the exact matched scene-system build
+- each scene-data call is inspected through the two generated layout offsets
+- only objects whose descriptor vtable equals the generated
+  `CSmokeVolumeSceneObjectDesc` vtable are skipped
+- local inside-smoke overlay alpha is separately driven to zero
+- no projectile state, smoke timing, voxel data, arbitrary console command, or
+  cheat-permission path is modified
+- disabling No Smoke immediately resumes the original scene-data draw function;
+  the trampoline remains installed under FLUX's existing pinned-DLL policy
 
 Both features fail closed when the updated generated profile is absent or the
 exact build/fingerprint gate does not pass. The previous profile therefore
