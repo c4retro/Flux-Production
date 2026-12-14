@@ -539,6 +539,24 @@ Runtime test checklist:
 - Updated generated profile size is 76 entries.
 - Candidate remains pending owner Windows/runtime validation.
 
+
+### 2026-12-14 Broad Cs2Dumper feature-foundation milestone
+- Matching Cs2Dumper branch: `feature/no-flash-no-smoke-profile-2026-12-13`.
+- Exact validated Dumper source head: `f78516e692c9898b3fd4d1a0e9047fba87a24d97`.
+- Final-head portable FLUX-profile/foundation exporter test: **PASS**.
+- Final-head Windows MSVC Release x64 Dumper build: **PASS**.
+- The protected offset flow remains unchanged. The Dumper now emits three deliberately separate data tiers:
+  1. strict runtime `output\flux\offsets.json` — current No Smoke v3 candidate remains 76 runtime-consumed entries;
+  2. candidate-only `output\flux\feature_foundation.json` — 163 explicit roadmap dependencies plus a machine-readable feature-to-dependency matrix;
+  3. full `output\snapshot\` max-capture material — broad raw discovery and focused catalogs.
+- The feature foundation now preserves roadmap data for entity identity, semantic aiming/bones/hitboxes, visibility/trace, weapon runtime, recoil, grenade/flash/smoke visuals, tracer/bullet state, input/usercmd/subtick research, Weapon VData, game events, animation/controller/layer state, and the interfaces/functions that feed those systems.
+- Candidate-only unique signature discovery was added for the high-value roadmap functions/globals rather than promoting them directly into FLUX runtime. This includes bone/hitbox helpers, trace functions/manager, CreateMove/user-command access, view-angle helpers, Weapon VData/inaccuracy/spread helpers, aim-punch/shoot-position helpers, game-event manager/listener paths, RNG/subtick helpers, and animation update/sequence candidates.
+- Weapon VData foundation now preserves both reflected `C_BaseEntity.m_nSubclassID` and an explicit candidate `m_nSubclassID + 0x8` derived pointer, plus an independently discovered direct VData accessor candidate so the relationship can be cross-validated instead of assumed.
+- Captured schema inheritance proves `C_CSPlayerPawn -> C_CSPlayerPawnBase -> C_BasePlayerPawn -> CBaseAnimGraph`; the foundation therefore preserves `CBaseAnimGraph.m_pMainGraphController`, useful graph-controller sequence/timing state, and the reflected `CAnimationLayer` layout for later Resolver validation.
+- Max capture now attempts a bounded read-only installed-build game-event registry walk using a consensus `pGameEventManager` candidate and writes `snapshot\gameevents.json` with status/event count plus event IDs and typed fields when sanity checks pass.
+- Max capture is now self-contained when FLUX artifact generation succeeds: it copies the strict runtime profile to `snapshot\flux_profile.json` and the broad foundation to `snapshot\feature_foundation.json`.
+- Core rule remains: **capture broadly, promote narrowly**. A captured candidate means it was found on the exact installed build; it does not become a runtime dependency until its ABI/semantics are deliberately validated.
+
 ## Notes
 
 Add anything here freely. This file is intentionally allowed to be messy while ideas are forming. Promote only tested, stable facts into the dated production handoff.
