@@ -1,0 +1,25 @@
+name: Validate Aim Semantic Proof Ingest
+on:
+  push:
+    branches:
+      - feature/aim-semantic-proof-ingest-v1
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  portable-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and run sanitized portable core
+        run: python3 tests/run_portable.py sanitized
+      - name: Build and run release portable core
+        run: python3 tests/run_portable.py release
+  windows-release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: microsoft/setup-msbuild@v2
+      - name: Build FLUX Release x64
+        shell: pwsh
+        run: msbuild FLUX.sln /m /p:Configuration=Release /p:Platform=x64
