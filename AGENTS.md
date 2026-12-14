@@ -1,5 +1,16 @@
 # FLUX production preservation contract
 
+## Recovery entry point
+
+Before making any non-trivial change, read in this order:
+
+1. `docs/PROJECT_STATE.json`
+2. `docs/OPERATING_PROTOCOL.md`
+3. `docs/HANDOFF_2026-12-13_ROCK_SOLID.md`
+4. `docs/PROJECT_NOTEBOOK.md`
+
+The project-state file is machine-readable. The operating protocol preserves the evidence ladder, failure-isolation order, and candidate-promotion discipline.
+
 ## Authoritative repository state
 
 Active production repository:
