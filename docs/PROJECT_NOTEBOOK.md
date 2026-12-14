@@ -239,6 +239,7 @@ This is the current intended FLUX feature ceiling. Keep it focused; do not add e
 ### Aimbot
 - [ ] Aimbot
 - [ ] Auto Fire
+- [ ] Triggerbot
 - [ ] FOV
 - [ ] Smoothing
 - [ ] Sensitivity
@@ -260,6 +261,7 @@ This is the current intended FLUX feature ceiling. Keep it focused; do not add e
 - **FOV** is the target-acquisition limit.
 - **Aim Radius** is intended as part of the smoothing behavior, not as a duplicate acquisition FOV. Treat it as the radius/zone used by the smoothing behavior and keep its implementation distinct from FOV.
 - **Show Radius** draws the Aim Radius visualization.
+- **Triggerbot** is part of the intended feature ceiling. Prefer a validated trace/target check plus existing team/health and weapon-readiness data rather than introducing an unexplained crosshair magic offset.
 - The deliberately unserious bone label **Dick** is intentional UI wording; do not silently rename it to a clinical label.
 - Bone choices should resolve through validated model/skeleton/hitbox data where practical rather than relying forever on unexplained magic bone indices.
 
@@ -555,6 +557,7 @@ Runtime test checklist:
 - Captured schema inheritance proves `C_CSPlayerPawn -> C_CSPlayerPawnBase -> C_BasePlayerPawn -> CBaseAnimGraph`; the foundation therefore preserves `CBaseAnimGraph.m_pMainGraphController`, useful graph-controller sequence/timing state, and the reflected `CAnimationLayer` layout for later Resolver validation.
 - Max capture now attempts a bounded read-only installed-build game-event registry walk using a consensus `pGameEventManager` candidate and writes `snapshot\gameevents.json` with status/event count plus event IDs and typed fields when sanity checks pass.
 - Max capture is now self-contained when FLUX artifact generation succeeds: it copies the strict runtime profile to `snapshot\flux_profile.json` and the broad foundation to `snapshot\feature_foundation.json`.
+- Triggerbot was subsequently restored to the roadmap after the owner noticed it had been omitted. It is represented in the Dumper feature matrix using the existing visibility-trace, target-validity, weapon-readiness, and input foundations; no new speculative crosshair offset was added.
 - Core rule remains: **capture broadly, promote narrowly**. A captured candidate means it was found on the exact installed build; it does not become a runtime dependency until its ABI/semantics are deliberately validated.
 
 ## Notes
