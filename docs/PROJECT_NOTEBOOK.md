@@ -563,3 +563,25 @@ Runtime test checklist:
 ## Notes
 
 Add anything here freely. This file is intentionally allowed to be messy while ideas are forming. Promote only tested, stable facts into the dated production handoff.
+
+
+### 2026-12-14 No Smoke v3 owner runtime PASS + live foundation capture
+- Owner built and ran the exact current source pair from the December 14 source packages.
+- FLUX tested source commit: `c17f13a476e968b16da643489d2939cf3d5edbc4`.
+- Matching Cs2Dumper tested source commit: `6d9425ac83250703817bc44501335108787064bb`.
+- Frozen owner-tested FLUX checkpoint: `checkpoint/2026-12-14-no-smoke-v3-owner-tested`.
+- Frozen owner-tested Dumper checkpoint: `checkpoint/2026-12-14-live-capture-owner-tested`.
+- Owner runtime result: **No Smoke v3 works**. No Flash and the existing tested feature set remained functional; owner reported normal performance with no observed regression.
+- Injector evidence confirms exact DLL load/fingerprint verification, DX11 renderer readiness, first menu frame, and clean close when the CS2 session ended.
+- Dumper live run: `FLUX_PROFILE_EXPORT=PASS`, `FLUX_FOUNDATION_EXPORT=PASS`, `FLUX_BINDING=PASS`, `MAX_CAPTURE=PASS`.
+- Strict runtime profile: 76 entries. Feature foundation: 163 entries, 159 captured and 4 unresolved.
+- Live max capture: 163 loaded/hashed modules, 1,046 schema classes, 8,625 typed schema fields, 111 interfaces, 59 offset candidates, and 273 installed-build game events.
+- Snapshot strict profile is byte-identical to `output/flux/offsets.json`; snapshot feature foundation is byte-identical to `output/flux/feature_foundation.json`.
+- Remaining unresolved research signatures:
+  - `Research.GetUserCmdManager`: no match
+  - `Research.C_EconItemView_GetBasePlayerWeaponVData`: no match
+  - `Research.ShouldUpdateSequences`: ambiguous (2 matches)
+  - `Research.CreateNewSubtickMoveStep`: ambiguous (3 matches)
+- High-value bridges with live-build candidates captured include semantic bones/hitboxes, trace manager/TraceShape/GameTraceLine, spread/inaccuracy, CreateMove/user-command access, view-angle helpers, game-event manager/listener paths, aim-punch helpers, interpolated shoot position, RNG, and animation-system frame update.
+- Installed event registry capture includes `weapon_fire`, `bullet_impact`, `player_hurt`, `player_death`, smoke/flash/HE detonation events, inferno start, and grenade thrown.
+- No Smoke v1 and v2 remain failed/removed historical mechanisms. v3 is now the accepted owner-tested implementation for this exact build.
