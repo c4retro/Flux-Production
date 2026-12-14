@@ -67,6 +67,7 @@
     <ClInclude Include="src\features\esp\SemanticModelValidation.h" />
     <ClInclude Include="src\features\aim\AimMath.h" />
     <ClInclude Include="src\features\aim\AimTargeting.h" />
+    <ClInclude Include="src\features\aim\AimRuntimeAcquisition.h" />
     <ClInclude Include="src\features\misc\Skittles.h" />
     <ClInclude Include="src\features\misc\SkittlesPalette.h" />
     <ClInclude Include="src\features\misc\VisualSuppressions.h" />
