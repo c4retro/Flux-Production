@@ -13,6 +13,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Advisory recovery tooling syntax check
+        continue-on-error: true
+        run: |
+          python3 -m py_compile tools/verify_project_state.py tools/create_recovery_capsule.py
+          python3 tools/verify_project_state.py
+
       - name: Audit production project layout
         run: python3 tests/audit_projects.py
 
