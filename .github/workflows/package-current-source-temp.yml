@@ -1,0 +1,46 @@
+name: Temporary exact current source package
+
+on:
+  push:
+    branches:
+      - package/current-source-2026-12-14-flux
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout exact requested source
+        uses: actions/checkout@v4
+        with:
+          ref: c17f13a476e968b16da643489d2939cf3d5edbc4
+          fetch-depth: 1
+
+      - name: Package exact source tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/pkg
+          mkdir -p /tmp/pkg/FLUX-current-source
+          git archive --format=tar HEAD | tar -xf - -C /tmp/pkg/FLUX-current-source
+          {
+            echo "repository=c4retro/Flux-Production"
+            echo "commit=c17f13a476e968b16da643489d2939cf3d5edbc4"
+            echo "source_kind=exact-current-source"
+            echo "packaged_from_temporary_workflow=true"
+          } > /tmp/pkg/FLUX-current-source/SOURCE_PROVENANCE.txt
+          cd /tmp/pkg
+          zip -qr "FLUX-current-source-c17f13a476e968b16da643489d2939cf3d5edbc4.zip" FLUX-current-source
+          sha256sum "FLUX-current-source-c17f13a476e968b16da643489d2939cf3d5edbc4.zip" > "FLUX-current-source-c17f13a476e968b16da643489d2939cf3d5edbc4.sha256"
+
+      - name: Upload exact source
+        uses: actions/upload-artifact@v4
+        with:
+          name: FLUX-current-source-c17f13a476e968b16da643489d2939cf3d5edbc4
+          path: |
+            /tmp/pkg/FLUX-current-source-c17f13a476e968b16da643489d2939cf3d5edbc4.zip
+            /tmp/pkg/FLUX-current-source-c17f13a476e968b16da643489d2939cf3d5edbc4.sha256
+          if-no-files-found: error
+          compression-level: 0
