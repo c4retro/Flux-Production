@@ -609,6 +609,7 @@ Runtime test checklist:
 - Parsing is atomic: malformed or semantically invalid input does not partially replace caller state.
 - Added conversion helpers from owned capture records to the existing model-bone and hitbox validator inputs; no runtime memory, model pointer, hook, or input path is involved.
 - A valid capture can now flow directly: JSON -> owned capture -> model metadata -> semantic binding -> semantic hitbox set.
+- First sanitized run found a malformed bad-provenance test fixture (extra quote), not a parser defect. Fixture corrected so provenance classification is tested with valid JSON.
 
 ## Notes
 

@@ -1674,11 +1674,15 @@ int main() {
         SemanticModelCapture output;
         output.modelName = "unchanged";
         CaptureParseReport report;
-        const std::string json =
-            R"({"schema_version":1,"game":"cs2","source_build_number":0,"
-            R"(steam_build_id":"x","model":{"name":"m","bone_count":1},)"
-            R"("bones":[{"index":0,"name":"root","parent_index":-1}],)"
-            R"("hitbox_sets":[]})";
+        const std::string json = R"({
+          "schema_version":1,
+          "game":"cs2",
+          "source_build_number":0,
+          "steam_build_id":"x",
+          "model":{"name":"m","bone_count":1},
+          "bones":[{"index":0,"name":"root","parent_index":-1}],
+          "hitbox_sets":[]
+        })";
         require(!parseSemanticModelCapture(json, output, report) &&
             report.status == CaptureParseStatus::InvalidProvenance,
             "invalid capture provenance accepted");
