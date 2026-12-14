@@ -586,6 +586,16 @@ Runtime test checklist:
 - Saved project/library artifacts were checked for real model semantic evidence. They preserve the current structural candidates but do not contain an exact bone-name/parent or hitbox-to-bone capture, so no real model mapping has been falsely promoted.
 - Added `docs/SEMANTIC_MODEL_CAPTURE_CONTRACT.md` to lock the exact metadata/provenance format needed for the next observed-build proof step.
 
+
+### 2026-12-14 Aim Math v1
+- Branch: `feature/aim-math-v1`, based exactly on semantic-bones/hitboxes validated head `1c69204b4f36de672c106e6c7d4ef2efc7e2eadf`.
+- Added a pure C++20 aim-math layer with no game-entity access, offsets, runtime hooks, input writes, or renderer dependency.
+- Added world-point -> pitch/yaw conversion, shortest-path yaw normalization/delta, angular-distance calculation, explicit FOV and Aim Radius predicates, deterministic smoothing, world-distance calculation, and candidate scoring/ranking.
+- Candidate ranking is deterministic: angular error first, then world distance, then stable ID.
+- All mutation-style helpers are fail-closed/atomic: invalid geometry, smoothing, or FOV rejection leaves caller output unchanged.
+- Existing menu FOV/Smoothing placeholders remain untouched and unavailable in production. This pass does not enable the Aimbot capability.
+- Added dedicated sanitized/release portable CI and Windows Release x64 build validation for this branch.
+
 ## Notes
 
 Add anything here freely. This file is intentionally allowed to be messy while ideas are forming. Promote only tested, stable facts into the dated production handoff.

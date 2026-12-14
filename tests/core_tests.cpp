@@ -10,6 +10,7 @@
 #include "Flux_DLL/src/features/esp/EspVisuals.h"
 #include "Flux_DLL/src/features/esp/SemanticBones.h"
 #include "Flux_DLL/src/features/esp/SemanticModelValidation.h"
+#include "Flux_DLL/src/features/aim/AimMath.h"
 #include "src/integration/ShutdownShortcut.h"
 #include <algorithm>
 #include <atomic>
@@ -1500,6 +1501,106 @@ int main() {
             "semantic hitbox capacity overflow accepted");
         require(output.count == 1 && output.hitboxes[0].id == 99,
             "capacity failure partially committed output");
+    });
+
+    test("aim_math_cardinal_and_vertical_angles", [] {
+        using namespace flux::features::aim;
+        Angles out;
+        require(computeAimAngles({0.0f,0.0f,0.0f}, {10.0f,0.0f,0.0f}, out),
+            "forward aim angle failed");
+        require(std::abs(out.pitch) < 0.001f && std::abs(out.yaw) < 0.001f,
+            "forward aim angle changed");
+
+        require(computeAimAngles({0.0f,0.0f,0.0f}, {0.0f,10.0f,0.0f}, out),
+            "right aim angle failed");
+        require(std::abs(out.pitch) < 0.001f && std::abs(out.yaw - 90.0f) < 0.001f,
+            "right aim angle changed");
+
+        require(computeAimAngles({0.0f,0.0f,0.0f}, {0.0f,0.0f,10.0f}, out),
+            "vertical aim angle failed");
+        require(std::abs(out.pitch + 90.0f) < 0.001f,
+            "vertical pitch changed");
+    });
+    test("aim_math_rejects_zero_or_nonfinite_geometry", [] {
+        using namespace flux::features::aim;
+        Angles out{12.0f, 34.0f};
+        require(!computeAimAngles({1.0f,2.0f,3.0f}, {1.0f,2.0f,3.0f}, out),
+            "zero-length aim vector accepted");
+        require(out.pitch == 12.0f && out.yaw == 34.0f,
+            "failed aim computation modified output");
+        require(!computeAimAngles({0.0f,0.0f,0.0f},
+            {std::numeric_limits<float>::quiet_NaN(),0.0f,0.0f}, out),
+            "non-finite target accepted");
+    });
+    test("aim_math_yaw_delta_uses_shortest_wrap", [] {
+        using namespace flux::features::aim;
+        Angles delta;
+        require(angularDelta({0.0f,179.0f}, {0.0f,-179.0f}, delta),
+            "wrapped delta failed");
+        require(std::abs(delta.yaw - 2.0f) < 0.001f,
+            "wrapped yaw did not choose shortest path");
+        require(angularDelta({0.0f,-179.0f}, {0.0f,179.0f}, delta),
+            "reverse wrapped delta failed");
+        require(std::abs(delta.yaw + 2.0f) < 0.001f,
+            "reverse wrapped yaw did not choose shortest path");
+    });
+    test("aim_math_fov_and_radius_boundaries_are_explicit", [] {
+        using namespace flux::features::aim;
+        require(withinFov(10.0f, 10.0f), "FOV boundary rejected");
+        require(!withinFov(10.001f, 10.0f), "out-of-FOV error accepted");
+        require(insideAimRadius(3.0f, 3.0f), "aim-radius boundary rejected");
+        require(!insideAimRadius(3.01f, 3.0f), "outside aim-radius accepted");
+        require(!withinFov(-1.0f, 10.0f) && !insideAimRadius(1.0f, -1.0f),
+            "negative angular limits accepted");
+    });
+    test("aim_math_smoothing_is_deterministic_and_wrap_safe", [] {
+        using namespace flux::features::aim;
+        Angles next;
+        require(smoothAimStep({10.0f,170.0f}, {20.0f,-170.0f}, 2.0f, next),
+            "smoothed step failed");
+        require(std::abs(next.pitch - 15.0f) < 0.001f,
+            "smoothed pitch changed");
+        require(std::abs(next.yaw - 180.0f) < 0.001f,
+            "smoothed wrapped yaw changed");
+        require(!smoothAimStep({}, {}, 0.5f, next),
+            "invalid smoothing accepted");
+    });
+    test("aim_candidate_scoring_honors_fov_and_is_atomic", [] {
+        using namespace flux::features::aim;
+        Angles desired{12.0f,34.0f};
+        CandidateScore score{7.0f,8.0f,9};
+        require(scoreCandidate({0.0f,0.0f,0.0f}, {0.0f,0.0f},
+            {10.0f,10.0f,0.0f}, 50.0f, 42, desired, score),
+            "in-FOV candidate rejected");
+        require(std::abs(desired.yaw - 45.0f) < 0.001f &&
+            std::abs(score.angularError - 45.0f) < 0.001f &&
+            score.stableId == 42, "candidate score changed");
+
+        const auto beforeDesired = desired;
+        const auto beforeScore = score;
+        require(!scoreCandidate({0.0f,0.0f,0.0f}, {0.0f,0.0f},
+            {-10.0f,0.0f,0.0f}, 20.0f, 99, desired, score),
+            "out-of-FOV candidate accepted");
+        require(desired.pitch == beforeDesired.pitch && desired.yaw == beforeDesired.yaw &&
+            score.angularError == beforeScore.angularError &&
+            score.distance == beforeScore.distance &&
+            score.stableId == beforeScore.stableId,
+            "failed candidate scoring partially committed output");
+    });
+    test("aim_candidate_ranking_is_deterministic", [] {
+        using namespace flux::features::aim;
+        const CandidateScore bestAngle{2.0f,100.0f,9};
+        const CandidateScore worseAngle{3.0f,1.0f,1};
+        require(betterCandidate(bestAngle, worseAngle),
+            "angular error did not remain primary ranking key");
+
+        const CandidateScore near{2.0f,50.0f,9};
+        require(betterCandidate(near, bestAngle),
+            "distance did not break equal-angle tie");
+
+        const CandidateScore lowerId{2.0f,50.0f,3};
+        require(betterCandidate(lowerId, near),
+            "stable id did not break complete tie deterministically");
     });
     const auto [gamePassed, gameFailed] = runGameTests(); passed += gamePassed; failed += gameFailed;
     std::cout << "RESULT " << passed << " passed, " << failed << " failed\n";

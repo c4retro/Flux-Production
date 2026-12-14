@@ -1,0 +1,20 @@
+name: Validate Aim Math portable core
+
+on:
+  push:
+    branches:
+      - feature/aim-math-v1
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  portable-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and run sanitized portable core
+        run: python3 tests/run_portable.py sanitized
+      - name: Build and run release portable core
+        run: python3 tests/run_portable.py release
