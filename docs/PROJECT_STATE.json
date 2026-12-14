@@ -107,6 +107,7 @@
   "recovery_read_order": [
     "docs/PROJECT_STATE.json",
     "docs/OPERATING_PROTOCOL.md",
+    "docs/RECOVERY_CAPSULE.md",
     "docs/HANDOFF_2026-12-13_ROCK_SOLID.md",
     "docs/PROJECT_NOTEBOOK.md",
     "AGENTS.md",
@@ -124,5 +125,13 @@
     "must_not_block_source_packaging": true,
     "must_not_block_runtime": true,
     "strict_mode": "manual diagnostics only; never part of the normal owner workflow"
+  },
+  "optional_recovery_capsule": {
+    "documentation": "docs/RECOVERY_CAPSULE.md",
+    "tool": "tools/create_recovery_capsule.py",
+    "advisory_only": true,
+    "required_for_build": false,
+    "required_for_runtime": false,
+    "required_for_packaging": false
   }
 }
