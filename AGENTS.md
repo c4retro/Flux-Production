@@ -89,3 +89,7 @@ Treat the frozen checkpoint above as the runtime regression reference. Repositor
 FLUX is intended only for private, non-VAC offline/LAN/practice sessions with the owner's small consenting group.
 
 Do not add anti-cheat bypass, evasion, concealment, anti-detection, or public-matchmaking support.
+
+## Non-blocking recovery rule
+
+Recovery/provenance verification is **advisory only**. It may warn about drift, but it must never block the owner's normal local build, source packaging, or runtime. Optional strict diagnostics may exist for manual use only and must not be wired into the normal workflow without explicit owner approval.
