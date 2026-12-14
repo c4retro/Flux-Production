@@ -11,6 +11,7 @@
 #include "Flux_DLL/src/features/esp/SemanticBones.h"
 #include "Flux_DLL/src/features/esp/SemanticModelValidation.h"
 #include "Flux_DLL/src/features/esp/SemanticModelCapture.h"
+#include "Flux_DLL/src/features/esp/SemanticProof.h"
 #include "Flux_DLL/src/features/aim/AimMath.h"
 #include "src/integration/ShutdownShortcut.h"
 #include <algorithm>
@@ -1780,6 +1781,191 @@ int main() {
         require(!parseSemanticModelCapture(duplicateHitbox, output, report) &&
             report.status == CaptureParseStatus::DuplicateHitboxId,
             "duplicate hitbox id accepted");
+    });
+
+    test("semantic_proof_plan_parses_exact_rules_and_constraints", [] {
+        using namespace flux::features;
+        const std::string planJson = R"({
+          "schema_version":1,
+          "hitbox_set_id":0,
+          "rules":[
+            {"semantic":"head","required":true,"aliases":["head"]},
+            {"semantic":"neck","required":true,"aliases":["neck"]},
+            {"semantic":"left_hand","required":false,"aliases":["hand_l"]}
+          ],
+          "constraints":[
+            {"child":"head","ancestor":"neck","max_hops":1}
+          ]
+        })";
+        SemanticProofPlan plan;
+        ProofPlanParseReport report;
+        require(parseSemanticProofPlan(planJson, plan, report),
+            "valid semantic proof plan rejected");
+        require(report.valid() && plan.rules.size() == 3 &&
+            plan.constraints.size() == 1 && plan.hitboxSetId == 0,
+            "semantic proof plan contents changed");
+        require(plan.rules[0].semantic == SemanticBone::Head &&
+            plan.rules[2].semantic == SemanticBone::LeftHand &&
+            !plan.rules[2].required, "semantic proof rule parsing changed");
+    });
+    test("semantic_proof_plan_rejects_unknown_duplicate_and_orphan_rules", [] {
+        using namespace flux::features;
+        SemanticProofPlan plan;
+        ProofPlanParseReport report;
+
+        const std::string unknown = R"({
+          "schema_version":1,"hitbox_set_id":0,
+          "rules":[{"semantic":"brain","aliases":["head"]}]
+        })";
+        require(!parseSemanticProofPlan(unknown, plan, report) &&
+            report.status == ProofPlanParseStatus::UnknownSemantic,
+            "unknown semantic label accepted");
+
+        const std::string duplicate = R"({
+          "schema_version":1,"hitbox_set_id":0,
+          "rules":[
+            {"semantic":"head","aliases":["head"]},
+            {"semantic":"head","aliases":["head_alt"]}
+          ]
+        })";
+        require(!parseSemanticProofPlan(duplicate, plan, report) &&
+            report.status == ProofPlanParseStatus::DuplicateSemantic,
+            "duplicate semantic rule accepted");
+
+        const std::string orphan = R"({
+          "schema_version":1,"hitbox_set_id":0,
+          "rules":[{"semantic":"head","aliases":["head"]}],
+          "constraints":[{"child":"head","ancestor":"neck","max_hops":1}]
+        })";
+        require(!parseSemanticProofPlan(orphan, plan, report) &&
+            report.status == ProofPlanParseStatus::InvalidConstraint,
+            "constraint referencing an absent semantic rule accepted");
+    });
+    test("semantic_proof_runs_capture_to_deterministic_report", [] {
+        using namespace flux::features;
+        const std::string captureJson = R"({
+          "schema_version":1,
+          "game":"cs2",
+          "source_build_number":14201,
+          "steam_build_id":"27215354",
+          "model":{"name":"characters/models/test_player.vmdl","bone_count":6},
+          "bones":[
+            {"index":0,"name":"root","parent_index":-1},
+            {"index":1,"name":"pelvis","parent_index":0},
+            {"index":2,"name":"chest","parent_index":1},
+            {"index":3,"name":"neck","parent_index":2},
+            {"index":4,"name":"head","parent_index":3},
+            {"index":5,"name":"hand_l","parent_index":2}
+          ],
+          "hitbox_sets":[
+            {"id":0,"name":"default","hitboxes":[
+              {"id":10,"name":"head","bone_index":4,"shape":"capsule",
+               "min":[-1,-1,-1],"max":[1,1,1],"radius":2},
+              {"id":11,"name":"chest","bone_index":2,"shape":"box",
+               "min":[-2,-3,-4],"max":[2,3,4],"radius":0},
+              {"id":12,"name":"other","bone_index":0,"shape":"box",
+               "min":[-1,-1,-1],"max":[1,1,1],"radius":0}
+            ]}
+          ]
+        })";
+        const std::string planJson = R"({
+          "schema_version":1,
+          "hitbox_set_id":0,
+          "rules":[
+            {"semantic":"head","aliases":["head"]},
+            {"semantic":"neck","aliases":["neck"]},
+            {"semantic":"chest","aliases":["chest"]},
+            {"semantic":"left_hand","required":false,"aliases":["missing_hand"]}
+          ],
+          "constraints":[
+            {"child":"head","ancestor":"neck","max_hops":1},
+            {"child":"neck","ancestor":"chest","max_hops":1}
+          ]
+        })";
+
+        SemanticProofReport proof;
+        SemanticProofFailure failure;
+        require(runSemanticProof(captureJson, planJson, proof, failure),
+            "valid semantic proof rejected");
+        require(failure.valid() && proof.bindings.size() == 4 &&
+            proof.promotedHitboxCount == 2,
+            "semantic proof summary changed");
+        require(proof.bindings[0].bound && proof.bindings[0].sourceIndex == 4 &&
+            proof.bindings[0].sourceName == "head" &&
+            proof.bindings[0].hitboxIds.size() == 1 &&
+            proof.bindings[0].hitboxIds[0] == 10,
+            "head semantic proof changed");
+        require(!proof.bindings[3].bound &&
+            proof.bindings[3].sourceIndex == kInvalidBoneIndex,
+            "optional missing semantic was not preserved as unbound");
+
+        const auto first = serializeSemanticProofReport(proof);
+        const auto second = serializeSemanticProofReport(proof);
+        require(first == second, "semantic proof report is not deterministic");
+        require(first.find("\"evidence_level\": \"capture_validated\"") != std::string::npos &&
+            first.find("\"runtime_validated\": false") != std::string::npos,
+            "semantic proof report evidence labels changed");
+    });
+    test("semantic_proof_fails_closed_on_ambiguous_mapping", [] {
+        using namespace flux::features;
+        const std::string captureJson = R"({
+          "schema_version":1,"game":"cs2","source_build_number":1,"steam_build_id":"1",
+          "model":{"name":"m","bone_count":3},
+          "bones":[
+            {"index":0,"name":"root","parent_index":-1},
+            {"index":1,"name":"head","parent_index":0},
+            {"index":2,"name":"head_alt","parent_index":0}
+          ],
+          "hitbox_sets":[{"id":0,"name":"default","hitboxes":[]}]
+        })";
+        const std::string planJson = R"({
+          "schema_version":1,"hitbox_set_id":0,
+          "rules":[{"semantic":"head","aliases":["head","head_alt"]}]
+        })";
+        SemanticProofReport proof;
+        proof.modelName = "unchanged";
+        SemanticProofFailure failure;
+        require(!runSemanticProof(captureJson, planJson, proof, failure) &&
+            failure.status == SemanticProofFailureStatus::BindingRejected &&
+            failure.model.status == ModelValidationStatus::AmbiguousSemantic,
+            "ambiguous semantic proof accepted");
+        require(proof.modelName == "unchanged",
+            "failed semantic proof partially modified output");
+    });
+    test("semantic_proof_enforces_parent_constraints_and_hitbox_set", [] {
+        using namespace flux::features;
+        const std::string captureJson = R"({
+          "schema_version":1,"game":"cs2","source_build_number":1,"steam_build_id":"1",
+          "model":{"name":"m","bone_count":3},
+          "bones":[
+            {"index":0,"name":"root","parent_index":-1},
+            {"index":1,"name":"neck","parent_index":0},
+            {"index":2,"name":"head","parent_index":0}
+          ],
+          "hitbox_sets":[{"id":0,"name":"default","hitboxes":[]}]
+        })";
+        const std::string badStructure = R"({
+          "schema_version":1,"hitbox_set_id":0,
+          "rules":[
+            {"semantic":"head","aliases":["head"]},
+            {"semantic":"neck","aliases":["neck"]}
+          ],
+          "constraints":[{"child":"head","ancestor":"neck","max_hops":1}]
+        })";
+        SemanticProofReport proof;
+        SemanticProofFailure failure;
+        require(!runSemanticProof(captureJson, badStructure, proof, failure) &&
+            failure.status == SemanticProofFailureStatus::BindingRejected &&
+            failure.model.status == ModelValidationStatus::ConstraintFailed,
+            "invalid semantic parent structure accepted");
+
+        const std::string missingSet = R"({
+          "schema_version":1,"hitbox_set_id":9,
+          "rules":[{"semantic":"head","aliases":["head"]}]
+        })";
+        require(!runSemanticProof(captureJson, missingSet, proof, failure) &&
+            failure.status == SemanticProofFailureStatus::HitboxSetRejected,
+            "missing proof hitbox set accepted");
     });
     const auto [gamePassed, gameFailed] = runGameTests(); passed += gamePassed; failed += gameFailed;
     std::cout << "RESULT " << passed << " passed, " << failed << " failed\n";

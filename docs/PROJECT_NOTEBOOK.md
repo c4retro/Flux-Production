@@ -617,6 +617,15 @@ Runtime test checklist:
   - Windows MSVC Release x64 solution build: PASS, 0 warnings, 0 errors
 - This checkpoint validates ingestion and semantic-proof plumbing only. It does not claim that a real current-build model mapping has been captured yet.
 
+
+### 2026-12-14 Semantic Proof Report v1
+- Branch: `feature/semantic-proof-report-v1`, based exactly on semantic-capture-ingest head `8fccba66d0ea2959b5adcb7e10a4326dc2a1bc25`.
+- Added an explicit proof-plan parser with exact semantic labels, captured-name aliases, required/optional rules, selected hitbox-set ID, and parent/ancestor constraints.
+- Added offline capture + proof-plan execution that reuses the existing model validator and semantic hitbox promotion logic.
+- Added deterministic proof JSON containing build/model identity, each requested semantic, exact bound source index/name, promoted hitbox IDs, `evidence_level=capture_validated`, and `runtime_validated=false`.
+- Proof execution is atomic and rejects ambiguous mappings, failed parent constraints, missing hitbox sets, malformed plans, and invalid captures without partially replacing prior proof state.
+- Added `docs/SEMANTIC_PROOF_PLAN.md`; aliases remain evidence supplied from the capture, never guessed by Flux.
+
 ## Notes
 
 Add anything here freely. This file is intentionally allowed to be messy while ideas are forming. Promote only tested, stable facts into the dated production handoff.
