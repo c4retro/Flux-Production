@@ -578,6 +578,13 @@ Runtime test checklist:
 - First CI compile exposed and isolated a source-patch serialization typo (literal `\\n` text in include/project entries); corrected without changing validator semantics.
 - Follow-up CI showed the project XML was fixed but one C++ include-line escape remained; corrected that residue separately, again with no validator-logic change.
 - Next promotion step is to feed exact captured model metadata into these validators and record which semantic mappings are proven for the observed build before any runtime consumer is allowed to depend on them.
+- Final CI after the include/project serialization corrections:
+  - source-integrity workflow: PASS
+  - sanitized portable suite: 98/98 PASS
+  - release portable suite: 98/98 PASS
+  - Windows MSVC Release x64 solution build: PASS, 0 warnings, 0 errors
+- Saved project/library artifacts were checked for real model semantic evidence. They preserve the current structural candidates but do not contain an exact bone-name/parent or hitbox-to-bone capture, so no real model mapping has been falsely promoted.
+- Added `docs/SEMANTIC_MODEL_CAPTURE_CONTRACT.md` to lock the exact metadata/provenance format needed for the next observed-build proof step.
 
 ## Notes
 
