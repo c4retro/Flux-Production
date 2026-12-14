@@ -521,6 +521,24 @@ Runtime test checklist:
 - Both production projects now copy root `offsets.json` to the output directory on every build instead of relying on `SkipUnchangedFiles`, eliminating stale-profile survival through timestamp heuristics.
 - No Flash and No Smoke v2 runtime logic are otherwise unchanged by this correction.
 
+
+### 2026-12-13 No Smoke v2 runtime failure -> v3 scene-object gate
+- Owner runtime result: all tested candidate features worked except No Smoke v2.
+- No Flash remained working; ESP/Bunny Hop/Skittles/profile behavior were not implicated.
+- Investigation against current Source 2 tooling confirmed the six-argument `RenderSmokes` signature was correct, but that function is used for smoke color/constant-buffer work rather than the actual scene-object hide gate.
+- The v2 `client.RenderSmokes` dependency and detour were removed.
+- No Smoke v3 now targets the current scene draw path used to classify `CSmokeVolumeSceneObjectDesc`.
+- Updated Cs2Dumper discovers:
+  - unique `scenesystem.dll` `Scene.DrawSceneData` RVA
+  - `CSmokeVolumeSceneObjectDesc` vtable through read-only MSVC RTTI
+  - explicit current scene layout offsets for `CBaseSceneData.sceneObject` and `CSceneObject.m_pDesc`
+  - reflected `m_flLastSmokeOverlayAlpha`
+- `scenesystem.dll` was added to the generated profile module binding and runtime fingerprint observation.
+- FLUX v3 skips only scene-data calls whose descriptor vtable matches the generated smoke-volume descriptor, while separately suppressing only the local smoke overlay alpha.
+- No smoke projectile state, voxel state, smoke timing, console command, or cheat-permission path is modified.
+- Updated generated profile size is 76 entries.
+- Candidate remains pending owner Windows/runtime validation.
+
 ## Notes
 
 Add anything here freely. This file is intentionally allowed to be messy while ideas are forming. Promote only tested, stable facts into the dated production handoff.
