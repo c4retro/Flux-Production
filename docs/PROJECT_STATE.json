@@ -133,5 +133,16 @@
     "required_for_build": false,
     "required_for_runtime": false,
     "required_for_packaging": false
+  },
+  "preservation_checkpoint": {
+    "branch": "checkpoint/2026-12-14-research-foundation-ci",
+    "commit": "a0666d5731b917733a67939424e56f4913b4659a",
+    "ci_validated": true,
+    "owner_runtime_validated": false,
+    "purpose": "Preserve the FLUX research-foundation/recovery/provenance state exactly as validated by source invariants, sanitized/release portable tests, and Windows Release x64 build.",
+    "matching_dumper_checkpoint": {
+      "branch": "checkpoint/2026-12-14-research-foundation-ci",
+      "commit": "7cd09d3abf9b9d89d9778f53b4acbce0b7cff26b"
+    }
   }
 }
