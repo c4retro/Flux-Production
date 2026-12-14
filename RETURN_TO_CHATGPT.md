@@ -1,5 +1,14 @@
 # Return to FLUX
 
+Read first:
+
+1. `docs/PROJECT_STATE.json`
+2. `docs/OPERATING_PROTOCOL.md`
+3. `docs/HANDOFF_2026-12-13_ROCK_SOLID.md`
+4. `docs/PROJECT_NOTEBOOK.md`
+
+Do not begin by choosing the newest-looking feature branch or by treating candidate discovery as runtime validation.
+
 Authoritative repository:
 
 `c4retro/Flux-Production`
