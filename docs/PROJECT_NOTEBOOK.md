@@ -610,6 +610,12 @@ Runtime test checklist:
 - Added conversion helpers from owned capture records to the existing model-bone and hitbox validator inputs; no runtime memory, model pointer, hook, or input path is involved.
 - A valid capture can now flow directly: JSON -> owned capture -> model metadata -> semantic binding -> semantic hitbox set.
 - First sanitized run found a malformed bad-provenance test fixture (extra quote), not a parser defect. Fixture corrected so provenance classification is tested with valid JSON.
+- Semantic Capture Ingest v1 CI result after fixture correction:
+  - source-integrity workflow: PASS
+  - sanitized portable suite: 110/110 PASS
+  - release portable suite: 110/110 PASS
+  - Windows MSVC Release x64 solution build: PASS, 0 warnings, 0 errors
+- This checkpoint validates ingestion and semantic-proof plumbing only. It does not claim that a real current-build model mapping has been captured yet.
 
 ## Notes
 
