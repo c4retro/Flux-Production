@@ -19,30 +19,18 @@
 namespace flux::features {
 namespace {
 
-using RenderSmokesFn =
-    void(__fastcall*)(void*, void*, void*, void*, void*, void*);
+using DrawSceneDataFn =
+    void(__fastcall*)(void*, void*);
 
 std::atomic_bool g_smokeSuppressed{false};
+std::atomic<std::uint64_t> g_smokeDescVtable{0};
+std::atomic<std::uint64_t> g_sceneDataSceneObjectOffset{0};
+std::atomic<std::uint64_t> g_sceneObjectDescOffset{0};
+
 std::mutex g_smokeHookMutex;
-void* g_smokeRenderTarget = nullptr;
-RenderSmokesFn g_originalRenderSmokes = nullptr;
+void* g_drawSceneDataTarget = nullptr;
+DrawSceneDataFn g_originalDrawSceneData = nullptr;
 bool g_smokeHookInstalled = false;
-
-void __fastcall renderSmokesDetour(
-    void* a1,
-    void* a2,
-    void* a3,
-    void* a4,
-    void* a5,
-    void* a6) noexcept {
-
-    if (g_smokeSuppressed.load(std::memory_order_acquire))
-        return;
-
-    const auto original = g_originalRenderSmokes;
-    if (original)
-        original(a1, a2, a3, a4, a5, a6);
-}
 
 bool plausibleAlpha(float value) noexcept {
     return std::isfinite(value) && value >= -0.01f && value <= 1024.0f;
@@ -187,22 +175,92 @@ bool insideText(
     return value >= first && value - first < size;
 }
 
-bool installSmokeHook(
+bool smokeSceneData(void* sceneData) noexcept {
+    if (!sceneData ||
+        !g_smokeSuppressed.load(std::memory_order_acquire))
+        return false;
+
+    const auto sceneObjectOffset =
+        g_sceneDataSceneObjectOffset.load(std::memory_order_acquire);
+    const auto descOffset =
+        g_sceneObjectDescOffset.load(std::memory_order_acquire);
+    const auto smokeVtable =
+        g_smokeDescVtable.load(std::memory_order_acquire);
+
+    if (!sceneObjectOffset || !descOffset || !smokeVtable)
+        return false;
+
+    std::uint64_t sceneObjectAddress = 0;
+    if (!game::checkedAdd(
+            reinterpret_cast<std::uint64_t>(sceneData),
+            sceneObjectOffset,
+            sceneObjectAddress))
+        return false;
+
+    std::uint64_t sceneObject = 0;
+    if (!readRaw(sceneObjectAddress, sceneObject) ||
+        !game::userAddress(sceneObject, sizeof(void*)))
+        return false;
+
+    std::uint64_t descAddress = 0;
+    if (!game::checkedAdd(
+            sceneObject,
+            descOffset,
+            descAddress))
+        return false;
+
+    std::uint64_t desc = 0;
+    if (!readRaw(descAddress, desc) ||
+        !game::userAddress(desc, sizeof(void*)))
+        return false;
+
+    std::uint64_t vtable = 0;
+    return readRaw(desc, vtable) &&
+           vtable == smokeVtable;
+}
+
+void __fastcall drawSceneDataDetour(
+    void* drawingData,
+    void* sceneData) noexcept {
+
+    if (smokeSceneData(sceneData))
+        return;
+
+    const auto original = g_originalDrawSceneData;
+    if (original)
+        original(drawingData, sceneData);
+}
+
+bool installSmokeSceneHook(
     void* target,
+    std::uint64_t smokeVtable,
+    std::uint64_t sceneDataSceneObjectOffset,
+    std::uint64_t sceneObjectDescOffset,
     flux::win::Logger& log) noexcept {
 
-    if (!target)
+    if (!target ||
+        !smokeVtable ||
+        !sceneDataSceneObjectOffset ||
+        !sceneObjectDescOffset)
         return false;
 
     std::lock_guard lock(g_smokeHookMutex);
 
     if (g_smokeHookInstalled) {
-        if (g_smokeRenderTarget != target) {
+        if (g_drawSceneDataTarget != target) {
             log.write(
-                "No Smoke disabled: existing smoke hook target differs from "
+                "No Smoke disabled: existing scene hook target differs from "
                 "the exact generated profile target");
             return false;
         }
+
+        g_smokeDescVtable.store(smokeVtable, std::memory_order_release);
+        g_sceneDataSceneObjectOffset.store(
+            sceneDataSceneObjectOffset,
+            std::memory_order_release);
+        g_sceneObjectDescOffset.store(
+            sceneObjectDescOffset,
+            std::memory_order_release);
         return true;
     }
 
@@ -210,40 +268,50 @@ bool installSmokeHook(
     const auto created =
         MH_CreateHook(
             target,
-            reinterpret_cast<LPVOID>(&renderSmokesDetour),
+            reinterpret_cast<LPVOID>(&drawSceneDataDetour),
             &trampoline);
 
     if (created != MH_OK) {
         log.write(
-            "No Smoke hook creation failed; smoke rendering left unchanged");
+            "No Smoke scene hook creation failed; smoke rendering left unchanged");
         return false;
     }
 
-    std::memcpy(
-        &g_originalRenderSmokes,
-        &trampoline,
-        sizeof(g_originalRenderSmokes));
+    g_originalDrawSceneData =
+        reinterpret_cast<DrawSceneDataFn>(trampoline);
 
-    if (!g_originalRenderSmokes) {
+    if (!g_originalDrawSceneData) {
         (void)MH_RemoveHook(target);
         log.write(
-            "No Smoke hook creation returned no trampoline; smoke rendering left unchanged");
+            "No Smoke scene hook returned no trampoline; smoke rendering left unchanged");
         return false;
     }
+
+    g_smokeDescVtable.store(smokeVtable, std::memory_order_release);
+    g_sceneDataSceneObjectOffset.store(
+        sceneDataSceneObjectOffset,
+        std::memory_order_release);
+    g_sceneObjectDescOffset.store(
+        sceneObjectDescOffset,
+        std::memory_order_release);
 
     const auto enabled = MH_EnableHook(target);
     if (enabled != MH_OK && enabled != MH_ERROR_ENABLED) {
         (void)MH_RemoveHook(target);
-        g_originalRenderSmokes = nullptr;
+        g_originalDrawSceneData = nullptr;
+        g_smokeDescVtable.store(0, std::memory_order_release);
+        g_sceneDataSceneObjectOffset.store(0, std::memory_order_release);
+        g_sceneObjectDescOffset.store(0, std::memory_order_release);
         log.write(
-            "No Smoke hook enable failed; smoke rendering left unchanged");
+            "No Smoke scene hook enable failed; smoke rendering left unchanged");
         return false;
     }
 
-    g_smokeRenderTarget = target;
+    g_drawSceneDataTarget = target;
     g_smokeHookInstalled = true;
+
     log.write(
-        "No Smoke smoke-render hook installed for exact matched client.dll build");
+        "No Smoke scene-object hook installed for exact matched scenesystem/client build");
     return true;
 }
 
@@ -278,10 +346,20 @@ VisualSuppressions::VisualSuppressions(
         o_.localPawn = get("dwLocalPlayerPawn", module);
         o_.health = get("C_BaseEntity.m_iHealth", field);
         o_.lifeState = get("C_BaseEntity.m_lifeState", field);
+
         o_.flashMaxAlpha =
             get("C_CSPlayerPawnBase.m_flFlashMaxAlpha", field);
-        o_.smokeRenderer =
-            get("client.RenderSmokes", module);
+        o_.smokeOverlayAlpha =
+            get("C_CSPlayerPawnBase.m_flLastSmokeOverlayAlpha", field);
+
+        o_.drawSceneData =
+            get("Scene.DrawSceneData", module);
+        o_.smokeSceneDescVtable =
+            get("Scene.CSmokeVolumeSceneObjectDesc_vtable", module);
+        o_.sceneDataSceneObject =
+            get("Scene.CBaseSceneData.sceneObject", field);
+        o_.sceneObjectDesc =
+            get("Scene.CSceneObject.m_pDesc", field);
 
         profileLoaded_ = true;
 
@@ -292,7 +370,14 @@ VisualSuppressions::VisualSuppressions(
             o_.flashMaxAlpha;
 
         smokeDefinitionsReady_ =
-            o_.smokeRenderer;
+            o_.localPawn &&
+            o_.health &&
+            o_.lifeState &&
+            o_.smokeOverlayAlpha &&
+            o_.drawSceneData &&
+            o_.smokeSceneDescVtable &&
+            o_.sceneDataSceneObject &&
+            o_.sceneObjectDesc;
     }
     catch (...) {
         profileLoaded_ = false;
@@ -349,8 +434,30 @@ bool VisualSuppressions::initialize(flux::win::Logger& log) noexcept {
         clientBase_ = client->base;
         buildApproved_ = true;
 
+        const auto* expectedScene =
+            expectedVersion_.module("scenesystem.dll");
+        const auto* installedScene =
+            installed.version.module("scenesystem.dll");
+
+        if (expectedScene &&
+            installedScene &&
+            game::validSha256(expectedScene->sha256) &&
+            game::validSha256(installedScene->sha256) &&
+            expectedScene->sha256 == installedScene->sha256 &&
+            (!expectedScene->peTimestamp ||
+             expectedScene->peTimestamp == installedScene->peTimestamp) &&
+            (!expectedScene->imageSize ||
+             expectedScene->imageSize == installedScene->imageSize) &&
+            game::userAddress(
+                installedScene->base,
+                static_cast<std::size_t>(installedScene->imageSize))) {
+
+            sceneSystemBase_ = installedScene->base;
+            sceneSystemApproved_ = true;
+        }
+
         log.write(
-            "No Flash/No Smoke build gate passed; "
+            "No Flash/No Smoke core build gate passed; "
             "visual suppression remains opt-in");
         return true;
     }
@@ -459,55 +566,121 @@ void VisualSuppressions::restoreFlashMaxAlpha() noexcept {
     haveFlashMaxSnapshot_ = false;
 }
 
-bool VisualSuppressions::ensureSmokeRenderHook(
+void VisualSuppressions::applyNoSmokeOverlay(
+    std::uint64_t pawn,
+    flux::win::Logger& log) noexcept {
+
+    if (!writeFloatZero(pawn, o_.smokeOverlayAlpha)) {
+        if (!smokeOverlayFaultLogged_) {
+            log.write(
+                "No Smoke overlay suppression failed: reflected local smoke alpha "
+                "was not readable/writable");
+            smokeOverlayFaultLogged_ = true;
+        }
+        return;
+    }
+
+    smokeOverlayFaultLogged_ = false;
+}
+
+bool VisualSuppressions::ensureSmokeSceneHook(
     flux::win::Logger& log) noexcept {
 
     if (!smokeDefinitionsReady_ ||
         !buildApproved_ ||
-        !clientBase_) {
-        return false;
-    }
-
-    std::uint64_t targetAddress = 0;
-    if (!game::checkedAdd(
-            clientBase_,
-            o_.smokeRenderer,
-            targetAddress)) {
-        return false;
-    }
-
-    auto client =
-        GetModuleHandleW(L"client.dll");
-    if (!client)
-        return false;
-
-    const std::uint8_t* textBegin = nullptr;
-    std::size_t textSize = 0;
-    if (!textSection(
-            client,
-            textBegin,
-            textSize)) {
-        return false;
-    }
-
-    void* target =
-        reinterpret_cast<void*>(targetAddress);
-
-    if (!insideText(
-            target,
-            textBegin,
-            textSize)) {
+        !sceneSystemApproved_ ||
+        !clientBase_ ||
+        !sceneSystemBase_) {
 
         if (!smokeFaultLogged_) {
             log.write(
-                "No Smoke disabled: generated smoke renderer RVA is outside "
-                "client.dll .text");
+                "No Smoke disabled: scenesystem.dll exact fingerprint or "
+                "generated scene dependencies are unavailable");
             smokeFaultLogged_ = true;
         }
         return false;
     }
 
-    if (!installSmokeHook(target, log)) {
+    std::uint64_t drawAddress = 0;
+    std::uint64_t smokeVtableAddress = 0;
+
+    if (!game::checkedAdd(
+            sceneSystemBase_,
+            o_.drawSceneData,
+            drawAddress) ||
+        !game::checkedAdd(
+            clientBase_,
+            o_.smokeSceneDescVtable,
+            smokeVtableAddress)) {
+        return false;
+    }
+
+    auto sceneSystem =
+        GetModuleHandleW(L"scenesystem.dll");
+    auto client =
+        GetModuleHandleW(L"client.dll");
+
+    if (!sceneSystem || !client)
+        return false;
+
+    const std::uint8_t* sceneText = nullptr;
+    std::size_t sceneTextSize = 0;
+    const std::uint8_t* clientText = nullptr;
+    std::size_t clientTextSize = 0;
+
+    if (!textSection(
+            sceneSystem,
+            sceneText,
+            sceneTextSize) ||
+        !textSection(
+            client,
+            clientText,
+            clientTextSize)) {
+        return false;
+    }
+
+    void* drawTarget =
+        reinterpret_cast<void*>(drawAddress);
+
+    if (!insideText(
+            drawTarget,
+            sceneText,
+            sceneTextSize)) {
+
+        if (!smokeFaultLogged_) {
+            log.write(
+                "No Smoke disabled: generated DrawSceneData RVA is outside "
+                "scenesystem.dll .text");
+            smokeFaultLogged_ = true;
+        }
+        return false;
+    }
+
+    std::uint64_t firstSmokeMethod = 0;
+    if (!readRaw(
+            smokeVtableAddress,
+            firstSmokeMethod) ||
+        !insideText(
+            reinterpret_cast<void*>(firstSmokeMethod),
+            clientText,
+            clientTextSize)) {
+
+        if (!smokeFaultLogged_) {
+            log.write(
+                "No Smoke disabled: generated smoke descriptor vtable is invalid "
+                "for the exact matched client.dll");
+            smokeFaultLogged_ = true;
+        }
+        return false;
+    }
+
+    if (!installSmokeSceneHook(
+            drawTarget,
+            smokeVtableAddress,
+            o_.sceneDataSceneObject,
+            o_.sceneObjectDesc,
+            log)) {
+
         smokeFaultLogged_ = true;
         return false;
     }
@@ -527,8 +700,8 @@ void VisualSuppressions::setSmokeSuppressed(
     if (log) {
         log->write(
             suppressed
-                ? "No Smoke active: client smoke renderer suppressed"
-                : "No Smoke disabled: original client smoke renderer resumed");
+                ? "No Smoke active: smoke scene objects and local smoke overlay suppressed"
+                : "No Smoke disabled: normal smoke scene rendering resumed");
     }
 }
 
@@ -549,6 +722,7 @@ void VisualSuppressions::tick(
         smokeRequested_ = false;
         smokeAppliedLogged_ = false;
         smokeFaultLogged_ = false;
+        smokeOverlayFaultLogged_ = false;
     }
 
     bool useNoFlash = noFlash;
@@ -568,7 +742,7 @@ void VisualSuppressions::tick(
         if (!smokeUnavailableLogged_) {
             log.write(
                 "No Smoke unavailable: run the updated Cs2Dumper and copy its "
-                "generated FLUX profile; client.RenderSmokes is missing");
+                "76-entry FLUX profile with scene-object smoke dependencies");
             smokeUnavailableLogged_ = true;
         }
         useNoSmoke = false;
@@ -591,12 +765,16 @@ void VisualSuppressions::tick(
     if (useNoSmoke) {
         smokeRequested_ = true;
 
-        if (ensureSmokeRenderHook(log)) {
+        std::uint64_t pawn = 0;
+        if (readLocalPawn(pawn))
+            applyNoSmokeOverlay(pawn, log);
+
+        if (ensureSmokeSceneHook(log)) {
             setSmokeSuppressed(true, nullptr);
 
             if (!smokeAppliedLogged_) {
                 log.write(
-                    "No Smoke active: RenderSmokes calls are skipped while toggle is enabled");
+                    "No Smoke v3 active: CSmokeVolumeSceneObjectDesc draws are skipped");
                 smokeAppliedLogged_ = true;
             }
         }
@@ -608,7 +786,7 @@ void VisualSuppressions::reset() noexcept {
 
     // The MinHook trampoline remains installed for process lifetime, matching
     // FLUX's existing pinned-DLL/trampoline shutdown policy. OFF simply resumes
-    // the original smoke renderer through the detour.
+    // normal scene rendering through the original DrawSceneData function.
     g_smokeSuppressed.store(
         false,
         std::memory_order_release);
@@ -619,6 +797,7 @@ void VisualSuppressions::reset() noexcept {
     smokeAppliedLogged_ = false;
     flashFaultLogged_ = false;
     smokeFaultLogged_ = false;
+    smokeOverlayFaultLogged_ = false;
 }
 
 } // namespace flux::features
