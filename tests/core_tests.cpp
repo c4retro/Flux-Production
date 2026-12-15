@@ -170,6 +170,34 @@ int main() {
         require(formatValue(rows[7], selected) == "003", "FOV should be three digits");
         for(const auto& row:rows) require(row.label!="Theme","Theme row reappeared");
     });
+    test("production_aim_fov_exposes_only_proven_aim_control", [] {
+        MenuModel menu(MenuCapabilities::production()); Settings settings;
+        auto indexOf=[](std::string_view label)->std::size_t {
+            const auto& rows=menuRows();
+            for(std::size_t i=0;i<rows.size();++i)
+                if(rows[i].label==label)return i;
+            throw std::runtime_error("missing expected menu row");
+        };
+        require(menu.canSelect(indexOf("FOV"),settings),
+            "production FOV control is not selectable");
+        for(auto label:{"Bone","Fire Key","Auto Fire","Triggerbot","No Spread","No Recoil","Smoothing"})
+            require(!menu.canSelect(indexOf(label),settings),
+                "unfinished Aimbot control became selectable");
+
+        menu.handle(Key::Insert,settings);
+        const auto layout=buildMenuLayout(menu,settings,false);
+        bool sawAimbot=false,sawFov=false;
+        for(const auto& command:layout){
+            if(command.kind!=DrawCommand::Kind::Text)continue;
+            sawAimbot|=command.text=="Aimbot";
+            sawFov|=command.text=="FOV";
+            for(auto hidden:{"Bone","Fire Key","Auto Fire","Triggerbot","No Spread","No Recoil","Smoothing"})
+                require(command.text!=hidden,
+                    "unfinished Aimbot control rendered in production");
+        }
+        require(sawAimbot&&sawFov,
+            "production Aimbot heading/FOV control missing");
+    });
     test("production_esp_visual_capabilities_enable_only_implemented_layers", [] {
         MenuModel menu(MenuCapabilities::espVisuals()); Settings settings;
         auto indexOf=[](std::string_view label)->std::size_t {

@@ -281,6 +281,29 @@ std::pair<int,int> runGameTests(){
         require(!buildOwnerObservedAimBindings(wrong,bindings,error),
             "owner-observed binding crossed Steam build");
     });
+    test("aim_runtime_selection_respects_live_fov_degrees",[]{
+        using namespace flux::features;
+        using namespace flux::features::aim;
+        AimRuntimeFrame frame;
+        frame.eye={0.0f,0.0f,0.0f};
+        frame.view={0.0f,0.0f};
+        frame.localTeam=2;
+        frame.targetCount=1;
+        frame.targets[0].stableId=9;
+        frame.targets[0].team=3;
+        frame.targets[0].enemy=true;
+        require(frame.targets[0].skeleton.set(
+            SemanticBone::Head,7,{100.0f,100.0f,0.0f}),
+            "live-FOV fixture failed");
+        TargetSelection selected;
+        require(!selectFromAimRuntimeFrame(
+            frame,{SemanticBone::Head,30.0f,true,false},selected),
+            "30-degree FOV accepted a 45-degree target");
+        require(selectFromAimRuntimeFrame(
+            frame,{SemanticBone::Head,60.0f,true,false},selected)&&
+            selected.stableId==9,
+            "60-degree FOV rejected a 45-degree target");
+    });
     test("aim_runtime_selection_keeps_unknown_visibility_fail_closed",[]{
         using namespace flux::features;using namespace flux::features::aim;AimRuntimeFrame frame;
         frame.eye={0.0f,0.0f,0.0f};frame.view={0.0f,0.0f};frame.localTeam=2;frame.targetCount=1;

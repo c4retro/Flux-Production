@@ -970,3 +970,33 @@ Add anything here freely. This file is intentionally allowed to be messy while i
   2. expose/enable FOV for the production Aimbot path without changing the proven Head aim behavior;
   3. validate narrow/medium/wide FOV behavior;
   4. add Smoothing only after FOV passes.
+
+
+## 2026-12-15 — Aim FOV v1 implementation candidate
+- New branch: `feature/aim-fov-v1`.
+- Based on documentation head `14668687191a45916ab5aab69e1e97903d6e0ac7`; underlying owner-tested Aim Head v1 code remains `1c318d9175100d3059c579ce172f721cffc9824b`.
+- Goal: preserve the proven Head=7 Phoenix/SAS runtime path while replacing the temporary hardcoded 30-degree acquisition cone with the existing live `Settings::fov` value.
+- Runtime:
+  - integration passes `FluxStateV1.settings.fov` directly into AimAssist;
+  - AimAssist rejects values outside the existing validated 1..360 range;
+  - target selection uses that exact value for `TargetSelectionPolicy::acquisitionFovDegrees`;
+  - temporary Aimkey remains hold-MMB;
+  - Head-only exact-model behavior remains unchanged;
+  - no smoothing, Auto Fire, Triggerbot, recoil/spread, visibility inference or target persistence was added.
+- Production menu:
+  - added a dedicated `AimFov` capability;
+  - Aimbot now exposes only FOV;
+  - Bone, Fire Key/Aimkey, Auto Fire, Triggerbot, No Spread, No Recoil and Smoothing remain hidden/unselectable;
+  - existing ESP and Misc controls remain available.
+- No protected MenuLayout, renderer, or Injector UI-lock file was modified.
+- Regression coverage:
+  - production menu must render Aimbot + FOV and no unfinished aim controls;
+  - a 45-degree target must fail at FOV=30 and pass at FOV=60.
+- Owner test after CI:
+  1. one frozen Phoenix or SAS enemy, F6 OFF;
+  2. set FOV=10 and start clearly outside that narrow cone: MMB must not snap;
+  3. move inside FOV=10: MMB should snap;
+  4. set FOV=30 and confirm the previously proven behavior;
+  5. set FOV=90 and verify a much wider acquisition angle;
+  6. release MMB and confirm aim application stops;
+  7. smoke-test existing ESP/Misc features.
