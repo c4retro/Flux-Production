@@ -326,6 +326,29 @@ std::pair<int,int> runGameTests(){
         require(error=="aim-runtime requested slot is outside bounded player range",
             "out-of-range targeted slot failed for the wrong reason");
     });
+    test("aim_lock_retention_does_not_reapply_acquisition_fov",[]{
+        using namespace flux::features::aim;
+        const Vec3 eye{0.0f,0.0f,0.0f};
+        const Vec3 head{100.0f,10.0f,0.0f};
+        Angles desired;
+        CandidateScore score;
+        require(scoreCandidate(
+            eye,{0.0f,0.0f},head,10.0f,7,desired,score),
+            "initial target inside acquisition FOV was rejected");
+
+        // After acquisition the same target is still geometrically valid even
+        // when manual view movement puts it far outside the original FOV.
+        Angles retained;
+        require(computeAimAngles(eye,head,retained),
+            "locked-target angle computation failed after acquisition");
+        CandidateScore movedScore;
+        Angles movedDesired;
+        require(!scoreCandidate(
+            eye,{0.0f,90.0f},head,10.0f,7,movedDesired,movedScore),
+            "fixture no longer proves moved view is outside acquisition FOV");
+        require(std::abs(retained.yaw-desired.yaw)<0.001f,
+            "retained target angle changed without target movement");
+    });
     test("aim_runtime_selection_keeps_unknown_visibility_fail_closed",[]{
         using namespace flux::features;using namespace flux::features::aim;AimRuntimeFrame frame;
         frame.eye={0.0f,0.0f,0.0f};frame.view={0.0f,0.0f};frame.localTeam=2;frame.targetCount=1;

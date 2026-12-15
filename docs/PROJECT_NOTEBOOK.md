@@ -1092,3 +1092,69 @@ Add anything here freely. This file is intentionally allowed to be messy while i
   4. hold MMB continuously and judge whether the remaining slowdown is gone or materially reduced;
   5. release/re-press MMB and verify target selection re-acquires normally;
   6. smoke-test the original FLUX features again.
+
+
+## 2026-12-15 — Aim Lock performance v4
+### Owner finding that triggered v4
+- FOV 01..25 is now considered good enough and is frozen for this iteration.
+- v3 regression in live Deathmatch/Practice testing:
+  - held MMB became slow again;
+  - after the aim snapped, manual mouse movement could break the apparent lock;
+  - after the user stopped moving, the aim took a noticeable moment to snap back;
+  - Head snap itself remained functional.
+- Root cause from exact v3 source:
+  - v3 still applied the acquisition FOV to the cached target every update;
+  - moving the view outside FOV discarded the cached target;
+  - FLUX then performed another full target scan before reacquiring;
+  - even the v3 one-slot path rebuilt controller/pawn/model/bone state through
+    `WindowsReadOnlyMemory`, which performs readability checks and
+    `ReadProcessMemory` for every read.
+
+### v4 architecture
+- Branch: `feature/aim-lock-performance-v4`.
+- FOV is unchanged:
+  - production range remains 01..25;
+  - default remains 05;
+  - two-digit menu formatting remains unchanged.
+- FOV semantics are now acquisition-only:
+  - MMB begins with a normal exact-build/exact-model full scan;
+  - the best enemy Head inside the configured FOV is acquired;
+  - once acquired, ordinary view/mouse movement does NOT reapply FOV and does
+    not discard the target;
+  - the lock ends only when MMB is released or the cached local/target state
+    becomes invalid (death, team change, invalid pawn/scene/head address, etc.).
+- Performance path:
+  - full 64-slot scan is used only for acquisition/reacquisition;
+  - the validated acquisition frame exposes local pawn/scene plus the selected
+    target pawn/scene/Head address;
+  - locked updates use guarded in-process reads rather than repeatedly walking
+    entity/controller/model/bone structures through the diagnostic memory layer;
+  - view-angle writability is validated once during exact-build initialization;
+  - locked update cadence is approximately 5 ms (~200 Hz before execution cost);
+  - MMB release is checked before every write and clears the lock.
+- Validation retained:
+  - local and target health must stay 1..100;
+  - local/target teams must remain sane and enemy-relative;
+  - local and target origins remain plausibility checked;
+  - view offset remains bounded;
+  - Head position must remain plausible and near the target origin;
+  - view angles and desired aim angles must remain finite and pitch-bounded.
+- Known limitations intentionally unchanged:
+  - same-team Deathmatch bots are still rejected because `enemyOnly=true`;
+  - visibility is still unknown, so through-wall tracking remains possible;
+  - no smoothing yet;
+  - no sniper crosshair yet;
+  - no Auto Fire, Triggerbot, recoil/spread changes or anti-cheat/evasion work.
+
+### v4 owner test
+1. Keep the known-good 80-entry `offsets.json`.
+2. FOV should still show 01..25. Do not retune it for this test.
+3. Acquire one valid enemy with MMB.
+4. Keep MMB held and deliberately move the mouse away from the target.
+5. The aim should fight the movement / return immediately instead of dropping
+   the target and waiting to reacquire through FOV.
+6. Hold MMB for several seconds while moving and judge frame/input performance.
+7. Release MMB; the lock must stop immediately.
+8. Kill/respawn the target or local player and verify FLUX can reacquire instead
+   of retaining a stale pointer.
+9. Smoke-test Box/ESP, Bunny Hop, Skittles, No Flash and No Smoke.
