@@ -32,6 +32,9 @@ struct AimRuntimeOffsets {
 
 struct AimObservedTarget {
     std::uint64_t stableId=0;
+    std::uint64_t pawn=0;
+    std::uint64_t scene=0;
+    std::uint64_t headAddress=0;
     std::uint8_t team=0;
     bool enemy=false;
     bool visible=false;
@@ -42,6 +45,8 @@ struct AimObservedTarget {
 struct AimRuntimeFrame {
     Vec3 eye{};
     Angles view{};
+    std::uint64_t localPawn=0;
+    std::uint64_t localScene=0;
     std::uint8_t localTeam=0;
     std::array<AimObservedTarget,kAimRuntimePlayerCap> targets{};
     std::size_t targetCount=0;
@@ -267,7 +272,10 @@ inline bool acquireAimRuntimeFrame(const flux::game::GameContext& context,
     }
     AimRuntimeFrame next;
     next.eye={localOrigin.x+viewOffset.x,localOrigin.y+viewOffset.y,localOrigin.z+viewOffset.z};
-    next.view={rawAngles[0],normalizeYaw(rawAngles[1])};next.localTeam=localTeam;
+    next.view={rawAngles[0],normalizeYaw(rawAngles[1])};
+    next.localPawn=pawn;
+    next.localScene=localScene;
+    next.localTeam=localTeam;
     if(!next.eye.finite()||!next.view.finite()){error="local aim state is non-finite";return false;}
     const std::uint32_t firstSlot=onlySlot?onlySlot:1;
     const std::uint32_t lastSlot=onlySlot?onlySlot:static_cast<std::uint32_t>(kAimRuntimePlayerCap);
@@ -297,10 +305,34 @@ inline bool acquireAimRuntimeFrame(const flux::game::GameContext& context,
         SemanticSkeleton skeleton;
         if(!readBoundSemanticSkeleton(memory,boneArray,o.boneStride,o.bonePositionOffset,
             *binding,origin,skeleton))continue;
+
+        std::uint64_t headAddress=0;
+        const auto headSource=binding->sourceIndex(SemanticBone::Head);
+        if(headSource!=kInvalidBoneIndex) {
+            if(headSource>(std::numeric_limits<std::uint64_t>::max)()/o.boneStride)continue;
+            if(!flux::game::checkedAdd(
+                    boneArray,
+                    static_cast<std::uint64_t>(headSource)*o.boneStride,
+                    headAddress)||
+               !flux::game::checkedAdd(
+                    headAddress,
+                    o.bonePositionOffset,
+                    headAddress)||
+               !flux::game::userAddress(headAddress,sizeof(SemanticVec3)))
+                continue;
+        }
+
         if(next.targetCount>=next.targets.size())break;
         auto& target=next.targets[next.targetCount++];
-        target.stableId=slot;target.team=team;target.enemy=team!=localTeam;
-        target.visible=false;target.modelName=std::move(modelName);target.skeleton=skeleton;
+        target.stableId=slot;
+        target.pawn=otherPawn;
+        target.scene=scene;
+        target.headAddress=headAddress;
+        target.team=team;
+        target.enemy=team!=localTeam;
+        target.visible=false;
+        target.modelName=std::move(modelName);
+        target.skeleton=skeleton;
     }
     output=next;error.clear();return true;
 }
