@@ -2,6 +2,7 @@
 #include "Flux_DLL/src/features/aim/AimObservedBindings.h"
 #include "Flux_DLL/src/features/aim/AimRuntimeAcquisition.h"
 #include "Shared/Windows/Support.h"
+#include "Shared/Types/Settings.h"
 #include "src/game/WindowsGameContext.h"
 #include <Windows.h>
 #include <algorithm>
