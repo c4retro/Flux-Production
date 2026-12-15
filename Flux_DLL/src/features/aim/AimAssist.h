@@ -6,12 +6,15 @@
 #include <Windows.h>
 #include <algorithm>
 #include <array>
+#include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <thread>
 
 namespace flux::features::aim {
 
@@ -22,7 +25,9 @@ namespace flux::features::aim {
 // - temporary Aimkey is middle mouse while held;
 // - Head only;
 // - Phoenix + SAS exact model identities only;
-// - live configurable acquisition FOV from the existing validated Settings::fov;
+// - production acquisition FOV is normalized to 1..10;
+// - expensive target/model/bone acquisition runs on a dedicated worker, never
+//   in the render/input callback;
 // - no smoothing, autofire, triggerbot, recoil/spread changes, visibility
 //   inference, target persistence or anti-cheat behavior.
 class AimAssist {
@@ -42,24 +47,61 @@ public:
         }
     }
 
+    ~AimAssist() {
+        requested_.store(false,std::memory_order_release);
+        worker_.request_stop();
+    }
+
     void tick(bool focused,bool menuVisible,bool middleMouseHeld,
               int acquisitionFovDegrees,flux::win::Logger& log) noexcept {
-        if (!focused || menuVisible || !middleMouseHeld) {
-            lastFailure_.clear();
-            return;
-        }
-        if (acquisitionFovDegrees < 1 || acquisitionFovDegrees > 360) {
-            noteFailure("FOV setting outside validated 1..360 range",log);
-            return;
-        }
-        if (!initialize(log))
+        requestedFov_.store(
+            flux::normalizeAimFov(acquisitionFovDegrees),
+            std::memory_order_release);
+
+        const bool active=focused&&!menuVisible&&middleMouseHeld;
+        requested_.store(active,std::memory_order_release);
+        if (!active || workerStartFailed_)
             return;
 
-        const auto now=GetTickCount64();
-        if (lastTickMs_ && now>=lastTickMs_ && now-lastTickMs_<12U)
-            return;
-        lastTickMs_=now;
+        if (!worker_.joinable()) {
+            try {
+                worker_=std::jthread(
+                    [this,&log](std::stop_token stop) noexcept {
+                        workerLoop(stop,log);
+                    });
+            } catch (...) {
+                workerStartFailed_=true;
+                requested_.store(false,std::memory_order_release);
+                log.write("Aim FOV v2 disabled: cannot start background acquisition worker");
+            }
+        }
+    }
 
+private:
+    void workerLoop(std::stop_token stop,flux::win::Logger& log) noexcept {
+        using namespace std::chrono_literals;
+        while (!stop.stop_requested()) {
+            if (!requested_.load(std::memory_order_acquire)) {
+                lastFailure_.clear();
+                std::this_thread::sleep_for(10ms);
+                continue;
+            }
+
+            if (!initialize(log)) {
+                std::this_thread::sleep_for(100ms);
+                continue;
+            }
+
+            const int fov=flux::normalizeAimFov(
+                requestedFov_.load(std::memory_order_acquire));
+            sampleAndApply(fov,log);
+            // Heavy 64-slot/model/bone acquisition is deliberately bounded to
+            // ~40 Hz maximum and never blocks Present/input.
+            std::this_thread::sleep_for(25ms);
+        }
+    }
+
+    void sampleAndApply(int acquisitionFovDegrees,flux::win::Logger& log) noexcept {
         try {
             flux::game::GameContext context{observedVersion_,memory_.get()};
             AimRuntimeFrame frame;
@@ -74,6 +116,9 @@ public:
                 noteFailure("acquire: "+error,log);
                 return;
             }
+
+            if (!requested_.load(std::memory_order_acquire))
+                return;
 
             TargetSelection selected;
             const TargetSelectionPolicy policy{
@@ -90,6 +135,11 @@ public:
                 return;
             }
 
+            // A release that happened during acquisition must cancel the pending
+            // write rather than applying one stale post-release snap.
+            if (!requested_.load(std::memory_order_acquire))
+                return;
+
             if (!writeAngles(selected.desired)) {
                 noteFailure("view-angle write rejected by bounded writable-address checks",log);
                 return;
@@ -104,9 +154,8 @@ public:
                         break;
                     }
                 log.write(
-                    "Aim FOV v1 active: temporary MMB Aimkey applied exact-model "
-                    "Head target; model="+model+" source_index=7 FOV="+
-                    std::to_string(acquisitionFovDegrees));
+                    "Aim FOV v2 active: background MMB Head aim; model="+model+
+                    " source_index=7 FOV="+std::to_string(acquisitionFovDegrees));
                 loggedFirstApplication_=true;
             }
         } catch (const std::exception& e) {
@@ -116,7 +165,6 @@ public:
         }
     }
 
-private:
     bool initialize(flux::win::Logger& log) noexcept {
         if (initialized_)
             return permitted_;
@@ -124,7 +172,7 @@ private:
 
         if (!profileReady_) {
             log.write(
-                "Aim Head v1 disabled: exact owner-observed profile/bindings unavailable");
+                "Aim FOV v2 disabled: exact owner-observed profile/bindings unavailable");
             return false;
         }
 
@@ -135,7 +183,7 @@ private:
                     profile_.expectedVersion,
                     installed.version,
                     reason)!=flux::game::Compatibility::Exact) {
-                log.write("Aim Head v1 disabled: generated profile mismatch: "+reason);
+                log.write("Aim FOV v2 disabled: generated profile mismatch: "+reason);
                 return false;
             }
 
@@ -148,7 +196,7 @@ private:
                 sizeof(std::array<float,3>)>
                     client->imageSize-offsets_.viewAngles) {
                 log.write(
-                    "Aim Head v1 disabled: client.dll/view-angle bounds unavailable");
+                    "Aim FOV v2 disabled: client.dll/view-angle bounds unavailable");
                 return false;
             }
 
@@ -159,14 +207,14 @@ private:
             clientSize_=client->imageSize;
             permitted_=true;
             log.write(
-                "Aim FOV v1 ready: exact build/model gate passed; "
-                "hold MMB for Head-only configurable-FOV test");
+                "Aim FOV v2 ready: exact build/model gate passed; "
+                "background acquisition worker active, FOV normalized to 1..10");
             return true;
         } catch (const std::exception& e) {
             log.write(
-                std::string("Aim Head v1 disabled: initialization failed: ")+e.what());
+                std::string("Aim FOV v2 disabled: initialization failed: ")+e.what());
         } catch (...) {
-            log.write("Aim Head v1 disabled: initialization failed");
+            log.write("Aim FOV v2 disabled: initialization failed");
         }
         return false;
     }
@@ -242,7 +290,7 @@ private:
             return;
         lastFailure_=std::move(failure);
         if (diagnosticsLogged_<16) {
-            log.write("Aim Head v1 waiting: "+lastFailure_);
+            log.write("Aim FOV v2 waiting: "+lastFailure_);
             ++diagnosticsLogged_;
         }
     }
@@ -254,7 +302,10 @@ private:
     std::unique_ptr<flux::game::WindowsReadOnlyMemory> memory_;
     std::uint64_t clientBase_=0;
     std::uint64_t clientSize_=0;
-    std::uint64_t lastTickMs_=0;
+    std::atomic<bool> requested_{false};
+    std::atomic<int> requestedFov_{5};
+    std::jthread worker_;
+    bool workerStartFailed_=false;
     bool profileReady_=false;
     bool initialized_=false;
     bool permitted_=false;
