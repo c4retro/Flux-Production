@@ -223,6 +223,36 @@ int main() {
         require(weaponText&&weaponIcon,"weapon name/icon presentation incomplete");
         require(commands.size()>=8,"ESP annotation helpers emitted too few commands");
     });
+    test("esp_box_viewport_clipping_preserves_partially_visible_players", [] {
+        float x=100.0f,y=100.0f,w=50.0f,h=120.0f;
+        require(features::clipEspBoxToViewport(x,y,w,h,1920,1080),
+                "fully visible ESP box rejected");
+        require(x==100.0f&&y==100.0f&&w==50.0f&&h==120.0f,
+                "fully visible ESP box changed");
+
+        x=-20.0f;y=-10.0f;w=60.0f;h=100.0f;
+        require(features::clipEspBoxToViewport(x,y,w,h,1920,1080),
+                "partially visible top-left ESP box rejected");
+        require(x==0.0f&&y==0.0f&&w==40.0f&&h==90.0f,
+                "top-left ESP clipping wrong");
+
+        x=1880.0f;y=1040.0f;w=100.0f;h=100.0f;
+        require(features::clipEspBoxToViewport(x,y,w,h,1920,1080),
+                "partially visible bottom-right ESP box rejected");
+        require(x==1880.0f&&y==1040.0f&&w==40.0f&&h==40.0f,
+                "bottom-right ESP clipping wrong");
+
+        x=-200.0f;y=100.0f;w=50.0f;h=100.0f;
+        require(!features::clipEspBoxToViewport(x,y,w,h,1920,1080),
+                "fully off-screen ESP box accepted");
+
+        x=-100.0f;y=-500.0f;w=2100.0f;h=1800.0f;
+        require(features::clipEspBoxToViewport(x,y,w,h,1920,1080),
+                "close-up oversized intersecting ESP box rejected");
+        require(x==0.0f&&y==0.0f&&w==1920.0f&&h==1080.0f,
+                "oversized ESP box did not clip to viewport");
+    });
+
     test("esp_labels_values_have_separate_aligned_columns", [] {
         MenuModel menu(MenuCapabilities::uiTest()); Settings settings;
         menu.handle(Key::Insert, settings);

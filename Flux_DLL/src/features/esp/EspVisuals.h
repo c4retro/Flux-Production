@@ -45,6 +45,31 @@ inline float espLabelGap(float boxHeight) noexcept {
     return 3.0f+2.0f*espScaleProgress(boxHeight);
 }
 
+inline bool clipEspBoxToViewport(float& x,float& y,float& width,float& height,
+                                 std::uint32_t screenWidth,std::uint32_t screenHeight) noexcept {
+    if(!screenWidth||!screenHeight||
+       !std::isfinite(x)||!std::isfinite(y)||!std::isfinite(width)||!std::isfinite(height)||
+       width<=0.0f||height<=0.0f)return false;
+
+    const float right=x+width;
+    const float bottom=y+height;
+    const float maxX=static_cast<float>(screenWidth);
+    const float maxY=static_cast<float>(screenHeight);
+    if(!std::isfinite(right)||!std::isfinite(bottom)||
+       right<=0.0f||bottom<=0.0f||x>=maxX||y>=maxY)return false;
+
+    const float clippedX=std::clamp(x,0.0f,maxX);
+    const float clippedY=std::clamp(y,0.0f,maxY);
+    const float clippedRight=std::clamp(right,0.0f,maxX);
+    const float clippedBottom=std::clamp(bottom,0.0f,maxY);
+    const float clippedWidth=clippedRight-clippedX;
+    const float clippedHeight=clippedBottom-clippedY;
+    if(clippedWidth<2.0f||clippedHeight<4.0f)return false;
+
+    x=clippedX;y=clippedY;width=clippedWidth;height=clippedHeight;
+    return true;
+}
+
 inline void appendBarShape(std::vector<DrawCommand>& out,float boxX,float top,float boxWidth,
                            float height,int value,bool left) {
     if(!std::isfinite(boxX)||!std::isfinite(top)||!std::isfinite(boxWidth)||

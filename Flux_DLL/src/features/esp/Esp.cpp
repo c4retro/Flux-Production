@@ -277,9 +277,11 @@ std::vector<DrawCommand> Esp::drawLive(std::uint32_t width,std::uint32_t height,
 
     for(std::uint32_t slot=1;slot<=kScanSlots;++slot){
         ++entitiesScanned;
-        if(std::chrono::steady_clock::now()-scanStart>kReadBudget){
-            budgetHit=true;break;
-        }
+        // The budget is advisory for slow metadata only. Core player discovery
+        // must still visit every bounded player slot or a valid later-slot
+        // player can flicker/disappear from Box/Health/Armor.
+        if(!budgetHit&&std::chrono::steady_clock::now()-scanStart>kReadBudget)
+            budgetHit=true;
         const auto otherController=resolve(slot);
         if(!otherController||otherController==controller)continue;
         ++controllers;
@@ -320,7 +322,7 @@ std::vector<DrawCommand> Esp::drawLive(std::uint32_t width,std::uint32_t height,
         }
 
         const bool nameDue=options.playerName&&(cached.name.empty()||now-cached.nameAt>=kNameRefresh);
-        if(nameDue&&slowRefreshes<kSlowMetadataRefreshesPerFrame){
+        if(nameDue&&!budgetHit&&slowRefreshes<kSlowMetadataRefreshesPerFrame){
             std::string candidate;
             if(readInlineName(mem,otherController,o_.playerName,candidate))cached.name=std::move(candidate);
             else if(cached.name.empty())cached.name="PLAYER";
@@ -330,7 +332,7 @@ std::vector<DrawCommand> Esp::drawLive(std::uint32_t width,std::uint32_t height,
 
         const bool weaponDue=options.weapon&&
             (cached.weaponAt.time_since_epoch().count()==0||now-cached.weaponAt>=kWeaponRefresh);
-        if(weaponDue&&slowRefreshes<kSlowMetadataRefreshesPerFrame){
+        if(weaponDue&&!budgetHit&&slowRefreshes<kSlowMetadataRefreshesPerFrame){
             cached.weapon="UNKNOWN";
             cached.weaponDefinition=0;
             std::uint64_t services=0;
@@ -373,13 +375,13 @@ std::vector<DrawCommand> Esp::drawLive(std::uint32_t width,std::uint32_t height,
         head[2]+=72.0f;
         const auto bottom=projectWorld(matrix,source.feet,static_cast<int>(width),static_cast<int>(height));
         const auto top=projectWorld(matrix,head,static_cast<int>(width),static_cast<int>(height));
-        if(!bottom||!top||!bottom->onScreen||!top->onScreen)continue;
-        const float h=static_cast<float>(bottom->y-top->y);
-        if(!std::isfinite(h)||h<8||h>height*0.9f)continue;
-        const float w=h*0.45f;
-        const float x=static_cast<float>((bottom->x+top->x)/2.0)-w*0.5f;
-        const float y=static_cast<float>(top->y);
-        if(w<5||x<0||y<0||x+w>width||y+h>height)continue;
+        if(!bottom||!top)continue;
+        float h=static_cast<float>(bottom->y-top->y);
+        if(!std::isfinite(h)||h<8||h>static_cast<float>(height)*2.5f)continue;
+        float w=h*0.45f;
+        float x=static_cast<float>((bottom->x+top->x)/2.0)-w*0.5f;
+        float y=static_cast<float>(top->y);
+        if(!features::clipEspBoxToViewport(x,y,w,h,width,height))continue;
         auto& target=screen[screenCount++];
         target.team=source.team;target.health=source.health;target.armor=source.armor;
         target.weaponDefinition=source.weaponDefinition;

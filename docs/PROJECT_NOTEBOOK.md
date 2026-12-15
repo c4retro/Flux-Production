@@ -698,3 +698,15 @@ Add anything here freely. This file is intentionally allowed to be messy while i
 - Corrected the diagnostic branch so the probe keeps the overlay render path alive with the menu closed.
 - Reduced diagnostic draw load by retaining only plausible central-body bones within a bounded 34-unit horizontal radius and -4..92 vertical range from pawn origin.
 - This filtering is diagnostic-only and does not change semantic proof, target selection, production ESP, or the frozen clean aim-runtime checkpoints.
+
+
+## 2026-12-15 — ESP completeness follow-up after probe-v2 owner test
+- Owner confirmed existing production features still work, F6 probe toggles correctly, and performance returns to normal when the probe is disabled.
+- Owner observed two bots simultaneously while Players=ALL where one bot had a Box and the other did not.
+- Test bundle provenance matched probe-v2 commit d4daca238f7d18ef92a2c3dbbcdf524dab0d322d and the exact 80-entry build-14201 / Steam-27215354 profile.
+- Root-cause review found two deterministic ESP omission paths:
+  1. the 1.8 ms read budget broke out of the bounded 64-slot core scan, allowing later slots to be skipped;
+  2. projected players were rejected when the full computed rectangle crossed the viewport or exceeded 90% of screen height, even when part of the player remained visible.
+- Fix: core player discovery now always visits the bounded 64 player slots; the 1.8 ms budget only suppresses optional slow name/weapon refresh work after it is exceeded.
+- Fix: intersecting player boxes are clipped to the viewport instead of being discarded solely for partial visibility or close-up height.
+- Added portable viewport-clipping regression coverage. No menu, probe, Bunny Hop, Skittles, No Flash, or No Smoke behavior changed.
