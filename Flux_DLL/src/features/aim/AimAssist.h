@@ -26,11 +26,13 @@ namespace flux::features::aim {
 // - temporary Aimkey is middle mouse while held;
 // - Head only;
 // - Phoenix + SAS exact model identities only;
-// - production acquisition FOV is normalized to 1..10;
+// - production acquisition FOV is normalized to 1..25;
 // - expensive target/model/bone acquisition runs on a dedicated worker, never
 //   in the render/input callback;
+// - full 64-slot selection is periodic; between full scans a short-lived
+//   validated slot cache updates only the current Head target;
 // - no smoothing, autofire, triggerbot, recoil/spread changes, visibility
-//   inference, target persistence or anti-cheat behavior.
+//   inference or anti-cheat behavior.
 class AimAssist {
 public:
     explicit AimAssist(const std::filesystem::path& offsetPath) noexcept {
@@ -40,8 +42,19 @@ public:
                 return;
             if (!extractAimRuntimeOffsets(profile_,offsets_,error))
                 return;
-            if (!buildOwnerObservedAimBindings(profile_,bindings_,error))
+            std::array<RuntimeModelBinding,2> observed{};
+            if (!buildOwnerObservedAimBindings(profile_,observed,error))
                 return;
+            // The live aim path only consumes Head. Keep Neck/Pelvis owner
+            // observations in the source evidence, but do not read unused bones
+            // every worker sample.
+            for (std::size_t i=0;i<observed.size();++i) {
+                bindings_[i].modelName=observed[i].modelName;
+                if (!bindings_[i].binding.bind(
+                        SemanticBone::Head,
+                        observed[i].binding.sourceIndex(SemanticBone::Head)))
+                    return;
+            }
             profileReady_=true;
         } catch (...) {
             profileReady_=false;
@@ -73,7 +86,7 @@ public:
             } catch (...) {
                 workerStartFailed_=true;
                 requested_.store(false,std::memory_order_release);
-                log.write("Aim FOV v2 disabled: cannot start background acquisition worker");
+                log.write("Aim FOV v3 disabled: cannot start background acquisition worker");
             }
         }
     }
@@ -83,6 +96,8 @@ private:
         using namespace std::chrono_literals;
         while (!stop.stop_requested()) {
             if (!requested_.load(std::memory_order_acquire)) {
+                cachedSlot_=0;
+                lastFullScanMs_=0;
                 lastFailure_.clear();
                 std::this_thread::sleep_for(10ms);
                 continue;
@@ -96,51 +111,98 @@ private:
             const int fov=flux::normalizeAimFov(
                 requestedFov_.load(std::memory_order_acquire));
             sampleAndApply(fov,log);
-            // Heavy 64-slot/model/bone acquisition is deliberately bounded to
-            // ~40 Hz maximum and never blocks Present/input.
-            std::this_thread::sleep_for(25ms);
+
+            // Cheap cached-slot updates run around 60 Hz. Full 64-slot scans
+            // are separately limited to roughly 8 Hz inside sampleAndApply().
+            std::this_thread::sleep_for(16ms);
         }
+    }
+
+    bool acquireAndSelect(
+        flux::game::GameContext& context,
+        int acquisitionFovDegrees,
+        std::uint32_t onlySlot,
+        AimRuntimeFrame& frame,
+        TargetSelection& selected,
+        std::string& error) noexcept {
+
+        if (!acquireAimRuntimeFrame(
+                context,
+                profile_,
+                std::span<const RuntimeModelBinding>(
+                    bindings_.data(),bindings_.size()),
+                frame,
+                error,
+                onlySlot))
+            return false;
+
+        const TargetSelectionPolicy policy{
+            SemanticBone::Head,
+            static_cast<float>(acquisitionFovDegrees),
+            true,
+            false // Visibility remains unknown in this checkpoint.
+        };
+        if (!selectFromAimRuntimeFrame(frame,policy,selected)) {
+            error=
+                "no exact-model enemy head inside "+
+                std::to_string(acquisitionFovDegrees)+"-degree FOV";
+            return false;
+        }
+        error.clear();
+        return true;
     }
 
     void sampleAndApply(int acquisitionFovDegrees,flux::win::Logger& log) noexcept {
         try {
             flux::game::GameContext context{observedVersion_,memory_.get()};
             AimRuntimeFrame frame;
+            TargetSelection selected;
             std::string error;
-            if (!acquireAimRuntimeFrame(
+            const auto now=GetTickCount64();
+
+            const bool fullScanDue=
+                cachedSlot_==0 ||
+                lastFullScanMs_==0 ||
+                now<lastFullScanMs_ ||
+                now-lastFullScanMs_>=125U;
+
+            bool selectedOkay=false;
+            if (!fullScanDue && cachedSlot_!=0) {
+                selectedOkay=acquireAndSelect(
                     context,
-                    profile_,
-                    std::span<const RuntimeModelBinding>(
-                        bindings_.data(),bindings_.size()),
+                    acquisitionFovDegrees,
+                    cachedSlot_,
                     frame,
-                    error)) {
-                noteFailure("acquire: "+error,log);
-                return;
+                    selected,
+                    error);
+                if (!selectedOkay)
+                    cachedSlot_=0;
+            }
+
+            if (!selectedOkay) {
+                frame={};
+                selected={};
+                if (!acquireAndSelect(
+                        context,
+                        acquisitionFovDegrees,
+                        0,
+                        frame,
+                        selected,
+                        error)) {
+                    cachedSlot_=0;
+                    lastFullScanMs_=now;
+                    noteFailure("acquire/select: "+error,log);
+                    return;
+                }
+                cachedSlot_=static_cast<std::uint32_t>(selected.stableId);
+                lastFullScanMs_=now;
             }
 
             if (!requested_.load(std::memory_order_acquire))
                 return;
-
-            TargetSelection selected;
-            const TargetSelectionPolicy policy{
-                SemanticBone::Head,
-                static_cast<float>(acquisitionFovDegrees),
-                true,
-                false // Visibility remains unknown in this checkpoint.
-            };
-            if (!selectFromAimRuntimeFrame(frame,policy,selected)) {
-                noteFailure(
-                    "no exact-model enemy head inside "+
-                    std::to_string(acquisitionFovDegrees)+"-degree FOV",
-                    log);
-                return;
-            }
 
             // A release that happened during acquisition must cancel the pending
             // write rather than applying one stale post-release snap.
-            if (!requested_.load(std::memory_order_acquire))
-                return;
-
             if (!writeAngles(selected.desired)) {
                 noteFailure("view-angle write rejected by bounded writable-address checks",log);
                 return;
@@ -155,13 +217,15 @@ private:
                         break;
                     }
                 log.write(
-                    "Aim FOV v2 active: background MMB Head aim; model="+model+
+                    "Aim FOV v3 active: cached-slot MMB Head aim; model="+model+
                     " source_index=7 FOV="+std::to_string(acquisitionFovDegrees));
                 loggedFirstApplication_=true;
             }
         } catch (const std::exception& e) {
+            cachedSlot_=0;
             noteFailure(std::string("runtime exception: ")+e.what(),log);
         } catch (...) {
+            cachedSlot_=0;
             noteFailure("unknown runtime exception",log);
         }
     }
@@ -173,7 +237,7 @@ private:
 
         if (!profileReady_) {
             log.write(
-                "Aim FOV v2 disabled: exact owner-observed profile/bindings unavailable");
+                "Aim FOV v3 disabled: exact owner-observed profile/bindings unavailable");
             return false;
         }
 
@@ -184,7 +248,7 @@ private:
                     profile_.expectedVersion,
                     installed.version,
                     reason)!=flux::game::Compatibility::Exact) {
-                log.write("Aim FOV v2 disabled: generated profile mismatch: "+reason);
+                log.write("Aim FOV v3 disabled: generated profile mismatch: "+reason);
                 return false;
             }
 
@@ -197,7 +261,7 @@ private:
                 sizeof(std::array<float,3>)>
                     client->imageSize-offsets_.viewAngles) {
                 log.write(
-                    "Aim FOV v2 disabled: client.dll/view-angle bounds unavailable");
+                    "Aim FOV v3 disabled: client.dll/view-angle bounds unavailable");
                 return false;
             }
 
@@ -208,14 +272,15 @@ private:
             clientSize_=client->imageSize;
             permitted_=true;
             log.write(
-                "Aim FOV v2 ready: exact build/model gate passed; "
-                "background acquisition worker active, FOV normalized to 1..10");
+                "Aim FOV v3 ready: exact build/model gate passed; "
+                "background acquisition worker active, FOV normalized to 1..25; "
+                "full scans ~8 Hz with validated cached-slot updates between");
             return true;
         } catch (const std::exception& e) {
             log.write(
-                std::string("Aim FOV v2 disabled: initialization failed: ")+e.what());
+                std::string("Aim FOV v3 disabled: initialization failed: ")+e.what());
         } catch (...) {
-            log.write("Aim FOV v2 disabled: initialization failed");
+            log.write("Aim FOV v3 disabled: initialization failed");
         }
         return false;
     }
@@ -291,7 +356,7 @@ private:
             return;
         lastFailure_=std::move(failure);
         if (diagnosticsLogged_<16) {
-            log.write("Aim FOV v2 waiting: "+lastFailure_);
+            log.write("Aim FOV v3 waiting: "+lastFailure_);
             ++diagnosticsLogged_;
         }
     }
@@ -305,6 +370,8 @@ private:
     std::uint64_t clientSize_=0;
     std::atomic<bool> requested_{false};
     std::atomic<int> requestedFov_{5};
+    std::uint32_t cachedSlot_=0;
+    std::uint64_t lastFullScanMs_=0;
     std::jthread worker_;
     bool workerStartFailed_=false;
     bool profileReady_=false;
