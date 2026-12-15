@@ -15,7 +15,7 @@ struct Settings {
     bool autoFire = false;
     bool noRecoil = false;
     bool noSpread = false;
-    int fov = 180;
+    int fov = 5;
     bool esp = false; // Legacy profile key; ESP is now a heading, not an interactive toggle.
     bool box = false;
     bool glow = false;
@@ -45,7 +45,13 @@ inline constexpr int kSchemaVersion = 1;
 inline constexpr int kMinSmoothing = 1;
 inline constexpr int kMaxSmoothing = 30;
 inline constexpr int kMinFov = 1;
-inline constexpr int kMaxFov = 360;
+inline constexpr int kMaxFov = 360; // Legacy schema compatibility range.
+inline constexpr int kMinAimFov = 1;
+inline constexpr int kMaxAimFov = 10;
+inline constexpr int normalizeAimFov(int value) noexcept {
+    return value < kMinAimFov ? kMinAimFov :
+        (value > kMaxAimFov ? kMaxAimFov : value);
+}
 inline constexpr int kMinFireKey = 0;
 inline constexpr int kMaxFireKey = 3;
 inline constexpr int kMinBoneTarget = 0;

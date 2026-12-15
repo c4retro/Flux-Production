@@ -77,6 +77,7 @@ struct Session {
         std::string why;
         switch (store.load(settings, why)) {
         case flux::LoadResult::Loaded:
+            settings.fov = flux::normalizeAimFov(settings.fov);
             saveState.markPersisted(settings);
             status = "Configuration loaded";
             break;
@@ -234,6 +235,7 @@ FluxResult FLUX_CALL keyDown(FluxHandle handle, FluxKey key) noexcept {
                 else if (k==flux::Key::Enter && !s.profileNames.empty()) {
                     flux::ConfigStore target(s.profilePath(s.profileNames[s.profileIndex]));
                     if (target.load(s.settings, why) == flux::LoadResult::Loaded) {
+                        s.settings.fov = flux::normalizeAimFov(s.settings.fov);
                         ++s.loads;
                         s.saveState.markPersisted(s.settings);
                         s.persistedProfileName = s.profileNames[s.profileIndex];
