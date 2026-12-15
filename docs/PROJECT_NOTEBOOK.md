@@ -881,3 +881,30 @@ Add anything here freely. This file is intentionally allowed to be messy while i
   - `VISIBLE` snapshots that survive world-to-screen projection/clipping;
   - `FILTER` current ALL/ENEMY/TEAM selection.
 - No ESP acquisition/projection behavior was changed in this diagnostic commit. The intent is to isolate controller/pawn/filter/origin/projection failure before another production fix is attempted.
+
+
+## 2026-12-15 — Aim Head v1 implementation candidate
+- New branch: `feature/aim-head-v1`, based on ESP diagnostic head `e6782606a7c9d176dc55b09bc47c376915ac5d1c`.
+- This is the first live aim-application checkpoint. It is intentionally narrower than the final Aimbot roadmap.
+- Promoted only owner-observed semantic mappings that are unambiguous in the existing semantic vocabulary:
+  - Phoenix T exact model `agents/models/tm_phoenix/tm_phoenix.vmdl`: Head=7, Neck=12, Pelvis=20.
+  - SAS CT exact model `agents/models/ctm_sas/ctm_sas.vmdl`: Head=7, Neck=12, Pelvis=20.
+- Did NOT promote:
+  - Phoenix center chest=4 / upper chest=34;
+  - SAS center chest=3 / upper chest=34;
+  - Phoenix upper legs=79/75;
+  - SAS upper legs=87/82.
+  Those observations remain evidence only because the current semantic enum has one Chest label and Hip/Knee/Foot labels, so silently mapping upper-leg observations to Hip would be a guess.
+- Added `AimObservedBindings.h` with an explicit Source build 14201 + Steam build 27215354 gate and exact Phoenix/SAS model-name matching.
+- Added portable regression coverage proving the observed mappings cannot cross Source/Steam builds and proving ambiguous chest/upper-leg data is not promoted.
+- Added `AimAssist.h` as the first exact-model runtime aim application:
+  - temporary Aimkey: hold middle mouse (MMB);
+  - Head only;
+  - fixed 30-degree acquisition FOV;
+  - enemy-only target selection;
+  - visibility check remains disabled because runtime visibility is still unknown/fail-closed elsewhere;
+  - target ranking uses the existing deterministic AimTargeting/AimMath pipeline;
+  - the selected view angle is written only after exact build, exact profile, exact model, semantic-binding, target, pitch/yaw and writable-address validation.
+- The feature does not add Auto Fire, Triggerbot, smoothing, recoil/spread changes, target persistence, visibility inference, anti-cheat behavior or public-match support.
+- Runtime integration is deliberately outside the owner-approved menu layout for this first checkpoint: MMB is polled only while the game is focused and the FLUX menu is hidden. No UI-lock source was changed.
+- First owner test should use one frozen visible Phoenix or SAS enemy, F6 probe OFF, and hold MMB while the crosshair starts within roughly 30 degrees of the target. Verify Head snap/release behavior before any additional Aimbot feature is enabled.

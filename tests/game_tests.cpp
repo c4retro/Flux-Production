@@ -4,6 +4,7 @@
 #include "Flux_DLL/src/features/esp/EspControlledPawn.h"
 #include "Flux_DLL/src/features/esp/EspPlayerFilter.h"
 #include "Flux_DLL/src/features/aim/AimRuntimeAcquisition.h"
+#include "Flux_DLL/src/features/aim/AimObservedBindings.h"
 #include <nlohmann/json.hpp>
 #include <array>
 #include <cstring>
@@ -239,6 +240,46 @@ std::pair<int,int> runGameTests(){
         std::memcpy(memory.bytes.data()+0x800,bad.data(),bad.size());
         require(!readBoundedAimModelName(memory,memory.base+0x800,output),
             "control byte in model name accepted");
+    });
+    test("owner_observed_aim_bindings_are_exact_build_and_model_scoped",[]{
+        using namespace flux::features;
+        using namespace flux::features::aim;
+        flux::game::OffsetProfile profile;
+        profile.sourceBuildNumber=kOwnerObservedAimSourceBuild;
+        profile.expectedVersion.steamBuildId=std::string(kOwnerObservedAimSteamBuild);
+
+        std::array<RuntimeModelBinding,2> bindings{};
+        std::string error;
+        require(buildOwnerObservedAimBindings(profile,bindings,error),error.c_str());
+        require(bindings[0].modelName==kPhoenixModel&&bindings[1].modelName==kSasModel,
+            "owner-observed model identities changed");
+        for(const auto& binding:bindings){
+            require(binding.binding.sourceIndex(SemanticBone::Head)==7,
+                "owner-observed Head index changed");
+            require(binding.binding.sourceIndex(SemanticBone::Neck)==12,
+                "owner-observed Neck index changed");
+            require(binding.binding.sourceIndex(SemanticBone::Pelvis)==20,
+                "owner-observed Pelvis index changed");
+            require(binding.binding.sourceIndex(SemanticBone::Chest)==kInvalidBoneIndex,
+                "ambiguous chest observation was incorrectly promoted");
+            require(binding.binding.sourceIndex(SemanticBone::LeftHip)==kInvalidBoneIndex&&
+                    binding.binding.sourceIndex(SemanticBone::RightHip)==kInvalidBoneIndex,
+                "upper-leg observations were incorrectly promoted as hips");
+        }
+
+        auto wrong=profile;
+        wrong.sourceBuildNumber=kOwnerObservedAimSourceBuild+1;
+        const auto before=bindings;
+        require(!buildOwnerObservedAimBindings(wrong,bindings,error),
+            "owner-observed binding crossed Source build");
+        require(bindings[0].modelName==before[0].modelName&&
+                bindings[0].binding.sourceIndex(SemanticBone::Head)==7,
+            "failed owner-observed binding changed output");
+
+        wrong=profile;
+        wrong.expectedVersion.steamBuildId="27215355";
+        require(!buildOwnerObservedAimBindings(wrong,bindings,error),
+            "owner-observed binding crossed Steam build");
     });
     test("aim_runtime_selection_keeps_unknown_visibility_fail_closed",[]{
         using namespace flux::features;using namespace flux::features::aim;AimRuntimeFrame frame;

@@ -7,6 +7,7 @@
 #include "DxgiMethods.h"
 #include "Flux_DLL/src/features/misc/BunnyHop.h"
 #include "Flux_DLL/src/features/aim/AimBoneSemanticProbe.h"
+#include "Flux_DLL/src/features/aim/AimAssist.h"
 #include "src/game/WindowsGameContext.h"
 #include "src/game/OffsetManager.h"
 #include "src/integration/ShutdownShortcut.h"
@@ -88,11 +89,11 @@ struct Runtime {
     ComPtr<ID3D11Device1> device1;ComPtr<ID3D11DeviceContext1> context1;
     ComPtr<ID3DDeviceContextState> cleanState;ComPtr<ID3D11RenderTargetView> target;
     std::uint32_t targetWidth=0,targetHeight=0;
-    flux::KeyGate keys;flux::BunnyHop bunnyHop;bool hadFocus=false;bool aimProbeHotkeyHeld=false;bool hooksInitialized=false;FluxDxgiMethods methods{};
+    flux::KeyGate keys;flux::BunnyHop bunnyHop;flux::features::aim::AimAssist aimAssist;bool hadFocus=false;bool aimProbeHotkeyHeld=false;bool hooksInitialized=false;FluxDxgiMethods methods{};
     std::atomic<bool> captureGameInput{false};HWND inputWindow=nullptr;WNDPROC originalWindowProc=nullptr;bool inputCaptureInstalled=false;
     unsigned deviceLosses=0;
     static flux::win::UniqueHandle event(const wchar_t* name){if(!*name)return {};flux::win::UniqueHandle e(OpenEventW(EVENT_MODIFY_STATE,FALSE,name));if(!e)throw std::runtime_error(flux::win::win32Error("open integration event",GetLastError()));return e;}
-    explicit Runtime(const FluxBootstrapV2& r):request(r),bunnyHop(std::filesystem::path(r.settings_path).parent_path()/L"offsets.json"){
+    explicit Runtime(const FluxBootstrapV2& r):request(r),bunnyHop(std::filesystem::path(r.settings_path).parent_path()/L"offsets.json"),aimAssist(std::filesystem::path(r.settings_path).parent_path()/L"offsets.json"){
         log.open(flux::win::appDirectory()/L"logs","integration");stop.reset(CreateEventW(nullptr,TRUE,FALSE,nullptr));if(!stop)throw std::runtime_error("create stop event failed");
         rendererEvent=event(r.renderer_event);frameEvent=event(r.frame_event);stoppedEvent=event(r.stopped_event);failedEvent=event(r.failed_event);
         api.struct_size=sizeof(api);if(FluxGetApi(FLUX_API_VERSION,&api)!=FluxResult::Ok)throw std::runtime_error("integration API v1 unavailable");
@@ -236,6 +237,10 @@ struct Runtime {
         FluxStateV1 state{};state.struct_size=sizeof(state);check(api.get_state(session,&state),"shutdown state");
         captureGameInput.store(state.visible!=0,std::memory_order_release);
         if(state.shutdown_requested) {captureGameInput.store(false,std::memory_order_release);bunnyHop.reset();requestStop();return;}
+        // Aim Head v1 is intentionally independent of the menu model/UI lock.
+        // Hold middle mouse while the menu is hidden. Exact build + exact model
+        // + owner-observed Head binding are all required before any write occurs.
+        aimAssist.tick(focused,state.visible!=0,down(VK_MBUTTON),log);
         bunnyHop.tick(state.bunny_hop!=0,focused,state.visible!=0,down(VK_SPACE),GetTickCount64(),log);
     }
     bool draw(IDXGISwapChain* chain){
