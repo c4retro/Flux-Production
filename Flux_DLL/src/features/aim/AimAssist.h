@@ -29,8 +29,10 @@ namespace flux::features::aim {
 // - production acquisition FOV is normalized to 1..25;
 // - expensive target/model/bone acquisition runs on a dedicated worker, never
 //   in the render/input callback;
-// - full 64-slot selection is periodic; between full scans a short-lived
-//   validated slot cache updates only the current Head target;
+// - FOV is acquisition-only: after a valid target is acquired, MMB holds that
+//   target until release or target/local state becomes invalid;
+// - full 64-slot selection runs only for acquisition/reacquisition;
+// - locked tracking uses a minimal in-process validated read path;
 // - no smoothing, autofire, triggerbot, recoil/spread changes, visibility
 //   inference or anti-cheat behavior.
 class AimAssist {
@@ -86,20 +88,54 @@ public:
             } catch (...) {
                 workerStartFailed_=true;
                 requested_.store(false,std::memory_order_release);
-                log.write("Aim FOV v3 disabled: cannot start background acquisition worker");
+                log.write("Aim Lock v4 disabled: cannot start background acquisition worker");
             }
         }
     }
 
 private:
+    struct LockedTarget {
+        std::uint64_t stableId=0;
+        std::uint64_t localPawn=0;
+        std::uint64_t localScene=0;
+        std::uint64_t targetPawn=0;
+        std::uint64_t targetScene=0;
+        std::uint64_t headAddress=0;
+        std::uint8_t localTeam=0;
+        std::uint8_t targetTeam=0;
+
+        explicit operator bool() const noexcept {
+            return stableId!=0 && localPawn!=0 && localScene!=0 &&
+                targetPawn!=0 && targetScene!=0 && headAddress!=0;
+        }
+    };
+
+    template<class T>
+    static bool fastRead(std::uint64_t address,T& output) noexcept {
+        if(!flux::game::userAddress(address,sizeof(T)))
+            return false;
+        __try {
+            std::memcpy(&output,reinterpret_cast<const void*>(address),sizeof(T));
+        } __except(EXCEPTION_EXECUTE_HANDLER) {
+            return false;
+        }
+        return true;
+    }
+
+    static bool fieldAddress(
+        std::uint64_t base,std::uint64_t offset,
+        std::size_t size,std::uint64_t& output) noexcept {
+        return flux::game::checkedAdd(base,offset,output) &&
+            flux::game::userAddress(output,size);
+    }
+
     void workerLoop(std::stop_token stop,flux::win::Logger& log) noexcept {
         using namespace std::chrono_literals;
         while (!stop.stop_requested()) {
             if (!requested_.load(std::memory_order_acquire)) {
-                cachedSlot_=0;
-                lastFullScanMs_=0;
+                locked_={};
                 lastFailure_.clear();
-                std::this_thread::sleep_for(10ms);
+                std::this_thread::sleep_for(5ms);
                 continue;
             }
 
@@ -112,30 +148,58 @@ private:
                 requestedFov_.load(std::memory_order_acquire));
             sampleAndApply(fov,log);
 
-            // Cheap cached-slot updates run around 60 Hz. Full 64-slot scans
-            // are separately limited to roughly 8 Hz inside sampleAndApply().
-            std::this_thread::sleep_for(16ms);
+            // Locked tracking is now a handful of guarded in-process reads and
+            // aim math. Keep it responsive enough to win against ordinary mouse
+            // movement without bringing the 64-slot scan back into the hot path.
+            std::this_thread::sleep_for(5ms);
         }
     }
 
-    bool acquireAndSelect(
-        flux::game::GameContext& context,
+    bool buildLock(
+        const AimRuntimeFrame& frame,
+        const TargetSelection& selected) noexcept {
+
+        for (std::size_t i=0;i<frame.targetCount;++i) {
+            const auto& target=frame.targets[i];
+            if (target.stableId!=selected.stableId)
+                continue;
+            if (!frame.localPawn || !frame.localScene ||
+                !target.pawn || !target.scene || !target.headAddress)
+                return false;
+
+            locked_={
+                target.stableId,
+                frame.localPawn,
+                frame.localScene,
+                target.pawn,
+                target.scene,
+                target.headAddress,
+                frame.localTeam,
+                target.team
+            };
+            return static_cast<bool>(locked_);
+        }
+        return false;
+    }
+
+    bool acquireLock(
         int acquisitionFovDegrees,
-        std::uint32_t onlySlot,
-        AimRuntimeFrame& frame,
-        TargetSelection& selected,
+        Angles& desired,
+        std::string& model,
         std::string& error) noexcept {
 
+        flux::game::GameContext context{observedVersion_,memory_.get()};
+        AimRuntimeFrame frame;
         if (!acquireAimRuntimeFrame(
                 context,
                 profile_,
                 std::span<const RuntimeModelBinding>(
                     bindings_.data(),bindings_.size()),
                 frame,
-                error,
-                onlySlot))
+                error))
             return false;
 
+        TargetSelection selected;
         const TargetSelectionPolicy policy{
             SemanticBone::Head,
             static_cast<float>(acquisitionFovDegrees),
@@ -145,87 +209,172 @@ private:
         if (!selectFromAimRuntimeFrame(frame,policy,selected)) {
             error=
                 "no exact-model enemy head inside "+
-                std::to_string(acquisitionFovDegrees)+"-degree FOV";
+                std::to_string(acquisitionFovDegrees)+"-degree acquisition FOV";
             return false;
         }
+
+        if (!buildLock(frame,selected)) {
+            error="selected target did not expose validated fast-track addresses";
+            return false;
+        }
+
+        desired=selected.desired;
+        model="unknown";
+        for (std::size_t i=0;i<frame.targetCount;++i)
+            if (frame.targets[i].stableId==selected.stableId) {
+                model=frame.targets[i].modelName;
+                break;
+            }
+        error.clear();
+        return true;
+    }
+
+    bool trackLocked(Angles& desired,std::string& error) noexcept {
+        if (!locked_) {
+            error="no locked target";
+            return false;
+        }
+
+        std::uint64_t address=0;
+        std::int32_t localHealth=0,targetHealth=0;
+        std::uint8_t localTeam=0,targetTeam=0;
+        SemanticVec3 localOrigin{},viewOffset{},targetOrigin{},head{};
+        std::array<float,3> rawAngles{};
+
+        if (!fieldAddress(locked_.localPawn,offsets_.health,sizeof(localHealth),address) ||
+            !fastRead(address,localHealth) ||
+            localHealth<=0 || localHealth>100) {
+            error="locked local pawn health invalid";
+            return false;
+        }
+        if (!fieldAddress(locked_.localPawn,offsets_.team,sizeof(localTeam),address) ||
+            !fastRead(address,localTeam) ||
+            localTeam!=locked_.localTeam ||
+            (localTeam!=2 && localTeam!=3)) {
+            error="locked local pawn team invalid";
+            return false;
+        }
+        if (!fieldAddress(locked_.targetPawn,offsets_.health,sizeof(targetHealth),address) ||
+            !fastRead(address,targetHealth) ||
+            targetHealth<=0 || targetHealth>100) {
+            error="locked target health invalid";
+            return false;
+        }
+        if (!fieldAddress(locked_.targetPawn,offsets_.team,sizeof(targetTeam),address) ||
+            !fastRead(address,targetTeam) ||
+            targetTeam!=locked_.targetTeam ||
+            targetTeam==localTeam ||
+            (targetTeam!=2 && targetTeam!=3)) {
+            error="locked target team invalid";
+            return false;
+        }
+        if (!fieldAddress(locked_.localScene,offsets_.absOrigin,sizeof(localOrigin),address) ||
+            !fastRead(address,localOrigin) ||
+            !plausibleAimPosition(localOrigin)) {
+            error="locked local origin invalid";
+            return false;
+        }
+        if (!fieldAddress(locked_.localPawn,offsets_.viewOffset,sizeof(viewOffset),address) ||
+            !fastRead(address,viewOffset) ||
+            !viewOffset.finite() ||
+            std::abs(viewOffset.x)>256.0f ||
+            std::abs(viewOffset.y)>256.0f ||
+            std::abs(viewOffset.z)>256.0f) {
+            error="locked local view offset invalid";
+            return false;
+        }
+        if (!fieldAddress(locked_.targetScene,offsets_.absOrigin,sizeof(targetOrigin),address) ||
+            !fastRead(address,targetOrigin) ||
+            !plausibleAimPosition(targetOrigin)) {
+            error="locked target origin invalid";
+            return false;
+        }
+        if (!fastRead(locked_.headAddress,head) ||
+            !plausibleBoneNear(head,targetOrigin)) {
+            error="locked target head invalid";
+            return false;
+        }
+        if (!fastRead(viewAnglesAddress_,rawAngles) ||
+            !std::all_of(
+                rawAngles.begin(),rawAngles.end(),
+                [](float value){return std::isfinite(value);}) ||
+            std::abs(rawAngles[0])>180.0f) {
+            error="locked current view angles invalid";
+            return false;
+        }
+
+        const Vec3 eye{
+            localOrigin.x+viewOffset.x,
+            localOrigin.y+viewOffset.y,
+            localOrigin.z+viewOffset.z
+        };
+        const Angles current{
+            rawAngles[0],
+            normalizeYaw(rawAngles[1])
+        };
+        if (!eye.finite() || !current.finite() ||
+            !computeAimAngles(
+                eye,
+                Vec3{head.x,head.y,head.z},
+                desired)) {
+            error="locked aim math invalid";
+            return false;
+        }
+
+        // Deliberately no FOV test here. FOV controls acquisition only. Once
+        // MMB owns a target, ordinary mouse movement must not silently drop it.
         error.clear();
         return true;
     }
 
     void sampleAndApply(int acquisitionFovDegrees,flux::win::Logger& log) noexcept {
         try {
-            flux::game::GameContext context{observedVersion_,memory_.get()};
-            AimRuntimeFrame frame;
-            TargetSelection selected;
+            Angles desired;
+            std::string model;
             std::string error;
-            const auto now=GetTickCount64();
+            bool acquiredNow=false;
 
-            const bool fullScanDue=
-                cachedSlot_==0 ||
-                lastFullScanMs_==0 ||
-                now<lastFullScanMs_ ||
-                now-lastFullScanMs_>=125U;
-
-            bool selectedOkay=false;
-            if (!fullScanDue && cachedSlot_!=0) {
-                selectedOkay=acquireAndSelect(
-                    context,
-                    acquisitionFovDegrees,
-                    cachedSlot_,
-                    frame,
-                    selected,
-                    error);
-                if (!selectedOkay)
-                    cachedSlot_=0;
+            if (locked_) {
+                if (!trackLocked(desired,error))
+                    locked_={};
             }
 
-            if (!selectedOkay) {
-                frame={};
-                selected={};
-                if (!acquireAndSelect(
-                        context,
+            if (!locked_) {
+                if (!acquireLock(
                         acquisitionFovDegrees,
-                        0,
-                        frame,
-                        selected,
+                        desired,
+                        model,
                         error)) {
-                    cachedSlot_=0;
-                    lastFullScanMs_=now;
-                    noteFailure("acquire/select: "+error,log);
+                    noteFailure("acquire/lock: "+error,log);
                     return;
                 }
-                cachedSlot_=static_cast<std::uint32_t>(selected.stableId);
-                lastFullScanMs_=now;
+                acquiredNow=true;
             }
 
             if (!requested_.load(std::memory_order_acquire))
                 return;
 
-            // A release that happened during acquisition must cancel the pending
-            // write rather than applying one stale post-release snap.
-            if (!writeAngles(selected.desired)) {
-                noteFailure("view-angle write rejected by bounded writable-address checks",log);
+            if (!writeAngles(desired)) {
+                locked_={};
+                noteFailure(
+                    "view-angle write rejected by validated direct-address checks",
+                    log);
                 return;
             }
 
             lastFailure_.clear();
-            if (!loggedFirstApplication_) {
-                std::string model="unknown";
-                for (std::size_t i=0;i<frame.targetCount;++i)
-                    if (frame.targets[i].stableId==selected.stableId) {
-                        model=frame.targets[i].modelName;
-                        break;
-                    }
+            if (acquiredNow && !loggedFirstApplication_) {
                 log.write(
-                    "Aim FOV v3 active: cached-slot MMB Head aim; model="+model+
-                    " source_index=7 FOV="+std::to_string(acquisitionFovDegrees));
+                    "Aim Lock v4 active: MMB acquired persistent Head target; "
+                    "model="+model+" source_index=7 FOV="+
+                    std::to_string(acquisitionFovDegrees));
                 loggedFirstApplication_=true;
             }
         } catch (const std::exception& e) {
-            cachedSlot_=0;
+            locked_={};
             noteFailure(std::string("runtime exception: ")+e.what(),log);
         } catch (...) {
-            cachedSlot_=0;
+            locked_={};
             noteFailure("unknown runtime exception",log);
         }
     }
@@ -237,7 +386,7 @@ private:
 
         if (!profileReady_) {
             log.write(
-                "Aim FOV v3 disabled: exact owner-observed profile/bindings unavailable");
+                "Aim Lock v4 disabled: exact owner-observed profile/bindings unavailable");
             return false;
         }
 
@@ -248,7 +397,7 @@ private:
                     profile_.expectedVersion,
                     installed.version,
                     reason)!=flux::game::Compatibility::Exact) {
-                log.write("Aim FOV v3 disabled: generated profile mismatch: "+reason);
+                log.write("Aim Lock v4 disabled: generated profile mismatch: "+reason);
                 return false;
             }
 
@@ -261,7 +410,7 @@ private:
                 sizeof(std::array<float,3>)>
                     client->imageSize-offsets_.viewAngles) {
                 log.write(
-                    "Aim FOV v3 disabled: client.dll/view-angle bounds unavailable");
+                    "Aim Lock v4 disabled: client.dll/view-angle bounds unavailable");
                 return false;
             }
 
@@ -270,17 +419,26 @@ private:
             observedVersion_=installed.version;
             clientBase_=client->base;
             clientSize_=client->imageSize;
+            if (!flux::game::checkedAdd(
+                    clientBase_,offsets_.viewAngles,viewAnglesAddress_) ||
+                !writableAddress(
+                    viewAnglesAddress_,
+                    sizeof(std::array<float,3>))) {
+                log.write(
+                    "Aim Lock v4 disabled: view-angle address is not writable");
+                return false;
+            }
             permitted_=true;
             log.write(
-                "Aim FOV v3 ready: exact build/model gate passed; "
-                "background acquisition worker active, FOV normalized to 1..25; "
-                "full scans ~8 Hz with validated cached-slot updates between");
+                "Aim Lock v4 ready: exact build/model gate passed; "
+                "FOV remains 1..25 acquisition-only; locked target uses "
+                "minimal direct in-process tracking reads");
             return true;
         } catch (const std::exception& e) {
             log.write(
-                std::string("Aim FOV v3 disabled: initialization failed: ")+e.what());
+                std::string("Aim Lock v4 disabled: initialization failed: ")+e.what());
         } catch (...) {
-            log.write("Aim FOV v3 disabled: initialization failed");
+            log.write("Aim Lock v4 disabled: initialization failed");
         }
         return false;
     }
@@ -310,21 +468,12 @@ private:
     }
 
     bool writeAngles(Angles desired) noexcept {
-        if (!permitted_ || !memory_ || !desired.finite() ||
+        if (!permitted_ || !viewAnglesAddress_ || !desired.finite() ||
             desired.pitch<-89.0f || desired.pitch>89.0f)
             return false;
 
-        std::uint64_t address=0;
-        if (!flux::game::checkedAdd(clientBase_,offsets_.viewAngles,address) ||
-            address<clientBase_ ||
-            address-clientBase_>clientSize_-sizeof(std::array<float,3>) ||
-            !writableAddress(address,sizeof(std::array<float,3>)))
-            return false;
-
         std::array<float,3> current{};
-        if (!memory_->read(
-                address,
-                std::as_writable_bytes(std::span(current))) ||
+        if (!fastRead(viewAnglesAddress_,current) ||
             !std::all_of(
                 current.begin(),current.end(),
                 [](float value){return std::isfinite(value);}))
@@ -342,7 +491,7 @@ private:
 
         __try {
             std::memcpy(
-                reinterpret_cast<void*>(address),
+                reinterpret_cast<void*>(viewAnglesAddress_),
                 next.data(),
                 sizeof(next));
         } __except(EXCEPTION_EXECUTE_HANDLER) {
@@ -356,7 +505,7 @@ private:
             return;
         lastFailure_=std::move(failure);
         if (diagnosticsLogged_<16) {
-            log.write("Aim FOV v3 waiting: "+lastFailure_);
+            log.write("Aim Lock v4 waiting: "+lastFailure_);
             ++diagnosticsLogged_;
         }
     }
@@ -368,10 +517,10 @@ private:
     std::unique_ptr<flux::game::WindowsReadOnlyMemory> memory_;
     std::uint64_t clientBase_=0;
     std::uint64_t clientSize_=0;
+    std::uint64_t viewAnglesAddress_=0;
     std::atomic<bool> requested_{false};
     std::atomic<int> requestedFov_{5};
-    std::uint32_t cachedSlot_=0;
-    std::uint64_t lastFullScanMs_=0;
+    LockedTarget locked_{};
     std::jthread worker_;
     bool workerStartFailed_=false;
     bool profileReady_=false;
