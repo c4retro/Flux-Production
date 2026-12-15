@@ -719,3 +719,126 @@ Add anything here freely. This file is intentionally allowed to be messy while i
 - Fix: model names are now captured with one bounded 384-byte snapshot and parsed locally.
 - Fix: AimBoneSemanticProbe caches the validated model identity for the lifetime of a locked pawn and does not reread it every 400 ms.
 - Added regression coverage requiring one model-name memory read for a valid bounded string.
+
+
+## 2026-12-15 — Daily development report: F6 semantic probe stabilization, ESP completeness fix, and owner runtime validation
+
+### Starting point
+- Continued from the exact runtime-model-binding / semantic-probe work established on 2026-12-14.
+- Preserved the clean pre-probe FLUX rollback baseline at commit `b22d6b29164c7503b203c22d09c13bf0e7efff50`.
+- Preserved the matching 80-entry Cs2Dumper model-identity checkpoint at commit `70d89e4b47fb6e8d73aea854c92e370f9e0054bd`.
+- Owner independently backed up both clean source packages before continuing diagnostic work.
+- The strict runtime profile remained the exact 80-entry Source build 14201 / Steam build 27215354 profile throughout today's tests.
+
+### F6 probe control
+- Added a dedicated F6 runtime toggle for the read-only aim bone semantic probe at commit `946ecea561035c5f1e59d6df538f7998bc16b102`.
+- Probe defaults OFF.
+- F6 is consumed by FLUX input handling, independent of Insert/menu visibility.
+- Toggle state is focus-safe and does not alter any production feature setting.
+- Menu-hidden rendering stays active only while the diagnostic probe is enabled.
+- Existing production features remain independent from the diagnostic toggle.
+
+### First owner F6 runtime test and observed problems
+- Owner confirmed F6 ON/OFF worked and existing production features still worked.
+- With the original F6 probe enabled, the game became choppy and only one or two players received large clouds of changing raw bone-number labels.
+- Code review found two probe-design problems:
+  1. target acquisition used the first eligible on-screen enemy, allowing apparent target hopping as slot/order/visibility changed;
+  2. every retained raw bone label was rendered, creating unnecessary text draw load.
+- The new test logs were not initially available through the conversation file interface, so no log contents were invented or assumed before they were later supplied.
+
+### Probe v2 target-stability / crosshair-inspector rewrite
+- Commit: `d4daca238f7d18ef92a2c3dbbcdf524dab0d322d`.
+- F6 still controls the probe and defaults OFF.
+- Each real F6 transition resets diagnostic acquisition state.
+- On enable/reacquire, the probe chooses the living enemy nearest screen center rather than the first eligible entity slot.
+- Once chosen, the exact pawn is locked until F6 is toggled or the target becomes invalid/dead.
+- While locked, the normal refresh path validates only that pawn rather than rescanning all 64 player slots.
+- World snapshot cadence changed from 250 ms to 400 ms.
+- Bone data remains one bounded contiguous read for up to 128 raw records.
+- Central-body filtering tightened to a 28-unit horizontal radius and -8..92 vertical range from pawn origin.
+- Rendering changed from a wall of labels to one highlighted raw bone index nearest the crosshair, limited to an 88-pixel pick radius.
+- Raw source indices remain diagnostic observations only and never auto-promote into semantic bindings.
+- Source integrity, portable regression, and Windows Release x64 validation passed.
+
+### Owner probe-v2 regression test
+- Owner confirmed:
+  - all existing production features still worked;
+  - F6 ON/OFF worked;
+  - performance returned to normal immediately after F6 was disabled.
+- During this pass, owner observed an unrelated ESP anomaly: with `Players = ALL`, two bots were visible but only one had a Box.
+
+### ESP missing-Box investigation and fix
+- Source review found two deterministic omission paths in the production ESP:
+  1. the 1.8 ms read budget could `break` out of the bounded 64-slot player scan, so later valid player slots were never examined that frame;
+  2. projected players were rejected when the full computed rectangle crossed the viewport or exceeded the old close-range height limit, even when part of the player remained visible.
+- Fix commit: `8c35461cb6f44c2f0dcea1737378339ebcdc0f0c`.
+- Core player discovery now visits all bounded 64 player slots.
+- The 1.8 ms budget is now advisory for optional slow name/weapon metadata refreshes only.
+- Partially visible player rectangles are clipped to the viewport instead of being discarded solely for crossing an edge.
+- Close-range oversized intersecting boxes are clipped instead of rejected by the previous 90%-of-screen-height condition.
+- Added portable regression coverage for viewport clipping.
+- No menu, F6-probe, Bunny Hop, Skittles, No Flash, or No Smoke behavior was changed by the ESP fix.
+
+### Runtime-log location clarification
+- Injector logs are written beside the build output under `bin\x64\Release\logs`.
+- DLL/integration runtime logs currently use `%LOCALAPPDATA%\Flux\logs`.
+- The split is valid for installed/runtime use but inconvenient for development diagnostics.
+- Future cleanup should route all development-build logs into a single build-output `logs` directory rather than the literal source root, keeping runtime artifacts out of tracked source.
+
+### Probe-v2 runtime log analysis
+- Owner supplied the complete runtime logs after locating `%LOCALAPPDATA%\Flux\logs`.
+- The relevant probe-v2 session was isolated without mixing older historical sessions.
+- Logs showed no profile rejection, build mismatch, integration failure, or Skittles fault.
+- Probe OFF FLUX frame cost was typically about 80–90 microseconds.
+- Probe ON average cost was only a few hundred microseconds, but periodic refreshes showed repeated 18–30 ms spikes plus larger outliers.
+- One large enable-time spike was also observed.
+- Root-cause review found `readBoundedAimModelName` reading the live `.vmdl` path one byte at a time; with `WindowsReadOnlyMemory`, each character caused its own validation/read path and unnecessary kernel transitions.
+
+### Probe v3 refresh-spike optimization
+- Commit: `fab4d8f8515aab4d338447586fb10fc295616161`.
+- Model names are now acquired with one bounded 384-byte process-memory snapshot and parsed locally.
+- Once a pawn is locked, its validated model identity is cached for the lifetime of that lock instead of being reread every 400 ms.
+- Added regression coverage requiring the bounded model-name reader to complete a valid string with one underlying memory read.
+- This commit includes the earlier ESP completeness fix.
+- Validation on the exact commit:
+  - source integrity: PASS
+  - portable regression: PASS
+  - Windows MSVC Release x64 build: PASS
+  - exact source packaging: PASS
+
+### Final owner runtime validation for today
+- Owner tested the `fab4d8f8515aab4d338447586fb10fc295616161` source and reported all production features working with no observed functional regressions.
+- Owner did not reproduce the prior missing-Box issue while testing `Players = ALL`.
+- F6 probe enabled/disabled correctly and normal performance returned immediately when disabled.
+- The supplied runtime bundle matched the expected 80-entry Source build 14201 / Steam build 27215354 profile and showed normal injector/DX11 initialization with no runtime failure/rejection/fault events in the relevant test session.
+- Compared with the prior probe-v2 long run, the v3 logs showed materially lower steady diagnostic cost:
+  - average probe cost reduced by roughly one third;
+  - typical refresh spikes fell from about 20 ms to about 15 ms;
+  - high-end recurring spikes were substantially reduced;
+  - the worst steady spike dropped from roughly 77 ms to roughly 25 ms.
+- A one-time first-enable spike remains because the diagnostic path still performs initial exact-build/runtime initialization. It did not repeat as a steady-state probe cost.
+- Current status for today's tested branch:
+  - existing ESP features: OWNER TEST PASS
+  - `Players = ALL` missing-Box regression: OWNER TEST PASS
+  - Bunny Hop: OWNER TEST PASS
+  - Skittles: OWNER TEST PASS
+  - No Flash: OWNER TEST PASS
+  - No Smoke: OWNER TEST PASS
+  - F6 probe toggle: OWNER TEST PASS
+  - probe-off performance recovery: OWNER TEST PASS
+
+### Current exact checkpoint and next task
+- Current tested FLUX diagnostic head: `fab4d8f8515aab4d338447586fb10fc295616161`.
+- Matching strict runtime profile remains the 80-entry Source build 14201 / Steam build 27215354 profile.
+- Do not keep changing production ESP/general feature code without new evidence; today's owner test is a clean regression point.
+- The semantic probe has now served its stabilization purpose well enough to return to the original goal: prove exact model-specific semantic source indices.
+- Next owner test should use one frozen living enemy at a time and record the raw index nearest the crosshair for:
+  - Head
+  - Neck
+  - Upper chest
+  - Center chest
+  - Pelvis
+  - Left/right upper leg
+- Start with the already observed Phoenix T and SAS CT models.
+- Only observed model-specific indices may be promoted into `SemanticBoneBinding`; never invent or generalize raw bone mappings across models.
+- After exact model bindings are proven, retire the diagnostic probe from the production path and continue the planned aim-runtime integration sequence.
