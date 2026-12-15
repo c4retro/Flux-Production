@@ -908,3 +908,65 @@ Add anything here freely. This file is intentionally allowed to be messy while i
 - The feature does not add Auto Fire, Triggerbot, smoothing, recoil/spread changes, target persistence, visibility inference, anti-cheat behavior or public-match support.
 - Runtime integration is deliberately outside the owner-approved menu layout for this first checkpoint: MMB is polled only while the game is focused and the FLUX menu is hidden. No UI-lock source was changed.
 - First owner test should use one frozen visible Phoenix or SAS enemy, F6 probe OFF, and hold MMB while the crosshair starts within roughly 30 degrees of the target. Verify Head snap/release behavior before any additional Aimbot feature is enabled.
+
+
+## 2026-12-15 — FIRST LIVE AIMBOT MILESTONE: Aim Head v1 owner runtime PASS
+- Exact owner-tested code commit:
+  - `1c318d9175100d3059c579ce172f721cffc9824b`
+- Branch:
+  - `feature/aim-head-v1`
+- CI / build status for the exact implementation:
+  - source integrity: PASS
+  - portable regression: PASS
+  - Windows Release x64: PASS
+  - exact source package generated with provenance and SHA256
+- Runtime profile:
+  - Source build: 14201
+  - Steam build: 27215354
+  - known-good generated FLUX profile: 80 entries
+- Exact model-specific semantic evidence used by Aim Head v1:
+  - `agents/models/tm_phoenix/tm_phoenix.vmdl`
+    - Head = raw index 7
+  - `agents/models/ctm_sas/ctm_sas.vmdl`
+    - Head = raw index 7
+- Additional owner-observed semantic evidence preserved but not required by Aim Head v1:
+  - Phoenix: Neck=12, Upper chest=34, Center chest=4, Pelvis=20, Left upper leg=79, Right upper leg=75
+  - SAS: Neck=12, Upper chest=34, Center chest=3, Pelvis=20, Left upper leg=87, Right upper leg=82
+- Important semantic safety decision:
+  - only unambiguous Head/Neck/Pelvis observations were promoted into strict model bindings;
+  - ambiguous chest and upper-leg observations remain evidence only and are not silently re-labeled.
+- Aim Head v1 runtime behavior:
+  - temporary Aimkey = hold middle mouse button (MMB)
+  - enemy-only target selection
+  - Head-only semantic target
+  - fixed 30-degree acquisition FOV
+  - exact Phoenix/SAS model identity required
+  - exact build/profile match required
+  - existing deterministic target ranking reused
+  - no smoothing
+  - no Auto Fire
+  - no Triggerbot
+  - no recoil/spread modification
+  - no target persistence
+  - no inferred visibility
+- Owner test environment:
+  - private Practice session
+  - one enemy bot
+  - bot frozen for deterministic validation
+  - F6 semantic probe OFF
+  - target started within the fixed 30-degree acquisition cone
+- Owner runtime result:
+  - PASS
+  - user report: "it worked!!!! snapped right to the dome"
+  - holding MMB caused the view to snap directly to the validated enemy Head target
+  - releasing MMB stopped the temporary Aimkey action
+- This is the first confirmed end-to-end live aim pipeline:
+  - exact build -> exact model -> semantic Head binding -> runtime target acquisition -> deterministic target ranking -> desired aim angles -> bounded view-angle application
+- Status:
+  - Aim Head v1 is now an owner-validated working runtime checkpoint.
+  - Do not casually replace this baseline while adding later Aimbot features.
+- Next planned development step:
+  1. replace the temporary fixed 30-degree acquisition FOV with the existing configurable FOV setting;
+  2. expose/enable FOV for the production Aimbot path without changing the proven Head aim behavior;
+  3. validate narrow/medium/wide FOV behavior;
+  4. add Smoothing only after FOV passes.
