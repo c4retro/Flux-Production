@@ -14,7 +14,7 @@ const std::array<MenuRow, 33>& menuRows() {
         {"Triggerbot", RowKind::Boolean, &Settings::triggerbot, nullptr, 0, 0, 1, RowCapability::Aimbot},
         {"No Spread", RowKind::Boolean, &Settings::noSpread, nullptr, 0, 0, 1, RowCapability::Aimbot},
         {"No Recoil", RowKind::Boolean, &Settings::noRecoil, nullptr, 0, 0, 1, RowCapability::Aimbot},
-        {"FOV", RowKind::Numeric, nullptr, &Settings::fov, kMinFov, kMaxFov, 1, RowCapability::Aimbot},
+        {"FOV", RowKind::Numeric, nullptr, &Settings::fov, kMinFov, kMaxFov, 1, RowCapability::AimFov},
         {"Smoothing", RowKind::Numeric, nullptr, &Settings::smoothing,
          kMinSmoothing, kMaxSmoothing, 1, RowCapability::Aimbot},
         {"", RowKind::Separator},
@@ -97,6 +97,7 @@ bool MenuModel::enabled(std::size_t rowIndex, const Settings& /*settings*/) cons
     switch (row.capability) {
     case RowCapability::Always: return true;
     case RowCapability::Aimbot: return capabilities_.aimbot;
+    case RowCapability::AimFov: return capabilities_.aimFov || capabilities_.aimbot;
     case RowCapability::Box: return true;
     case RowCapability::Glow: return capabilities_.glow;
     case RowCapability::Health: return capabilities_.espHealth;

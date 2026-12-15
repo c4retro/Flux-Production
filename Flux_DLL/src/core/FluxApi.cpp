@@ -27,7 +27,7 @@ struct Session {
     DWORD owner = GetCurrentThreadId();
     flux::Settings settings;
     // Production ESP visual layers are selectable; unrelated placeholders stay grey.
-    flux::MenuModel menu{flux::MenuCapabilities::espVisuals()};
+    flux::MenuModel menu{flux::MenuCapabilities::production()};
     flux::ConfigStore store;
     flux::SaveState saveState;
     flux::win::Logger log;
@@ -88,7 +88,7 @@ struct Session {
             break;
         }
         log.write(
-            "Production menu capabilities: Box, Health, Armor, Player Name, Weapon, "
+            "Production menu capabilities: Aimbot FOV, Box, Health, Armor, Player Name, Weapon, "
             "Players filter, Bunny Hop, Skittles, No Flash, No Smoke, Save and Load; "
             "unrelated placeholders disabled");
         log.write("initialized API v1; " + status);
