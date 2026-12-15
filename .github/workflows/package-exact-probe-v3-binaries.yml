@@ -1,0 +1,59 @@
+name: Build exact FLUX probe v3 ESP fix binaries
+
+on:
+  push:
+    branches:
+      - package/probe-v3-esp-fix-binaries
+
+permissions:
+  contents: read
+
+env:
+  TARGET_SHA: fab4d8f8515aab4d338447586fb10fc295616161
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out exact target
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TARGET_SHA }}
+          fetch-depth: 1
+
+      - uses: microsoft/setup-msbuild@v2
+
+      - name: Verify exact checkout
+        shell: pwsh
+        run: |
+          if ((git rev-parse HEAD).Trim() -ne $env:TARGET_SHA) { throw "wrong checkout" }
+
+      - name: Build Release x64
+        shell: pwsh
+        run: msbuild FLUX.sln /m /p:Configuration=Release /p:Platform=x64
+
+      - name: Stage runtime bundle
+        shell: pwsh
+        run: |
+          $out = "runtime-bundle"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          Copy-Item "bin\x64\Release\FluxInjector.exe" $out
+          Copy-Item "bin\x64\Release\flux.dll" $out
+          if (Test-Path "bin\x64\Release\offsets.json") { Copy-Item "bin\x64\Release\offsets.json" $out }
+          @"
+          repository=c4retro/Flux-Production
+          commit=$env:TARGET_SHA
+          configuration=Release
+          platform=x64
+          "@ | Set-Content -Path "$out\BUILD_PROVENANCE.txt" -Encoding ascii
+          Get-FileHash "$out\FluxInjector.exe" -Algorithm SHA256 | ForEach-Object { "FluxInjector.exe  $($_.Hash.ToLower())" } | Set-Content "$out\SHA256SUMS.txt"
+          Get-FileHash "$out\flux.dll" -Algorithm SHA256 | ForEach-Object { "flux.dll  $($_.Hash.ToLower())" } | Add-Content "$out\SHA256SUMS.txt"
+          if (Test-Path "$out\offsets.json") { Get-FileHash "$out\offsets.json" -Algorithm SHA256 | ForEach-Object { "offsets.json  $($_.Hash.ToLower())" } | Add-Content "$out\SHA256SUMS.txt" }
+
+      - name: Upload runtime bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: FLUX-probe-v3-esp-fix-runtime-fab4d8f8515aab4d338447586fb10fc295616161
+          path: runtime-bundle
+          if-no-files-found: error
+          compression-level: 0
