@@ -15,11 +15,15 @@
 namespace flux::features::aim {
 namespace {
 std::atomic<bool> gProbeEnabled{false};
+std::atomic<std::uint64_t> gProbeToggleGeneration{0};
 
-constexpr auto kSnapshotRefresh = std::chrono::milliseconds{250};
-constexpr float kProbeTextScale = 0.58f;
+constexpr auto kSnapshotRefresh = std::chrono::milliseconds{400};
+constexpr float kProbeTextScale = 0.62f;
+constexpr float kProbePickRadiusPixels = 88.0f;
+constexpr float kCentralBodyRadius = 28.0f;
 constexpr Color kProbePanel{0,0,0,190};
 constexpr Color kProbeText{255,255,255,255};
+constexpr Color kProbeMarker{255,210,40,230};
 
 void appendProbeText(
     std::vector<DrawCommand>& out,
@@ -51,7 +55,7 @@ void appendProbeStatus(
     constexpr float y = 72.0f;
     constexpr float h = 22.0f;
     const float maxWidth = (std::max)(120.0f, static_cast<float>(width) - 36.0f);
-    if (text.size() > 100) text.resize(100);
+    if (text.size() > 112) text.resize(112);
     const float w = (std::min)(
         maxWidth,
         static_cast<float>(text.size()) * kGlyphWidth * 0.62f + 16.0f);
@@ -74,7 +78,9 @@ bool aimBoneSemanticProbeEnabled() noexcept {
 }
 
 void setAimBoneSemanticProbeEnabled(bool enabled) noexcept {
-    gProbeEnabled.store(enabled,std::memory_order_release);
+    const bool previous = gProbeEnabled.exchange(enabled,std::memory_order_acq_rel);
+    if (previous != enabled)
+        gProbeToggleGeneration.fetch_add(1,std::memory_order_acq_rel);
 }
 
 AimBoneSemanticProbe::AimBoneSemanticProbe(
@@ -101,6 +107,16 @@ AimBoneSemanticProbe::AimBoneSemanticProbe(
         status_ = "AIM BONE PROBE / initialization rejected";
         state_ = State::Rejected;
     }
+}
+
+void AimBoneSemanticProbe::resetForToggle() noexcept {
+    lockedPawn_ = 0;
+    lockedScene_ = 0;
+    lockedModelName_.clear();
+    points_.fill({});
+    pointCount_ = 0;
+    lastSnapshot_ = {};
+    status_ = "AIM BONE PROBE / acquiring target near crosshair";
 }
 
 void AimBoneSemanticProbe::initialize() noexcept {
@@ -146,7 +162,6 @@ bool AimBoneSemanticProbe::refreshWorldSnapshot(
     const auto& memory = *memory_;
     std::array<ProbePoint,kProbeBoneCount> nextPoints{};
     std::size_t nextCount = 0;
-    std::string nextStatus;
 
     std::uint64_t controller = 0;
     std::uint64_t list = 0;
@@ -195,17 +210,9 @@ bool AimBoneSemanticProbe::refreshWorldSnapshot(
         SemanticVec3 origin{};
     } target;
 
-    for (std::uint32_t slot = 1; slot <= kAimRuntimePlayerCap; ++slot) {
-        const auto otherController = resolve(slot);
-        if (!otherController || otherController == controller)
-            continue;
-
-        std::uint32_t handle = 0;
-        if (!aimRead(memory,otherController,offsets_.pawnHandle,handle))
-            continue;
-        const auto pawn = resolve(handleToIndex(handle));
-        if (!pawn || pawn == localPawn)
-            continue;
+    const auto validatePawn = [&](std::uint64_t pawn,Target& out) noexcept -> bool {
+        if (!pawn || pawn == localPawn || !aimPointerOkay(memory,pawn))
+            return false;
 
         std::int32_t health = 0;
         std::uint8_t team = 0;
@@ -214,7 +221,7 @@ bool AimBoneSemanticProbe::refreshWorldSnapshot(
             !aimRead(memory,pawn,offsets_.team,team) ||
             (team != 2 && team != 3) ||
             team == localTeam)
-            continue;
+            return false;
 
         std::uint64_t scene = 0;
         SemanticVec3 origin{};
@@ -222,28 +229,75 @@ bool AimBoneSemanticProbe::refreshWorldSnapshot(
             !aimPointerOkay(memory,scene) ||
             !aimRead(memory,scene,offsets_.absOrigin,origin) ||
             !plausibleAimPosition(origin))
-            continue;
+            return false;
 
-        const std::array<float,3> point{
-            origin.x,
-            origin.y,
-            origin.z + 40.0f
-        };
-        const auto screen = projectWorld(
-            matrix,
-            point,
-            static_cast<int>(width),
-            static_cast<int>(height));
-        if (!screen || !screen->onScreen)
-            continue;
+        out = {pawn,scene,origin};
+        return true;
+    };
 
-        target = {pawn,scene,origin};
-        break;
+    // Once the probe chooses a target, keep that exact pawn until F6 is toggled
+    // or the pawn becomes invalid/dead. This prevents slot-order target hopping.
+    if (lockedPawn_ && validatePawn(lockedPawn_,target)) {
+        lockedScene_ = target.scene;
+    } else {
+        lockedPawn_ = 0;
+        lockedScene_ = 0;
+        lockedModelName_.clear();
+
+        float bestScreenDistanceSquared =
+            (std::numeric_limits<float>::max)();
+
+        for (std::uint32_t slot = 1; slot <= kAimRuntimePlayerCap; ++slot) {
+            const auto otherController = resolve(slot);
+            if (!otherController || otherController == controller)
+                continue;
+
+            std::uint32_t handle = 0;
+            if (!aimRead(memory,otherController,offsets_.pawnHandle,handle))
+                continue;
+            const auto pawn = resolve(handleToIndex(handle));
+
+            Target candidate;
+            if (!validatePawn(pawn,candidate))
+                continue;
+
+            const std::array<float,3> bodyCenter{
+                candidate.origin.x,
+                candidate.origin.y,
+                candidate.origin.z + 40.0f
+            };
+            const auto screen = projectWorld(
+                matrix,
+                bodyCenter,
+                static_cast<int>(width),
+                static_cast<int>(height));
+            if (!screen || !screen->onScreen)
+                continue;
+
+            const float dx =
+                static_cast<float>(screen->x) -
+                static_cast<float>(width) * 0.5f;
+            const float dy =
+                static_cast<float>(screen->y) -
+                static_cast<float>(height) * 0.5f;
+            const float distanceSquared = dx*dx + dy*dy;
+            if (!std::isfinite(distanceSquared) ||
+                distanceSquared >= bestScreenDistanceSquared)
+                continue;
+
+            bestScreenDistanceSquared = distanceSquared;
+            target = candidate;
+        }
+
+        if (target.pawn) {
+            lockedPawn_ = target.pawn;
+            lockedScene_ = target.scene;
+        }
     }
 
     if (!target.pawn) {
         pointCount_ = 0;
-        status_ = "AIM BONE PROBE / put one living enemy on screen";
+        status_ = "AIM BONE PROBE / aim near one living enemy and toggle F6";
         return false;
     }
 
@@ -260,7 +314,7 @@ bool AimBoneSemanticProbe::refreshWorldSnapshot(
             std::as_writable_bytes(std::span<std::uint64_t>(&boneArray,1))) ||
         !aimPointerOkay(memory,boneArray)) {
         pointCount_ = 0;
-        status_ = "AIM BONE PROBE / model state unavailable";
+        status_ = "AIM BONE PROBE / locked model state unavailable";
         return false;
     }
 
@@ -270,6 +324,7 @@ bool AimBoneSemanticProbe::refreshWorldSnapshot(
         status_ = "AIM BONE PROBE / model name rejected";
         return false;
     }
+    lockedModelName_ = modelName;
 
     if (offsets_.boneStride == 0 ||
         offsets_.boneStride > 256 ||
@@ -310,16 +365,13 @@ bool AimBoneSemanticProbe::refreshWorldSnapshot(
         if (!plausibleBoneNear(position,target.origin))
             continue;
 
-        // Owner validation only needs the central body chain. Finger, weapon,
-        // backpack and other attachment bones create most of the text/vertex
-        // load while adding no value for Head/Neck/Chest/Pelvis/Leg mapping.
         const float dx = position.x - target.origin.x;
         const float dy = position.y - target.origin.y;
         const float dz = position.z - target.origin.z;
         const float radialSquared = dx*dx + dy*dy;
         if (!std::isfinite(radialSquared) ||
-            radialSquared > 34.0f * 34.0f ||
-            dz < -4.0f ||
+            radialSquared > kCentralBodyRadius * kCentralBodyRadius ||
+            dz < -8.0f ||
             dz > 92.0f)
             continue;
 
@@ -334,7 +386,7 @@ bool AimBoneSemanticProbe::refreshWorldSnapshot(
 
     points_ = nextPoints;
     pointCount_ = nextCount;
-    status_ = "AIM BONE PROBE / READ ONLY / " + modelName;
+    status_ = "AIM BONE PROBE / LOCKED / " + lockedModelName_;
     return nextCount != 0;
 }
 
@@ -345,11 +397,18 @@ std::vector<DrawCommand> AimBoneSemanticProbe::draw(
         if (!width || !height)
             return {};
 
+        const auto toggleGeneration =
+            gProbeToggleGeneration.load(std::memory_order_acquire);
+        if (observedToggleGeneration_ != toggleGeneration) {
+            observedToggleGeneration_ = toggleGeneration;
+            resetForToggle();
+        }
+
         if (state_ == State::Idle)
             initialize();
 
         std::vector<DrawCommand> draw;
-        draw.reserve(96);
+        draw.reserve(6);
 
         if (state_ != State::Ready || !memory_) {
             if (!status_.empty())
@@ -377,17 +436,17 @@ std::vector<DrawCommand> AimBoneSemanticProbe::draw(
             lastSnapshot_ = now;
         }
 
-        appendProbeStatus(
-            draw,
-            width,
-            status_.empty()
-                ? "AIM BONE PROBE / waiting"
-                : status_);
+        const float centerX = static_cast<float>(width) * 0.5f;
+        const float centerY = static_cast<float>(height) * 0.5f;
+        const float maxDistanceSquared =
+            kProbePickRadiusPixels * kProbePickRadiusPixels;
 
-        // World-space points are cached, but projection is intentionally done
-        // every frame using the current matrix. Camera motion therefore stays
-        // visually attached to the model instead of dragging behind a cached
-        // set of screen coordinates.
+        const ProbePoint* nearestPoint = nullptr;
+        float nearestDistanceSquared =
+            (std::numeric_limits<float>::max)();
+        float nearestScreenX = 0.0f;
+        float nearestScreenY = 0.0f;
+
         for (std::size_t i = 0; i < pointCount_; ++i) {
             const auto& point = points_[i];
             const std::array<float,3> world{
@@ -404,18 +463,55 @@ std::vector<DrawCommand> AimBoneSemanticProbe::draw(
             if (!screen || !screen->onScreen)
                 continue;
 
-            const std::string label = std::to_string(point.index);
-            const float x =
-                static_cast<float>(screen->x) + 2.0f +
-                static_cast<float>(point.index % 3U) * 3.0f;
-            const float y =
-                static_cast<float>(screen->y) - 4.0f -
-                static_cast<float>(point.index % 2U) * 5.0f;
-            appendProbeText(draw,x,y,label);
+            const float x = static_cast<float>(screen->x);
+            const float y = static_cast<float>(screen->y);
+            const float dx = x - centerX;
+            const float dy = y - centerY;
+            const float distanceSquared = dx*dx + dy*dy;
+            if (!std::isfinite(distanceSquared) ||
+                distanceSquared >= nearestDistanceSquared)
+                continue;
+
+            nearestDistanceSquared = distanceSquared;
+            nearestPoint = &point;
+            nearestScreenX = x;
+            nearestScreenY = y;
         }
 
+        std::string displayedStatus = status_.empty()
+            ? "AIM BONE PROBE / waiting"
+            : status_;
+
+        if (nearestPoint &&
+            nearestDistanceSquared <= maxDistanceSquared) {
+            displayedStatus +=
+                " / IDX " + std::to_string(nearestPoint->index);
+
+            draw.push_back({
+                DrawCommand::Kind::Rectangle,
+                nearestScreenX - 4.0f,
+                nearestScreenY - 4.0f,
+                8.0f,
+                8.0f,
+                kProbeMarker,
+                {}
+            });
+            appendProbeText(
+                draw,
+                nearestScreenX + 7.0f,
+                nearestScreenY - 9.0f,
+                std::to_string(nearestPoint->index),
+                0.78f);
+        } else if (lockedPawn_) {
+            displayedStatus += " / put crosshair on body";
+        }
+
+        appendProbeStatus(draw,width,std::move(displayedStatus));
         return draw;
     } catch (...) {
+        lockedPawn_ = 0;
+        lockedScene_ = 0;
+        lockedModelName_.clear();
         pointCount_ = 0;
         status_ = "AIM BONE PROBE / runtime rejected";
         state_ = State::Rejected;

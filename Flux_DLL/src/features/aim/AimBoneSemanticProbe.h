@@ -16,8 +16,9 @@ bool aimBoneSemanticProbeEnabled() noexcept;
 void setAimBoneSemanticProbeEnabled(bool enabled) noexcept;
 
 // Read-only owner-validation aid. This deliberately does not produce a trusted
-// SemanticBoneBinding. It only labels plausible raw source indices for one
-// visible enemy so an exact model-specific mapping can be observed locally.
+// SemanticBoneBinding. It locks one enemy and reports only the raw source index
+// nearest the screen center so semantic positions can be observed locally
+// without flooding the renderer with per-bone text.
 class AimBoneSemanticProbe {
 public:
     explicit AimBoneSemanticProbe(const std::filesystem::path& offsetPath) noexcept;
@@ -37,6 +38,7 @@ private:
     static constexpr std::size_t kProbeBoneCount = 128;
 
     void initialize() noexcept;
+    void resetForToggle() noexcept;
     bool refreshWorldSnapshot(
         const std::array<float,16>& matrix,
         std::uint32_t width,
@@ -56,6 +58,11 @@ private:
         Rejected
     };
     State state_ = State::Disabled;
+
+    std::uint64_t observedToggleGeneration_ = 0;
+    std::uint64_t lockedPawn_ = 0;
+    std::uint64_t lockedScene_ = 0;
+    std::string lockedModelName_;
 
     std::chrono::steady_clock::time_point lastSnapshot_{};
     std::array<ProbePoint,kProbeBoneCount> points_{};
