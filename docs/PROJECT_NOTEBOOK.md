@@ -1000,3 +1000,50 @@ Add anything here freely. This file is intentionally allowed to be messy while i
   5. set FOV=90 and verify a much wider acquisition angle;
   6. release MMB and confirm aim application stops;
   7. smoke-test existing ESP/Misc features.
+
+
+## 2026-12-15 — Aim FOV v1 owner runtime findings and performance-v2 response
+### Owner runtime findings on `ed16a1f7224d7798d230061c2c9ad697e9027377`
+- Existing/original FLUX features: PASS. Owner reported all original features remained good.
+- Aim Head path: functional. The MMB aim still acquires and snaps as expected.
+- FOV tuning finding:
+  - owner reported values above roughly 20 degrees grab too much;
+  - owner preference is a practical production FOV range of 1..10.
+- Performance finding:
+  - while MMB is held, the game becomes severely laggy.
+- No other runtime issue was reported.
+
+### Root cause identified from exact source
+- Aim FOV v1 called `acquireAimRuntimeFrame` directly from the integration input/render path.
+- While MMB was held, that path could run roughly every 12 ms.
+- Each acquisition performs the full bounded player/controller scan and exact model/bone reads.
+- Therefore expensive 64-slot/model/bone process-memory work was occurring synchronously on the presentation/input thread.
+
+### Aim FOV performance v2
+- Branch: `feature/aim-fov-performance-v2`.
+- Production FOV:
+  - new default = 5;
+  - interactive production range = 1..10;
+  - legacy schema still accepts historical 1..360 values so old profiles are not rejected;
+  - loaded production settings normalize any legacy value above 10 down to 10.
+- Performance architecture:
+  - Present/input no longer performs target/model/bone acquisition;
+  - the render thread only publishes MMB-active state and the normalized FOV through atomics;
+  - a dedicated `std::jthread` performs acquisition/selection/application off the render thread;
+  - heavy acquisition is capped to a 25 ms cadence (~40 Hz maximum before acquisition cost);
+  - an MMB release during an in-flight scan cancels the pending write before angle application;
+  - exact-build, exact-model, Head=7, writable-address, enemy-only and visibility-unknown behavior remain unchanged.
+- Scope intentionally unchanged:
+  - no smoothing;
+  - no Auto Fire;
+  - no Triggerbot;
+  - no recoil/spread work;
+  - no target persistence;
+  - no anti-cheat/evasion behavior.
+- Next owner test:
+  1. one frozen Phoenix or SAS enemy, F6 OFF;
+  2. verify FOV menu is bounded 1..10 and defaults to 5;
+  3. verify MMB snap works at 5 and 10;
+  4. hold MMB continuously for several seconds and compare frame smoothness to FOV v1;
+  5. verify releasing MMB stops aim;
+  6. smoke-test existing ESP/Misc features again.

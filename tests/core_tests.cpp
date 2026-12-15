@@ -65,7 +65,7 @@ int main() {
     };
     test("default_schema_and_round_trip", [] {
         const Settings defaults;
-        require(defaults.smoothing == 5 && defaults.fov == 180 && !defaults.aimbot && !defaults.esp, "wrong defaults");
+        require(defaults.smoothing == 5 && defaults.fov == 5 && !defaults.aimbot && !defaults.esp, "wrong defaults");
         Settings restored; restored.fov = 12;
         std::string error;
         require(deserialize(serialize(defaults), restored, error) && restored == defaults, "default round trip");
@@ -99,7 +99,7 @@ int main() {
         Settings restored; restored.fov = 1; restored.esp = true;
         std::string error;
         require(deserialize("{\"schema_version\":1,\"auto_aim\":true}", restored, error), "partial document rejected");
-        require(restored.autoAim && !restored.esp && restored.fov == 180 && restored.smoothing == 5, "missing fields were stale");
+        require(restored.autoAim && !restored.esp && restored.fov == 5 && restored.smoothing == 5, "missing fields were stale");
     });
     test("escaped_ascii_property_and_json_whitespace", [] {
         Settings s; std::string error;
@@ -158,7 +158,7 @@ int main() {
         const Settings defaults;
         require(formatValue(rows[2], defaults) == "NONE", "default Fire Key wrong");
         require(formatValue(rows[1], defaults) == "Head", "default Bone wrong");
-        require(formatValue(rows[8], defaults) == "05" && formatValue(rows[7], defaults) == "180", "numeric formatting changed");
+        require(formatValue(rows[8], defaults) == "05" && formatValue(rows[7], defaults) == "005", "numeric formatting changed");
         Settings selected = defaults;
         for (int n = 0; n < 4; ++n) {
             selected.fireKey = n;
@@ -180,6 +180,13 @@ int main() {
         };
         require(menu.canSelect(indexOf("FOV"),settings),
             "production FOV control is not selectable");
+        const auto fovIndex=indexOf("FOV");
+        require(menuRows()[fovIndex].minimum==kMinAimFov &&
+                menuRows()[fovIndex].maximum==kMaxAimFov,
+            "production FOV menu range is not 1..10");
+        require(normalizeAimFov(0)==1 && normalizeAimFov(5)==5 &&
+                normalizeAimFov(180)==10,
+            "production FOV normalization changed");
         for(auto label:{"Bone","Fire Key","Auto Fire","Triggerbot","No Spread","No Recoil","Smoothing"})
             require(!menu.canSelect(indexOf(label),settings),
                 "unfinished Aimbot control became selectable");
@@ -1245,6 +1252,17 @@ int main() {
         require(label->x < value->x - 100.0f,"Range label overlaps value column");
         require(label->color==kWhite,"enabled UI-test Range is not active color");
         require(std::string(kMenuVersion)=="v0.2.32","DLL menu release label stale");
+    });
+    test("legacy_fov_values_remain_parseable_but_production_normalizes", [] {
+        Settings legacy; std::string error;
+        require(deserialize("{\"schema_version\":1,\"fov\":180}",legacy,error),
+            "legacy FOV profile rejected");
+        require(legacy.fov==180,
+            "schema compatibility silently rewrote stored legacy FOV");
+        require(normalizeAimFov(legacy.fov)==10,
+            "legacy FOV did not normalize to production maximum");
+        require(Settings{}.fov==5,
+            "new production FOV default is not 5");
     });
     test("new_menu_settings_preserve_old_schema_and_reject_conflicts", [] {
         Settings s; std::string error;
