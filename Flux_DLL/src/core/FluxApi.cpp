@@ -438,9 +438,9 @@ FluxResult FLUX_CALL render(FluxHandle handle, std::uint32_t width, std::uint32_
                 auto overlay = s.esp.draw(width,height,espOptions);
                 commands.insert(commands.end(),overlay.begin(),overlay.end());
             }
-            // Diagnostic branch only: raw source-index labels never become a
-            // trusted semantic binding automatically.
-            {
+            // Diagnostic branch only: F6 toggles this read-only probe.
+            // When disabled, no bone-probe sampling or labels are produced.
+            if (flux::features::aim::aimBoneSemanticProbeEnabled()) {
                 auto probe = s.aimBoneProbe.draw(width,height);
                 commands.insert(commands.end(),probe.begin(),probe.end());
             }

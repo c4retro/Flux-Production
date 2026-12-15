@@ -12,6 +12,9 @@
 
 namespace flux::features::aim {
 
+bool aimBoneSemanticProbeEnabled() noexcept;
+void setAimBoneSemanticProbeEnabled(bool enabled) noexcept;
+
 // Read-only owner-validation aid. This deliberately does not produce a trusted
 // SemanticBoneBinding. It only labels plausible raw source indices for one
 // visible enemy so an exact model-specific mapping can be observed locally.

@@ -3,6 +3,7 @@
 #include <Windows.h>
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <cstring>
 #include <limits>
@@ -13,6 +14,7 @@
 
 namespace flux::features::aim {
 namespace {
+std::atomic<bool> gProbeEnabled{false};
 
 constexpr auto kSnapshotRefresh = std::chrono::milliseconds{250};
 constexpr float kProbeTextScale = 0.58f;
@@ -66,6 +68,14 @@ void appendProbeStatus(
 }
 
 } // namespace
+
+bool aimBoneSemanticProbeEnabled() noexcept {
+    return gProbeEnabled.load(std::memory_order_acquire);
+}
+
+void setAimBoneSemanticProbeEnabled(bool enabled) noexcept {
+    gProbeEnabled.store(enabled,std::memory_order_release);
+}
 
 AimBoneSemanticProbe::AimBoneSemanticProbe(
     const std::filesystem::path& offsetPath) noexcept {
