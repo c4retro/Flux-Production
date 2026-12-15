@@ -22,7 +22,7 @@ namespace flux::features::aim {
 // - temporary Aimkey is middle mouse while held;
 // - Head only;
 // - Phoenix + SAS exact model identities only;
-// - fixed 30-degree acquisition FOV;
+// - live configurable acquisition FOV from the existing validated Settings::fov;
 // - no smoothing, autofire, triggerbot, recoil/spread changes, visibility
 //   inference, target persistence or anti-cheat behavior.
 class AimAssist {
@@ -43,9 +43,13 @@ public:
     }
 
     void tick(bool focused,bool menuVisible,bool middleMouseHeld,
-              flux::win::Logger& log) noexcept {
+              int acquisitionFovDegrees,flux::win::Logger& log) noexcept {
         if (!focused || menuVisible || !middleMouseHeld) {
             lastFailure_.clear();
+            return;
+        }
+        if (acquisitionFovDegrees < 1 || acquisitionFovDegrees > 360) {
+            noteFailure("FOV setting outside validated 1..360 range",log);
             return;
         }
         if (!initialize(log))
@@ -74,12 +78,15 @@ public:
             TargetSelection selected;
             const TargetSelectionPolicy policy{
                 SemanticBone::Head,
-                30.0f,
+                static_cast<float>(acquisitionFovDegrees),
                 true,
                 false // Visibility remains unknown in this checkpoint.
             };
             if (!selectFromAimRuntimeFrame(frame,policy,selected)) {
-                noteFailure("no exact-model enemy head inside 30-degree FOV",log);
+                noteFailure(
+                    "no exact-model enemy head inside "+
+                    std::to_string(acquisitionFovDegrees)+"-degree FOV",
+                    log);
                 return;
             }
 
@@ -97,8 +104,9 @@ public:
                         break;
                     }
                 log.write(
-                    "Aim Head v1 active: temporary MMB Aimkey applied exact-model "
-                    "Head target; model="+model+" source_index=7 FOV=30");
+                    "Aim FOV v1 active: temporary MMB Aimkey applied exact-model "
+                    "Head target; model="+model+" source_index=7 FOV="+
+                    std::to_string(acquisitionFovDegrees));
                 loggedFirstApplication_=true;
             }
         } catch (const std::exception& e) {
@@ -151,8 +159,8 @@ private:
             clientSize_=client->imageSize;
             permitted_=true;
             log.write(
-                "Aim Head v1 ready: exact build/model gate passed; "
-                "hold MMB for Head-only frozen-bot test");
+                "Aim FOV v1 ready: exact build/model gate passed; "
+                "hold MMB for Head-only configurable-FOV test");
             return true;
         } catch (const std::exception& e) {
             log.write(

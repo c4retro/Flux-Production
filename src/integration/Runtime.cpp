@@ -240,7 +240,12 @@ struct Runtime {
         // Aim Head v1 is intentionally independent of the menu model/UI lock.
         // Hold middle mouse while the menu is hidden. Exact build + exact model
         // + owner-observed Head binding are all required before any write occurs.
-        aimAssist.tick(focused,state.visible!=0,down(VK_MBUTTON),log);
+        aimAssist.tick(
+            focused,
+            state.visible!=0,
+            down(VK_MBUTTON),
+            state.settings.fov,
+            log);
         bunnyHop.tick(state.bunny_hop!=0,focused,state.visible!=0,down(VK_SPACE),GetTickCount64(),log);
     }
     bool draw(IDXGISwapChain* chain){

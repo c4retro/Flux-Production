@@ -8,7 +8,7 @@
 
 namespace flux {
 enum class RowKind { Boolean, Numeric, Heading, Separator, Save, Load };
-enum class RowCapability { Always, Aimbot, Box, Glow, Health, Armor, PlayerName, Weapon, Resolver, AntiAim, Radar, Tools };
+enum class RowCapability { Always, Aimbot, AimFov, Box, Glow, Health, Armor, PlayerName, Weapon, Resolver, AntiAim, Radar, Tools };
 struct MenuRow {
     std::string_view label;
     RowKind kind;
@@ -25,6 +25,7 @@ struct MenuRow {
 // it does not implement or activate missing gameplay features.
 struct MenuCapabilities {
     bool aimbot = false;
+    bool aimFov = false;
     bool glow = false;
     bool espHealth = false;
     bool espArmor = false;
@@ -33,8 +34,23 @@ struct MenuCapabilities {
     bool resolver = false;
     bool antiAim = false;
     bool radar = false;
-    static constexpr MenuCapabilities uiTest() noexcept { return {true,true,true,true,true,true,true,true,true}; }
-    static constexpr MenuCapabilities espVisuals() noexcept { return {false,false,true,true,true,true,false,false,false}; }
+    static constexpr MenuCapabilities uiTest() noexcept {
+        MenuCapabilities c{};
+        c.aimbot=true;c.aimFov=true;c.glow=true;
+        c.espHealth=true;c.espArmor=true;c.espName=true;c.espWeapon=true;
+        c.resolver=true;c.antiAim=true;c.radar=true;
+        return c;
+    }
+    static constexpr MenuCapabilities espVisuals() noexcept {
+        MenuCapabilities c{};
+        c.espHealth=true;c.espArmor=true;c.espName=true;c.espWeapon=true;
+        return c;
+    }
+    static constexpr MenuCapabilities production() noexcept {
+        auto c=espVisuals();
+        c.aimFov=true;
+        return c;
+    }
 };
 const std::array<MenuRow, 33>& menuRows();
 std::string formatValue(const MenuRow& row, const Settings& settings);
