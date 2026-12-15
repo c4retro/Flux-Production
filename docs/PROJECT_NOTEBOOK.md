@@ -1047,3 +1047,48 @@ Add anything here freely. This file is intentionally allowed to be messy while i
   4. hold MMB continuously for several seconds and compare frame smoothness to FOV v1;
   5. verify releasing MMB stops aim;
   6. smoke-test existing ESP/Misc features again.
+
+
+## 2026-12-15 — Aim FOV performance v2 owner findings and tuning v3
+### Owner runtime findings on `575f42904a4501acba311d4330c4ef368872a4df`
+- Aim behavior: PASS. Owner reported the aimbot is still snapping normally.
+- FOV 1..10 was judged too tight in practice.
+- Requested production FOV range: 1..25.
+- Requested menu formatting: two digits only, e.g. `01`, `05`, `25`; no three-digit zero padding.
+- Performance: improved enough to keep testing, but still described as "a bit slow" while held.
+- Known limitation from the same owner test sequence remains unchanged: visibility is not implemented yet, so a target may still be selected through walls when its Head is inside the FOV.
+
+### Aim FOV tuning/performance v3
+- Branch: `feature/aim-fov-tuning-v3`.
+- Base: performance-v2 exact head `575f42904a4501acba311d4330c4ef368872a4df`.
+- FOV:
+  - production range changed from 1..10 to 1..25;
+  - default remains 5;
+  - legacy schema compatibility remains 1..360;
+  - legacy values above 25 normalize to 25 when loaded for production use;
+  - menu formatting is exactly two digits for the production range.
+- Performance:
+  - full 64-slot target selection is no longer repeated on every worker sample;
+  - full scans occur about every 125 ms (~8 Hz);
+  - between full scans, FLUX revalidates and updates only the currently selected controller slot;
+  - cached-slot updates run around 16 ms cadence (~60 Hz before read cost);
+  - if the cached slot becomes invalid, dies, changes model, or leaves the FOV, the cache is dropped and a full scan is performed;
+  - releasing MMB clears the short-lived slot cache;
+  - the cache is deliberately short-lived and periodically re-ranked, so it is a performance cache rather than a permanent target lock.
+- Live runtime semantic reads:
+  - Aim Head v3 materializes only the Head semantic bone used by the aimbot;
+  - owner-observed Neck/Pelvis mappings remain preserved as evidence but are not read on every live aim update.
+- Unchanged:
+  - exact build/profile gate;
+  - exact Phoenix/SAS model gate;
+  - Head raw index 7;
+  - enemy-only target selection;
+  - no inferred visibility;
+  - no smoothing, Auto Fire, Triggerbot, recoil/spread changes or anti-cheat/evasion behavior.
+- Next owner test:
+  1. use the same one-bot Practice setup with F6 OFF;
+  2. confirm FOV displays `01` through `25`;
+  3. compare practical acquisition at 5, 10, 15, 20 and 25;
+  4. hold MMB continuously and judge whether the remaining slowdown is gone or materially reduced;
+  5. release/re-press MMB and verify target selection re-acquires normally;
+  6. smoke-test the original FLUX features again.

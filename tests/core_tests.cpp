@@ -158,7 +158,7 @@ int main() {
         const Settings defaults;
         require(formatValue(rows[2], defaults) == "NONE", "default Fire Key wrong");
         require(formatValue(rows[1], defaults) == "Head", "default Bone wrong");
-        require(formatValue(rows[8], defaults) == "05" && formatValue(rows[7], defaults) == "005", "numeric formatting changed");
+        require(formatValue(rows[8], defaults) == "05" && formatValue(rows[7], defaults) == "05", "numeric formatting changed");
         Settings selected = defaults;
         for (int n = 0; n < 4; ++n) {
             selected.fireKey = n;
@@ -167,7 +167,7 @@ int main() {
             require(formatValue(rows[1], selected) == std::array<std::string_view, 4>{"Head","Body","Dick","Feet"}[static_cast<std::size_t>(n)], "Bone labels wrong");
         }
         selected.fov = 3;
-        require(formatValue(rows[7], selected) == "003", "FOV should be three digits");
+        require(formatValue(rows[7], selected) == "03", "FOV should use two digits");
         for(const auto& row:rows) require(row.label!="Theme","Theme row reappeared");
     });
     test("production_aim_fov_exposes_only_proven_aim_control", [] {
@@ -183,9 +183,9 @@ int main() {
         const auto fovIndex=indexOf("FOV");
         require(menuRows()[fovIndex].minimum==kMinAimFov &&
                 menuRows()[fovIndex].maximum==kMaxAimFov,
-            "production FOV menu range is not 1..10");
+            "production FOV menu range is not 1..25");
         require(normalizeAimFov(0)==1 && normalizeAimFov(5)==5 &&
-                normalizeAimFov(180)==10,
+                normalizeAimFov(25)==25 && normalizeAimFov(180)==25,
             "production FOV normalization changed");
         for(auto label:{"Bone","Fire Key","Auto Fire","Triggerbot","No Spread","No Recoil","Smoothing"})
             require(!menu.canSelect(indexOf(label),settings),
@@ -1259,7 +1259,7 @@ int main() {
             "legacy FOV profile rejected");
         require(legacy.fov==180,
             "schema compatibility silently rewrote stored legacy FOV");
-        require(normalizeAimFov(legacy.fov)==10,
+        require(normalizeAimFov(legacy.fov)==25,
             "legacy FOV did not normalize to production maximum");
         require(Settings{}.fov==5,
             "new production FOV default is not 5");

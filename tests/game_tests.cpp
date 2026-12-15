@@ -304,6 +304,28 @@ std::pair<int,int> runGameTests(){
             selected.stableId==9,
             "10-degree FOV rejected a roughly 5.7-degree target");
     });
+    test("aim_runtime_slot_filter_rejects_out_of_range_before_scan",[]{
+        using namespace flux::features::aim;
+        struct DummyMemory final : flux::game::ReadOnlyMemory {
+            bool readable(std::uint64_t,std::size_t) const noexcept override { return false; }
+            bool read(std::uint64_t,std::span<std::byte>) const noexcept override { return false; }
+        } memory;
+        flux::game::OffsetProfile profile;
+        RuntimeModelBinding binding;
+        binding.modelName="agents/models/tm_phoenix/tm_phoenix.vmdl";
+        require(binding.binding.bind(flux::features::SemanticBone::Head,7),
+            "slot-filter binding fixture failed");
+        flux::game::GameContext context;
+        context.memory=&memory;
+        AimRuntimeFrame frame;
+        std::string error;
+        require(!acquireAimRuntimeFrame(
+            context,profile,std::span<const RuntimeModelBinding>(&binding,1),
+            frame,error,65),
+            "out-of-range targeted slot was accepted");
+        require(error=="aim-runtime requested slot is outside bounded player range",
+            "out-of-range targeted slot failed for the wrong reason");
+    });
     test("aim_runtime_selection_keeps_unknown_visibility_fail_closed",[]{
         using namespace flux::features;using namespace flux::features::aim;AimRuntimeFrame frame;
         frame.eye={0.0f,0.0f,0.0f};frame.view={0.0f,0.0f};frame.localTeam=2;frame.targetCount=1;
