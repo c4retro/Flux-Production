@@ -1,0 +1,54 @@
+name: Package exact FLUX-clean-pre-probe source
+
+on:
+  push:
+    branches:
+      - package/pre-probe-clean-flux
+
+permissions:
+  contents: read
+
+env:
+  TARGET_SHA: b22d6b29164c7503b203c22d09c13bf0e7efff50
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out exact target source commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TARGET_SHA }}
+          fetch-depth: 1
+
+      - name: Verify exact checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$TARGET_SHA"
+
+      - name: Stage exact tracked source
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/source-package
+          mkdir -p /tmp/source-package/FLUX-clean-source
+          git archive --format=tar "$TARGET_SHA" | tar -xf - -C /tmp/source-package/FLUX-clean-source
+          {
+            echo "repository=c4retro/Flux-Production"
+            echo "commit=$TARGET_SHA"
+            echo "packaging_trigger_sha=$GITHUB_SHA"
+          } > /tmp/source-package/FLUX-clean-source/SOURCE_PROVENANCE.txt
+          cd /tmp/source-package
+          zip -qr "FLUX-clean-source-b22d6b29164c7503b203c22d09c13bf0e7efff50.zip" FLUX-clean-source
+          sha256sum "FLUX-clean-source-b22d6b29164c7503b203c22d09c13bf0e7efff50.zip" > "FLUX-clean-source-b22d6b29164c7503b203c22d09c13bf0e7efff50.sha256"
+
+      - name: Upload exact source package
+        uses: actions/upload-artifact@v4
+        with:
+          name: FLUX-clean-pre-probe-source-b22d6b29164c7503b203c22d09c13bf0e7efff50
+          path: |
+            /tmp/source-package/FLUX-clean-source-b22d6b29164c7503b203c22d09c13bf0e7efff50.zip
+            /tmp/source-package/FLUX-clean-source-b22d6b29164c7503b203c22d09c13bf0e7efff50.sha256
+          if-no-files-found: error
+          compression-level: 0
