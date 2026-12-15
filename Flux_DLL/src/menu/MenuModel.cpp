@@ -84,8 +84,8 @@ std::string formatValue(const MenuRow& row, const Settings& settings) {
     }
     std::string value = std::to_string(settings.*(row.integer));
     if (row.integer == &Settings::smoothing && value.size() < 2) value.insert(value.begin(), '0');
-    if (row.integer == &Settings::fov && value.size() < 3) {
-        value.insert(value.begin(), 3 - value.size(), '0');
+    if (row.integer == &Settings::fov && value.size() < 2) {
+        value.insert(value.begin(), 2 - value.size(), '0');
     }
     return value;
 }

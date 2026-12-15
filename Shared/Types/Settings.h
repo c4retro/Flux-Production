@@ -47,7 +47,7 @@ inline constexpr int kMaxSmoothing = 30;
 inline constexpr int kMinFov = 1;
 inline constexpr int kMaxFov = 360; // Legacy schema compatibility range.
 inline constexpr int kMinAimFov = 1;
-inline constexpr int kMaxAimFov = 10;
+inline constexpr int kMaxAimFov = 25;
 inline constexpr int normalizeAimFov(int value) noexcept {
     return value < kMinAimFov ? kMinAimFov :
         (value > kMaxAimFov ? kMaxAimFov : value);

@@ -179,9 +179,13 @@ inline bool readBoundSemanticSkeleton(const flux::game::ReadOnlyMemory& memory,
 inline bool acquireAimRuntimeFrame(const flux::game::GameContext& context,
     const flux::game::OffsetProfile& profile,
     std::span<const RuntimeModelBinding> modelBindings,
-    AimRuntimeFrame& output,std::string& error) noexcept {
+    AimRuntimeFrame& output,std::string& error,
+    std::uint32_t onlySlot=0) noexcept {
     if(!context.memory||modelBindings.empty()){
         error="aim-runtime memory or model-specific semantic bindings unavailable";return false;
+    }
+    if(onlySlot>kAimRuntimePlayerCap){
+        error="aim-runtime requested slot is outside bounded player range";return false;
     }
     std::string compatibility;
     if(flux::game::compareVersions(profile.expectedVersion,context.version,compatibility)!=
@@ -265,7 +269,9 @@ inline bool acquireAimRuntimeFrame(const flux::game::GameContext& context,
     next.eye={localOrigin.x+viewOffset.x,localOrigin.y+viewOffset.y,localOrigin.z+viewOffset.z};
     next.view={rawAngles[0],normalizeYaw(rawAngles[1])};next.localTeam=localTeam;
     if(!next.eye.finite()||!next.view.finite()){error="local aim state is non-finite";return false;}
-    for(std::uint32_t slot=1;slot<=kAimRuntimePlayerCap;++slot){
+    const std::uint32_t firstSlot=onlySlot?onlySlot:1;
+    const std::uint32_t lastSlot=onlySlot?onlySlot:static_cast<std::uint32_t>(kAimRuntimePlayerCap);
+    for(std::uint32_t slot=firstSlot;slot<=lastSlot;++slot){
         const auto otherController=resolve(slot);
         if(!otherController||otherController==controller)continue;
         std::uint32_t handle=0;if(!aimRead(memory,otherController,o.pawnHandle,handle))continue;
