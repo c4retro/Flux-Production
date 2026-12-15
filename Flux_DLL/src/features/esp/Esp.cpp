@@ -414,12 +414,21 @@ std::vector<DrawCommand> Esp::drawLive(std::uint32_t width,std::uint32_t height,
     const auto textEnd=std::chrono::steady_clock::now();
     const auto totalEnd=std::chrono::steady_clock::now();
 
+    const char* filterName=options.playerFilter==0?"ALL":
+                           options.playerFilter==1?"ENEMY":
+                           options.playerFilter==2?"TEAM":"INVALID";
     std::string status="ESP_SCAN_US="+std::to_string(micros(scanEnd-scanStart))+
         " ESP_PROJECT_US="+std::to_string(micros(projectEnd-projectStart))+
         " ESP_TEXT_US="+std::to_string(micros(textEnd-textStart))+
         " ESP_TOTAL_US="+std::to_string(micros(totalEnd-totalStart))+
         " ENTITIES_SCANNED="+std::to_string(entitiesScanned)+
+        " CTRL="+std::to_string(controllers)+
+        " PAWNS="+std::to_string(pawns)+
+        " ENEMIES="+std::to_string(enemies)+
+        " ORIGINS="+std::to_string(origins)+
+        " RAW="+std::to_string(rawCount)+
         " VISIBLE="+std::to_string(screenCount)+
+        " FILTER="+filterName+
         " SLOW_REFRESHES="+std::to_string(slowRefreshes)+
         " BUDGET_HIT="+std::string(budgetHit?"1":"0");
     if(active.mode==features::ControlledPawnMode::BotTakeover)status+=" MODE=BOT";

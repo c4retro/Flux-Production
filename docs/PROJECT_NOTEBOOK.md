@@ -842,3 +842,42 @@ Add anything here freely. This file is intentionally allowed to be messy while i
 - Start with the already observed Phoenix T and SAS CT models.
 - Only observed model-specific indices may be promoted into `SemanticBoneBinding`; never invent or generalize raw bone mappings across models.
 - After exact model bindings are proven, retire the diagnostic probe from the production path and continue the planned aim-runtime integration sequence.
+
+
+## 2026-12-15 — Owner semantic-index observations and normal-map ESP diagnostic follow-up
+- Owner completed the first raw semantic-index observation pass with the F6 crosshair probe.
+- Exact owner-observed model/index notes (observation evidence only; not yet promoted into semantic binding):
+  - `agents/models/tm_phoenix/tm_phoenix.vmdl`
+    - Head=7
+    - Neck=12
+    - Upper chest=34
+    - Center chest=4
+    - Pelvis=20
+    - Left upper leg=79
+    - Right upper leg=75
+  - `agents/models/ctm_sas/ctm_sas.vmdl`
+    - Head=7
+    - Neck=12
+    - Upper chest=34
+    - Center chest=3
+    - Pelvis=20
+    - Left upper leg=87
+    - Right upper leg=82
+- Owner also captured a normal-map ESP anomaly while Box was enabled:
+  - one screenshot showed ESP `ENTITIES_SCANNED=64 VISIBLE=3 BUDGET_HIT=0`;
+  - another showed `ENTITIES_SCANNED=64 VISIBLE=0 BUDGET_HIT=0` while the F6 probe remained visibly locked to a Phoenix target directly in front of the player.
+- The screenshots rule out the old 1.8 ms scan-budget early-exit as the immediate cause because `BUDGET_HIT=0`.
+- Code review found no direct F6 -> ESP mutation path. Probe enable/disable only updates probe-local atomic state/generation and does not modify ESP settings, caches, view matrix, or entity-list state.
+- Important behavioral difference under investigation:
+  - once acquired, the probe validates its exact locked pawn directly;
+  - ESP reconstructs every remote player from controller -> pawn every rendered frame.
+- This difference is especially relevant on normal/Deathmatch play where respawns and controller/pawn relationships change, while aimbotz is comparatively static.
+- Added diagnostic-only ESP status counters so the next screenshot can identify exactly where a player disappears:
+  - `CTRL` resolved non-local controller candidates;
+  - `PAWNS` valid living team-2/team-3 pawn candidates;
+  - `ENEMIES` valid pawns on the opposing team before player-filter rejection;
+  - `ORIGINS` accepted scene-node origins after player filtering;
+  - `RAW` accepted world snapshots queued for projection;
+  - `VISIBLE` snapshots that survive world-to-screen projection/clipping;
+  - `FILTER` current ALL/ENEMY/TEAM selection.
+- No ESP acquisition/projection behavior was changed in this diagnostic commit. The intent is to isolate controller/pawn/filter/origin/projection failure before another production fix is attempted.
