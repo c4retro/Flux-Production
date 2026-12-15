@@ -1,0 +1,50 @@
+name: Package exact FLUX ESP pipeline diagnostic source
+
+on:
+  push:
+    branches:
+      - package/esp-pipeline-diagnostic-source
+
+permissions:
+  contents: read
+
+env:
+  TARGET_SHA: e6782606a7c9d176dc55b09bc47c376915ac5d1c
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TARGET_SHA }}
+          fetch-depth: 1
+      - name: Verify exact checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$TARGET_SHA"
+      - name: Stage exact tracked source
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/flux-package
+          mkdir -p /tmp/flux-package/FLUX-esp-pipeline-diagnostic-source
+          git archive --format=tar "$TARGET_SHA" | tar -xf - -C /tmp/flux-package/FLUX-esp-pipeline-diagnostic-source
+          {
+            echo "repository=c4retro/Flux-Production"
+            echo "commit=$TARGET_SHA"
+            echo "configuration=source"
+          } > /tmp/flux-package/FLUX-esp-pipeline-diagnostic-source/SOURCE_PROVENANCE.txt
+          cd /tmp/flux-package
+          zip -qr "FLUX-esp-pipeline-diagnostic-e6782606a7c9d176dc55b09bc47c376915ac5d1c.zip" FLUX-esp-pipeline-diagnostic-source
+          sha256sum "FLUX-esp-pipeline-diagnostic-e6782606a7c9d176dc55b09bc47c376915ac5d1c.zip" > "FLUX-esp-pipeline-diagnostic-e6782606a7c9d176dc55b09bc47c376915ac5d1c.sha256"
+      - name: Upload exact source package
+        uses: actions/upload-artifact@v4
+        with:
+          name: FLUX-esp-pipeline-diagnostic-source-e6782606a7c9d176dc55b09bc47c376915ac5d1c
+          path: |
+            /tmp/flux-package/FLUX-esp-pipeline-diagnostic-e6782606a7c9d176dc55b09bc47c376915ac5d1c.zip
+            /tmp/flux-package/FLUX-esp-pipeline-diagnostic-e6782606a7c9d176dc55b09bc47c376915ac5d1c.sha256
+          if-no-files-found: error
+          compression-level: 0
