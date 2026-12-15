@@ -127,15 +127,17 @@ inline bool readBoundedAimModelName(
     const flux::game::ReadOnlyMemory& memory,
     std::uint64_t stringAddress,
     std::string& output) noexcept {
-    if (!flux::game::userAddress(stringAddress, 1)) return false;
+    constexpr std::size_t kMaxModelName = 384;
+    if (!flux::game::userAddress(stringAddress, kMaxModelName)) return false;
+
+    // One bounded snapshot avoids one VirtualQueryEx + ReadProcessMemory pair
+    // per character when WindowsReadOnlyMemory backs the diagnostic path.
+    std::array<std::byte,kMaxModelName> raw{};
+    if (!memory.read(stringAddress,raw)) return false;
+
     std::string next;
     next.reserve(128);
-    constexpr std::size_t kMaxModelName = 384;
-    for (std::size_t i = 0; i < kMaxModelName; ++i) {
-        std::uint64_t address = 0;
-        if (!flux::game::checkedAdd(stringAddress, i, address)) return false;
-        std::byte byte{};
-        if (!memory.read(address, std::span<std::byte>(&byte, 1))) return false;
+    for (const auto byte : raw) {
         const unsigned char ch = static_cast<unsigned char>(byte);
         if (ch == 0) {
             if (next.empty() || next.find(".vmdl") == std::string::npos) return false;

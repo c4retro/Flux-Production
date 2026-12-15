@@ -710,3 +710,12 @@ Add anything here freely. This file is intentionally allowed to be messy while i
 - Fix: core player discovery now always visits the bounded 64 player slots; the 1.8 ms budget only suppresses optional slow name/weapon refresh work after it is exceeded.
 - Fix: intersecting player boxes are clipped to the viewport instead of being discarded solely for partial visibility or close-up height.
 - Added portable viewport-clipping regression coverage. No menu, probe, Bunny Hop, Skittles, No Flash, or No Smoke behavior changed.
+
+
+## 2026-12-15 — Probe v2 refresh-spike follow-up
+- Owner runtime logs from the exact d4daca2 probe-v2 test confirmed clean build/profile matching and normal recovery when F6 was disabled.
+- Performance evidence showed probe-on refresh spikes despite low average cost: repeated 18–30 ms maxima plus larger outliers, while probe-off returned to the normal ~80–90 us FLUX frame cost.
+- Root cause review found readBoundedAimModelName performing one process-memory read per character. WindowsReadOnlyMemory validates every read with VirtualQueryEx before ReadProcessMemory, multiplying kernel transitions for every periodic probe refresh.
+- Fix: model names are now captured with one bounded 384-byte snapshot and parsed locally.
+- Fix: AimBoneSemanticProbe caches the validated model identity for the lifetime of a locked pawn and does not reread it every 400 ms.
+- Added regression coverage requiring one model-name memory read for a valid bounded string.

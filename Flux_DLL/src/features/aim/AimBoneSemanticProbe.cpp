@@ -302,12 +302,9 @@ bool AimBoneSemanticProbe::refreshWorldSnapshot(
     }
 
     std::uint64_t modelState = 0;
-    std::uint64_t modelString = 0;
     std::uint64_t boneArrayAddress = 0;
     std::uint64_t boneArray = 0;
     if (!game::checkedAdd(target.scene,offsets_.modelState,modelState) ||
-        !aimRead(memory,modelState,offsets_.modelName,modelString) ||
-        !aimPointerOkay(memory,modelString) ||
         !game::checkedAdd(modelState,offsets_.boneArray,boneArrayAddress) ||
         !memory.read(
             boneArrayAddress,
@@ -318,13 +315,20 @@ bool AimBoneSemanticProbe::refreshWorldSnapshot(
         return false;
     }
 
-    std::string modelName;
-    if (!readBoundedAimModelName(memory,modelString,modelName)) {
-        pointCount_ = 0;
-        status_ = "AIM BONE PROBE / model name rejected";
-        return false;
+    // Model identity is immutable for the duration of this target lock. Read
+    // and validate it once when the pawn is acquired instead of every 400 ms.
+    if (lockedModelName_.empty()) {
+        std::uint64_t modelString = 0;
+        std::string modelName;
+        if (!aimRead(memory,modelState,offsets_.modelName,modelString) ||
+            !aimPointerOkay(memory,modelString) ||
+            !readBoundedAimModelName(memory,modelString,modelName)) {
+            pointCount_ = 0;
+            status_ = "AIM BONE PROBE / model name rejected";
+            return false;
+        }
+        lockedModelName_ = std::move(modelName);
     }
-    lockedModelName_ = modelName;
 
     if (offsets_.boneStride == 0 ||
         offsets_.boneStride > 256 ||

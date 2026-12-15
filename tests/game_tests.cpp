@@ -34,9 +34,9 @@ Json fixture(){
 }
 OffsetProfile parse(const Json& value){OffsetProfile p;std::string error;require(parseOffsets(value.dump(),p,error),error.c_str());return p;}
 struct Buffer final:ReadOnlyMemory{
-    std::uint64_t base=0x100000;std::vector<std::byte> bytes=std::vector<std::byte>(8192);bool accessible=true;
+    std::uint64_t base=0x100000;std::vector<std::byte> bytes=std::vector<std::byte>(8192);bool accessible=true;mutable std::size_t reads=0;
     bool readable(std::uint64_t address,std::size_t count)const noexcept override{return accessible&&address>=base&&address-base<=bytes.size()&&count<=bytes.size()-(address-base);}
-    bool read(std::uint64_t address,std::span<std::byte> output)const noexcept override{if(!readable(address,output.size()))return false;std::memcpy(output.data(),bytes.data()+static_cast<std::size_t>(address-base),output.size());return true;}
+    bool read(std::uint64_t address,std::span<std::byte> output)const noexcept override{++reads;if(!readable(address,output.size()))return false;std::memcpy(output.data(),bytes.data()+static_cast<std::size_t>(address-base),output.size());return true;}
     void integer(std::size_t offset,std::int32_t value){std::memcpy(bytes.data()+offset,&value,sizeof(value));}
     template<class T> void put(std::size_t offset,const T& value){std::memcpy(bytes.data()+offset,&value,sizeof(value));}
 };
@@ -223,8 +223,11 @@ std::pair<int,int> runGameTests(){
         const std::string valid="characters/models/player/test_player.vmdl";
         std::memcpy(memory.bytes.data()+0x500,valid.c_str(),valid.size()+1);
         std::string output="old";
+        memory.reads=0;
         require(readBoundedAimModelName(memory,memory.base+0x500,output)&&output==valid,
             "valid bounded model name rejected");
+        require(memory.reads==1,
+            "bounded model name reader regressed to multiple process reads");
 
         std::fill(memory.bytes.begin()+0x600,memory.bytes.begin()+0x600+384,std::byte{'a'});
         const auto before=output;
