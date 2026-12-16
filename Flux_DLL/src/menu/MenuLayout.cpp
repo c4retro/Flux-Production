@@ -93,11 +93,16 @@ std::vector<DrawCommand> buildMenuLayout(const MenuModel& menu,const Settings& s
         }
 
         const float textY=top+2.0f;
-        txt(x+24+static_cast<float>(row.indent)*24,textY,std::string(row.label),kWhite);
-        auto value=formatValue(row,settings);
+        const Color rowColor=
+            row.selectable() && !menu.canSelect(i,settings) ? kDisabledText : kWhite;
+        txt(x+24+static_cast<float>(row.indent)*24,textY,std::string(row.label),rowColor);
+        auto value=
+            row.capability==RowCapability::AimPlayers && menu.aimPlayersRuntimeLocked()
+                ? std::string("ENEMY")
+                : formatValue(row,settings);
         if(!value.empty()) {
             const float valueRight=x+w-24;
-            txt(valueRight-static_cast<float>(value.size())*kGlyphWidth,textY,value,kWhite);
+            txt(valueRight-static_cast<float>(value.size())*kGlyphWidth,textY,value,rowColor);
         }
         if(row.kind==RowKind::Save) {
             const Color dot=savedProfile?kSavedDot:kUnsavedDot;
