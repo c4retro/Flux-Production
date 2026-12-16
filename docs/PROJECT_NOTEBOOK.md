@@ -1380,3 +1380,27 @@ Add anything here freely. This file is intentionally allowed to be messy while i
 - Current unresolved blocker remains a separately proven teammate LOS mechanism.
 - Failed acquisition remains backed off to 24 ms; locked tracking remains 8 ms.
 
+## 2026-12-16 — Casual TEAM direct LOS probe v1
+- Casual TEAM selector is confirmed to reach the aimbot, but teammates still fail
+  the existing enemy-proven spotted-state visibility gate and therefore never lock.
+- Spotted-state is not being modified again.
+- Matching Dumper branch:
+  `feature/aim-team-los-profile-v1`.
+- Matching Dumper exact commit:
+  `7e2da17791da214e7abe645542a0a20a1fa5d1a2`.
+- Strict profile expanded 84 -> 87 entries with only:
+  - `Research.TraceShape`;
+  - `Research.InitTraceEntitiesOnly`;
+  - `Research.pGameTraceManager`.
+- Dumper exporter, Windows Release x64 and package all PASS.
+- FLUX branch:
+  `feature/aim-team-los-probe-v1`.
+- Added read-only F9 teammate LOS probe.
+- F9 locks one same-team player near the crosshair and traces local eye -> teammate
+  center while preserving the exact target through occlusion.
+- Probe is diagnostic-only and does not feed AimAssist.
+- Existing F7 enemy visibility and F8 game-mode probe remain untouched.
+- Production TEAM targeting remains blocked until owner proves visible `LOS=1`
+  and wall-occluded `LOS=0`.
+- Detailed procedure: `docs/AIM_TEAM_LOS_PROBE_V1.md`.
+
