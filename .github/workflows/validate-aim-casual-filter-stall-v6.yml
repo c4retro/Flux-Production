@@ -1,0 +1,62 @@
+name: Validate Aim Casual Filter Stall v6
+
+on:
+  push:
+    branches:
+      - fix/aim-casual-filter-stall-v6
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source-integrity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tests/audit_projects.py
+      - run: python3 tests/audit_repository_hygiene.py
+      - run: python3 tools/check_ui_lock.py
+
+  portable-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tests/run_portable.py release
+
+  windows-release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: microsoft/setup-msbuild@v2
+      - name: Build FLUX Aim Casual Filter Stall v6 Release x64
+        shell: pwsh
+        run: msbuild FLUX.sln /m /p:Configuration=Release /p:Platform=x64
+
+  package:
+    runs-on: ubuntu-latest
+    needs: [source-integrity, portable-core, windows-release]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Package exact passing source
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/flux-casual-stall-v6
+          mkdir -p /tmp/flux-casual-stall-v6/FLUX-aim-casual-filter-stall-v6-source
+          git archive --format=tar HEAD | tar -xf - -C /tmp/flux-casual-stall-v6/FLUX-aim-casual-filter-stall-v6-source
+          {
+            echo "repository=c4retro/Flux-Production"
+            echo "commit=${GITHUB_SHA}"
+            echo "branch=fix/aim-casual-filter-stall-v6"
+          } > /tmp/flux-casual-stall-v6/FLUX-aim-casual-filter-stall-v6-source/SOURCE_PROVENANCE.txt
+          cd /tmp/flux-casual-stall-v6
+          zip -qr "FLUX-aim-casual-filter-stall-v6-${GITHUB_SHA}.zip" FLUX-aim-casual-filter-stall-v6-source
+          sha256sum "FLUX-aim-casual-filter-stall-v6-${GITHUB_SHA}.zip" > "FLUX-aim-casual-filter-stall-v6-${GITHUB_SHA}.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FLUX-aim-casual-filter-stall-v6-${{ github.sha }}
+          path: |
+            /tmp/flux-casual-stall-v6/FLUX-aim-casual-filter-stall-v6-${{ github.sha }}.zip
+            /tmp/flux-casual-stall-v6/FLUX-aim-casual-filter-stall-v6-${{ github.sha }}.sha256
+          compression-level: 0
