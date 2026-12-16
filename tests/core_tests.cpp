@@ -1782,7 +1782,7 @@ int main() {
         require(!smoothAimStep({}, {}, 0.5f, next),
             "invalid smoothing accepted");
     });
-    test("aim_recoil_sample_prefers_live_camera_then_fallbacks", [] {
+    test("aim_recoil_sample_prefers_aimpunch_and_ignores_camera_for_steering", [] {
         using namespace flux::features::aim;
         float pitch=99.0f,yaw=99.0f;
         AimRecoilSampleSource source=AimRecoilSampleSource::None;
@@ -1792,26 +1792,27 @@ int main() {
                     3.0f,4.0f,
                     5.0f,6.0f,
                     pitch,yaw,source) &&
-                source==AimRecoilSampleSource::CameraViewPunch &&
-                std::abs(pitch-1.0f)<0.001f &&
-                std::abs(yaw+2.0f)<0.001f,
-            "camera view punch was not preferred");
+                source==AimRecoilSampleSource::UnpredictableBaseAngle &&
+                std::abs(pitch-3.0f)<0.001f &&
+                std::abs(yaw-4.0f)<0.001f,
+            "AimPunch service was not preferred over camera view punch");
 
         require(selectAimRecoilSample(
-                    0.0f,0.0f,
-                    3.0f,4.0f,
-                    5.0f,6.0f,
-                    pitch,yaw,source) &&
-                source==AimRecoilSampleSource::UnpredictableBaseAngle,
-            "unpredictable punch fallback was not selected");
-
-        require(selectAimRecoilSample(
-                    0.0f,0.0f,
+                    9.0f,-9.0f,
                     0.0f,0.0f,
                     5.0f,6.0f,
                     pitch,yaw,source) &&
                 source==AimRecoilSampleSource::PredictableBaseAngle,
-            "predictable punch fallback was not selected");
+            "predictable AimPunch fallback was not selected");
+
+        require(selectAimRecoilSample(
+                    2.0f,-3.0f,
+                    0.0f,0.0f,
+                    0.0f,0.0f,
+                    pitch,yaw,source) &&
+                source==AimRecoilSampleSource::None &&
+                pitch==0.0f && yaw==0.0f,
+            "camera-only punch was incorrectly used for direct steering");
 
         require(selectAimRecoilSample(
                     0.0f,0.0f,
@@ -1834,13 +1835,19 @@ int main() {
         require(compensateAimRecoil(
                     {10.0f,20.0f},1.0f,-2.0f,compensated),
             "valid recoil sample rejected");
-        require(std::abs(compensated.pitch-8.0f)<0.001f &&
-                std::abs(compensated.yaw-24.0f)<0.001f,
-            "2x recoil compensation changed");
+        require(std::abs(compensated.pitch-7.75f)<0.001f &&
+                std::abs(compensated.yaw-24.5f)<0.001f,
+            "2.25x recoil compensation changed");
         require(compensateAimRecoil(
                     {0.0f,179.0f},0.0f,-2.0f,compensated) &&
                 std::abs(compensated.yaw+177.0f)<0.001f,
             "recoil yaw wrap changed");
+        require(compensateAimRecoil(
+                    {10.0f,20.0f},-2.0f,0.0f,compensated) &&
+                compensated.pitch < 10.0f,
+            "negative punch sign dragged compensation below Head pitch");
+        require(compensated.pitch <= 10.0f,
+            "recoil compensation violated Head pitch floor");
         const auto before=compensated;
         require(!compensateAimRecoil(
                     {10.0f,20.0f},100.0f,0.0f,compensated),
