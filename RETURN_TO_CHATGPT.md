@@ -4,18 +4,19 @@ Read first:
 
 1. `docs/PROJECT_STATE.json`
 2. `docs/OPERATING_PROTOCOL.md`
-3. `docs/HANDOFF_2026-12-16_AIM_MODE_TEAM_SELECT.md`
-4. `docs/AIM_TEAM_SELECT_POLICY_V7.md`
-5. `docs/HANDOFF_2026-12-13_ROCK_SOLID.md`
-6. `docs/PROJECT_NOTEBOOK.md`
+3. `docs/HANDOFF_2026-12-16_FULL_PROJECT_STATE.md`
+4. `docs/RECOIL_SAFE_CAP_LOCK_V4.md`
+5. `docs/HANDOFF_2026-12-16_AIM_MODE_TEAM_SELECT.md`
+6. `docs/HANDOFF_2026-12-13_ROCK_SOLID.md`
+7. `docs/PROJECT_NOTEBOOK.md`
 
-Do not begin by choosing the newest-looking feature branch or by treating candidate discovery as runtime validation.
+Do not begin by choosing the newest-looking feature branch or by treating CI/build success as runtime validation.
 
 Authoritative repository:
 
 `c4retro/Flux-Production`
 
-Authoritative current branch:
+Authoritative production branch remains:
 
 `main`
 
@@ -23,72 +24,55 @@ Frozen owner-tested runtime checkpoint:
 
 `checkpoint/2026-12-13-skittles-tuned-tested`
 
-Exact owner-tested runtime source commit:
+Exact frozen owner-tested source:
 
 `8e2262bd745d9e2c66c221a5d5aad57d20cad8d8`
 
-Current handoff:
+Current research candidate:
 
-`docs/HANDOFF_2026-12-13_ROCK_SOLID.md`
+`fix/recoil-safe-cap-lock-v4@909f66c49e0f8b4a6282dd1a7105529901b5b6e3`
 
-Current production solution contains exactly:
+Current research status:
 
-- `Flux_DLL`
-- `Injector`
+- CI/build clean;
+- 145/145 portable PASS;
+- 37/37 game regressions PASS;
+- Windows Release x64 PASS;
+- **owner runtime rejected for aim quality**.
 
-Current working owner-tested features:
+Latest owner-reported aim defects:
 
-- ESP
-- Bunny Hop
-- Skittles
+- intermittent failure to snap on the first shot;
+- intermittent chest bias despite Head semantic target;
+- inconsistent firing/locking behavior;
+- timing, spread, recoil and lock behavior require a measured deep dive before further tuning.
 
-Current tested generated profile:
+No Spread status:
 
-- source build `14201`
-- Steam build `27215354`
+- v1 runtime path froze the game;
+- production path is fail-closed/non-interactive;
+- do not re-enable blindly.
 
-Offset generation belongs only to:
+Casual TEAM targeting status:
 
-`c4retro/Cs2Dumper`
+- parked;
+- teammate spotted-state LOS disproven;
+- F9 direct trace/InitTrace work remains experimental and is not part of the current v4 aim candidate.
 
-Do not use old feature/package/test branches as source-download shortcuts. Do not restore retired source trees, historical offset snapshots, embedded dumpers, or hidden offset fallbacks.
+Known-good aim anchor:
 
-Preserve the private offline/LAN scope, generated-profile architecture, exact-build/module-fingerprint validation, and the UI/source integrity guards.
+`feature/aim-head-v1@1c318d9175100d3059c579ce172f721cffc9824b`
 
-## Optional recovery capsule
+Owner proved that exact build/model/Head path could snap directly to Head with MMB.
 
-If a saved recovery capsule is available, read `docs/RECOVERY_CAPSULE.md` and inspect its `FLUX_RECOVERY_MANIFEST.json` for SHA-256 file identity. A capsule is optional evidence only and is never required to build or run FLUX.
+Current protected profile architecture remains external through `c4retro/Cs2Dumper`.
 
+Important profile nuance:
 
-## Current aim-mode research candidate
+- tracked root `offsets.json` is the older stable 70-entry baseline;
+- current aim-mode testing used the separately generated 84-entry strict profile;
+- do not infer current aim runtime capability from the tracked root file alone.
 
-Current candidate branch:
+Preserve the private offline/LAN scope, generated-profile architecture, exact-build/module-fingerprint validation, and UI/source integrity guards.
 
-`feature/aim-team-select-policy-v7`
-
-Exact candidate commit:
-
-`9a204f510edf0ec2d53c9daaa8946ed658d0184a`
-
-Matching Dumper profile:
-
-- `c4retro/Cs2Dumper@d2267a22b6fa5bde3f625f8eae80a9bf74f4e638`
-- 84 strict runtime entries.
-
-Current owner-approved Aimbot mode behavior:
-
-- Casual: `Team Select = ENEMY / TEAM`;
-- Deathmatch: `Team Select` greyed with no displayed value; runtime uses automatic ALL-player FFA semantics.
-
-Important unresolved item:
-
-- Casual TEAM targeting still requires a separately proven teammate LOS mechanism.
-- The spotted-state path is proven unusable for teammate LOS in Casual.
-- Do not disable visibility checks to make TEAM appear functional.
-
-Performance hotfix inherited by the current candidate:
-
-- locked tracking: 8 ms;
-- failed acquisition: 24 ms.
-
-Read `docs/HANDOFF_2026-12-16_AIM_MODE_TEAM_SELECT.md` before changing this workstream.
+The next aim work must begin with instrumentation of first-shot timing, sample age, shot transition, recoil source timing, final applied angle, spread/inaccuracy state, and lock transitions. Do not start by changing another recoil multiplier or scheduler delay.
