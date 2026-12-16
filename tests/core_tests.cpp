@@ -13,6 +13,7 @@
 #include "Flux_DLL/src/features/esp/SemanticModelCapture.h"
 #include "Flux_DLL/src/features/esp/SemanticProof.h"
 #include "Flux_DLL/src/features/aim/AimSemanticProofBinding.h"
+#include "Flux_DLL/src/features/aim/AimRecoil.h"
 #include "Flux_DLL/src/features/aim/AimMath.h"
 #include "Flux_DLL/src/features/aim/AimRuntimeAcquisition.h"
 #include "Flux_DLL/src/features/aim/AimTargeting.h"
@@ -200,6 +201,10 @@ int main() {
             "production Aimbot master switch is not selectable");
         require(menu.canSelect(indexOf("Aim Key"),settings),
             "production Aim Key control is not selectable");
+        require(menu.canSelect(indexOf("No Spread"),settings),
+            "production No Spread control is not selectable");
+        require(menu.canSelect(indexOf("No Recoil"),settings),
+            "production No Recoil control is not selectable");
         require(menu.canSelect(indexOf("FOV"),settings),
             "production FOV control is not selectable");
         require(menu.canSelect(indexOf("Team Select"),settings),
@@ -215,7 +220,7 @@ int main() {
         require(normalizeAimFov(0)==1 && normalizeAimFov(5)==5 &&
                 normalizeAimFov(25)==25 && normalizeAimFov(180)==25,
             "production FOV normalization changed");
-        for(auto label:{"Bone","Auto Fire","Triggerbot","No Spread","No Recoil","Smoothing"})
+        for(auto label:{"Bone","Auto Fire","Triggerbot","Smoothing"})
             require(!menu.canSelect(indexOf(label),settings),
                 "unfinished Aimbot control became selectable");
 
@@ -229,19 +234,23 @@ int main() {
         require(menu.handle(Key::Right,settings)==MenuAction::Changed && settings.aimEnabled,
             "Aimbot master switch did not turn back ON");
         const auto layout=buildMenuLayout(menu,settings,false);
-        bool sawAimbot=false,sawAimKey=false,sawFov=false,sawAimPlayers=false;
+        bool sawAimbot=false,sawAimKey=false,sawNoSpread=false,sawNoRecoil=false,
+             sawFov=false,sawAimPlayers=false;
         for(const auto& command:layout){
             if(command.kind!=DrawCommand::Kind::Text)continue;
             sawAimbot|=command.text=="Aimbot";
             sawAimKey|=command.text=="Aim Key";
+            sawNoSpread|=command.text=="No Spread";
+            sawNoRecoil|=command.text=="No Recoil";
             sawFov|=command.text=="FOV";
             sawAimPlayers|=command.text=="Team Select";
-            for(auto hidden:{"Bone","Fire Key","Auto Fire","Triggerbot","No Spread","No Recoil","Smoothing"})
+            for(auto hidden:{"Bone","Fire Key","Auto Fire","Triggerbot","Smoothing"})
                 require(command.text!=hidden,
                     "unfinished Aimbot control rendered in production");
         }
-        require(sawAimbot&&sawAimKey&&sawFov&&sawAimPlayers,
-            "production Aimbot master/Aim Key/FOV/Aim Players control missing");
+        require(sawAimbot&&sawAimKey&&sawNoSpread&&sawNoRecoil&&
+                sawFov&&sawAimPlayers,
+            "production Aim master/key/spread/recoil/FOV/players control missing");
     });
     test("owner_proven_game_mode_policy_is_three_state", [] {
         using namespace flux::features::aim;
@@ -1772,6 +1781,32 @@ int main() {
             "smoothed wrapped yaw changed");
         require(!smoothAimStep({}, {}, 0.5f, next),
             "invalid smoothing accepted");
+    });
+    test("aim_recoil_compensation_is_bounded_and_wrap_safe", [] {
+        using namespace flux::features::aim;
+        Angles compensated{};
+        require(compensateAimRecoil(
+                    {10.0f,20.0f},1.0f,-2.0f,compensated),
+            "valid recoil sample rejected");
+        require(std::abs(compensated.pitch-8.0f)<0.001f &&
+                std::abs(compensated.yaw-24.0f)<0.001f,
+            "2x recoil compensation changed");
+        require(compensateAimRecoil(
+                    {0.0f,179.0f},0.0f,-2.0f,compensated) &&
+                std::abs(compensated.yaw+177.0f)<0.001f,
+            "recoil yaw wrap changed");
+        const auto before=compensated;
+        require(!compensateAimRecoil(
+                    {10.0f,20.0f},100.0f,0.0f,compensated),
+            "implausible recoil sample accepted");
+        require(compensated.pitch==before.pitch &&
+                compensated.yaw==before.yaw,
+            "failed recoil compensation partially committed output");
+        require(!compensateAimRecoil(
+                    {10.0f,20.0f},
+                    (std::numeric_limits<float>::infinity)(),
+                    0.0f,compensated),
+            "non-finite recoil sample accepted");
     });
     test("aim_candidate_scoring_honors_fov_and_is_atomic", [] {
         using namespace flux::features::aim;
