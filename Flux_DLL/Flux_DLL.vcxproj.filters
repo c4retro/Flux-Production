@@ -35,6 +35,9 @@
     <ClCompile Include="src\features\aim\AimGameModeProbe.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="src\features\aim\AimTeamLosProbe.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="src\core\FluxApi.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -78,6 +81,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="src\features\aim\AimGameModeProbe.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="src\features\aim\AimTeamLosProbe.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="src\features\aim\AimGameModePolicy.h">
