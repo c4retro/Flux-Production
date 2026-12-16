@@ -23,6 +23,7 @@ struct TargetSelectionPolicy {
     bool enemyOnly = true;
     bool visibilityCheck = true;
     bool teamOnly = false;
+    CandidateRanking ranking = CandidateRanking::AngleFirst;
 };
 
 struct TargetSelection {
@@ -103,7 +104,7 @@ inline bool selectBestTarget(Vec3 origin,
                 score))
             continue;
 
-        if (!found || betterCandidate(score, best.score)) {
+        if (!found || betterCandidate(score, best.score, policy.ranking)) {
             best.stableId = candidate.stableId;
             best.bone = policy.bone;
             best.position = position;
