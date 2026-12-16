@@ -227,22 +227,23 @@ int main() {
             "owner-proven Casual NOOP RTTI was not classified team mode");
         require(classifyAimGameModeRtti(".?AVCCSGameModeRules_ArmsRace@@")==AimGameModePolicy::Unknown,
             "unproven mode was classified instead of remaining unknown");
-        require(aimPlayersSelectorLocked(AimGameModePolicy::Team),
-            "proven team mode did not lock Aim Players selector");
+        require(!aimPlayersSelectorLocked(AimGameModePolicy::Team),
+            "proven team mode incorrectly locked Aim Players selector");
         require(aimPlayersSelectorLocked(AimGameModePolicy::FreeForAll),
             "proven FFA did not lock Aim Players selector");
         require(!aimPlayersSelectorLocked(AimGameModePolicy::Unknown),
-            "unknown mode incorrectly locked Aim Players selector");
-        require(effectiveAimPlayers(AimGameModePolicy::Team,1)==0,
-            "proven team mode did not force enemy-team targeting");
+            "unDeathmatch incorrectly locked Aim Players selector");
+        require(effectiveAimPlayers(AimGameModePolicy::Team,0)==0 &&
+                effectiveAimPlayers(AimGameModePolicy::Team,1)==1,
+            "proven team mode did not preserve selectable ENEMY/ALL policy");
         require(effectiveAimPlayers(AimGameModePolicy::FreeForAll,0)==1 &&
                 effectiveAimPlayers(AimGameModePolicy::FreeForAll,1)==1,
             "proven FFA did not treat all non-local players as hostile");
         require(effectiveAimPlayers(AimGameModePolicy::Unknown,1)==1 &&
                 effectiveAimPlayers(AimGameModePolicy::Unknown,0)==0,
-            "unknown mode did not preserve user selection");
+            "unDeathmatch did not preserve user selection");
     });
-    test("known_mode_lock_disables_selector_without_destroying_preference", [] {
+    test("deathmatch_lock_disables_selector_without_destroying_preference", [] {
         MenuModel menu(MenuCapabilities::production());
         Settings settings;
         settings.aimPlayers=1;
@@ -250,9 +251,9 @@ int main() {
         select(menu,settings,8);
         menu.setAimPlayersRuntimeLocked(true);
         require(!menu.canSelect(8,settings),
-            "Aim Players remained selectable while known-mode lock was active");
+            "Aim Players remained selectable while Deathmatch lock was active");
         require(menu.handle(Key::Right,settings)==MenuAction::None && settings.aimPlayers==1,
-            "known-mode lock modified persisted Aim Players preference");
+            "Deathmatch lock modified persisted Aim Players preference");
         const auto layout=buildMenuLayout(menu,settings,false);
         bool disabledLabel=false,disabledEnemy=false;
         for(const auto& command:layout) {
@@ -261,12 +262,12 @@ int main() {
             if(command.text=="ENEMY" && command.color==kDisabledText) disabledEnemy=true;
         }
         require(disabledLabel && disabledEnemy,
-            "known-mode lock did not render disabled ENEMY selector state");
+            "Deathmatch lock did not render disabled ENEMY selector state");
         require(settings.aimPlayers==1,
-            "rendering known-mode ENEMY destroyed persisted ALL preference");
+            "rendering Deathmatch ENEMY destroyed persisted ALL preference");
         menu.setAimPlayersRuntimeLocked(false);
         require(menu.canSelect(8,settings) && formatValue(menuRows()[8],settings)=="ALL",
-            "leaving known mode did not restore persisted Aim Players preference");
+            "leaving Deathmatch did not restore persisted Aim Players preference");
     });
     test("production_esp_visual_capabilities_enable_only_implemented_layers", [] {
         MenuModel menu(MenuCapabilities::espVisuals()); Settings settings;
