@@ -7,7 +7,8 @@ namespace flux {
 // explicitly gated candidates. Unimplemented feature fields remain
 // menu/persistence placeholders until their runtime capability ships.
 struct Settings {
-    bool aimbot = false; // Legacy profile key; Aimbot is now a heading, not an interactive toggle.
+    bool aimbot = false; // Legacy profile key retained for compatibility.
+    bool aimEnabled = true; // Live production AimAssist master switch; default ON.
     bool autoAim = false; // Retained to read pre-0.2.15 profiles.
     int fireKey = 0; // Legacy/future Auto Fire key setting; not the live Aim Key.
     int aimKey = 0; // 0=LMB (default), 1=MMB, 2=CTRL.
