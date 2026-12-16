@@ -31,7 +31,8 @@ const std::array<MenuRow, 34>& menuRows() {
         {"Weapon", RowKind::Boolean, &Settings::weapon, nullptr, 0, 0, 1, RowCapability::Weapon},
         // The seventh value is visual indentation, not a numeric adjustment step.
         {"Range", RowKind::Numeric, nullptr, &Settings::espRange, 0, 5000, 1, RowCapability::Glow},
-        {"Players", RowKind::Numeric, nullptr, &Settings::espPlayers, 0, 2, 1, RowCapability::Box},
+        {"Players", RowKind::Numeric, nullptr, &Settings::espPlayers,
+         kMinEspPlayers, kMaxEspPlayers, 1, RowCapability::Box},
         {"", RowKind::Separator},
         {"Tools", RowKind::Heading, nullptr, nullptr, 0, 0, 0, RowCapability::Tools},
         {"Radar", RowKind::Boolean, &Settings::radar, nullptr, 0, 0, 1, RowCapability::Radar},
@@ -53,8 +54,8 @@ std::string formatValue(const MenuRow& row, const Settings& settings) {
     if (row.boolean) return settings.*(row.boolean) ? "1" : "0";
     if (!row.integer) return {};
     if (row.integer == &Settings::aimPlayers) {
-        static constexpr std::array<std::string_view, 2> names{
-            "ENEMY", "ALL"
+        static constexpr std::array<std::string_view, 3> names{
+            "ENEMY", "ALL", "TEAM"
         };
         const auto index = static_cast<std::size_t>(
             std::clamp(settings.aimPlayers, kMinAimPlayers, kMaxAimPlayers));
@@ -131,6 +132,8 @@ bool MenuModel::canSelect(std::size_t rowIndex, const Settings& settings) const 
     const auto& row=menuRows()[rowIndex];
     if (row.capability==RowCapability::AimPlayers && aimPlayersRuntimeLocked_)
         return false;
+    if (row.integer==&Settings::espPlayers && espPlayersRuntimeLocked_)
+        return false;
     return row.selectable() && enabled(rowIndex, settings);
 }
 
@@ -183,8 +186,18 @@ MenuAction MenuModel::handle(Key key, Settings& settings) {
         // Smoothing, Range) remain clamped to their documented limits.
         const bool circularChoice = row.integer == &Settings::accentColor
             || row.integer == &Settings::fireKey
-            || row.integer == &Settings::boneTarget
-            || row.integer == &Settings::aimPlayers;
+            || row.integer == &Settings::boneTarget;
+        // Aim Players keeps historical persisted values
+        // (0=ENEMY, 1=ALL, 2=TEAM) while cycling ALL -> TEAM -> ENEMY -> ALL.
+        if (row.integer == &Settings::aimPlayers) {
+            static constexpr std::array<int, 3> right{{1, 2, 0}};
+            static constexpr std::array<int, 3> left{{2, 0, 1}};
+            const auto& direction = key == Key::Right ? right : left;
+            const int nextPlayer=direction[static_cast<std::size_t>(bounded)];
+            if (nextPlayer == value) return MenuAction::None;
+            value=nextPlayer;
+            return MenuAction::Changed;
+        }
         // Players cycles in display order ALL -> TEAM -> ENEMY -> ALL while
         // keeping legacy persisted values (0=ALL, 1=ENEMY, 2=TEAM) stable.
         if (row.integer == &Settings::espPlayers) {
