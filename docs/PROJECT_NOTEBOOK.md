@@ -1404,3 +1404,17 @@ Add anything here freely. This file is intentionally allowed to be messy while i
   and wall-occluded `LOS=0`.
 - Detailed procedure: `docs/AIM_TEAM_LOS_PROBE_V1.md`.
 
+
+
+## 2026-12-16 — Teammate LOS trace ABI correction v3
+- Branch: `fix/aim-team-los-trace-abi-v3`, based on owner-verified F9 display checkpoint `e24ecd82e4c1457aaa6680ab4cdb19a3bc342019`.
+- First runtime screenshots proved F9 status rendering with the menu open and closed, but initialization rejected with `TEAM LOS / strict trace dependencies unavailable`.
+- Constructor-flow review narrows that rejection to a profile that already contains normal aim-runtime inputs but lacks one or more of the three LOS entries. This is consistent with the earlier 84-entry mode profile; the new LOS profile is 87 entries.
+- Repository-tracked root `offsets.json` remains the older 70-entry recovery profile. For LOS testing, run `c4retro/Cs2Dumper@7e2da17791da214e7abe645542a0a20a1fa5d1a2`, then copy `output\flux\offsets.json` to the FLUX repository root before building so the normal post-build copy propagates the exact 87-entry profile.
+- ABI review found two issues in the first probe implementation before a live trace was ever proven:
+  - the trace-filter initializer was treated as returning a filter pointer instead of mutating the caller-owned filter;
+  - the trace-result scratch buffer was smaller than observed current `CGameTrace` layouts.
+- v3 corrects the initializer to a void caller-owned-buffer ABI, passes that same buffer to `TraceShape`, uses the observed `0x1C3003` diagnostic trace mask with initializer parameters 4/7, expands scratch buffers, validates generated trace function addresses are executable, and keeps SEH around the call.
+- F9 now also reports `SOLID=0/1` and, on profile rejection, the loaded profile entry count plus exact missing dependency names.
+- Production AimAssist, enemy visibility, Team Select policy, F6/F7/F8 diagnostics, and view-angle behavior are unchanged.
+- Promotion remains blocked until owner runtime proof shows the same Casual teammate produces stable `LOS=1` while visible and `LOS=0` behind a solid wall without crash/stall.
