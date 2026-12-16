@@ -1354,3 +1354,29 @@ Add anything here freely. This file is intentionally allowed to be messy while i
 - Stall hotfix remains 24 ms failed acquisition / 8 ms locked tracking.
 - Detailed policy: `docs/AIM_TEAM_SELECT_POLICY_V7.md`.
 
+## 2026-12-16 — Aim mode / Team Select documentation consolidation
+- Added comprehensive current handoff:
+  `docs/HANDOFF_2026-12-16_AIM_MODE_TEAM_SELECT.md`.
+- Updated recovery flow so this handoff and `docs/AIM_TEAM_SELECT_POLICY_V7.md`
+  are read before the older Dec. 13 handoff.
+- Updated `docs/PROJECT_STATE.json` from the stale 80-entry bone-probe stage to the
+  current 84-entry mode-profile / Team Select v7 candidate.
+- Current exact FLUX candidate:
+  `9a204f510edf0ec2d53c9daaa8946ed658d0184a`.
+- Current exact source ZIP SHA-256:
+  `e6feb7d401398bc86f8bd224f2d09bc2d93ae0d57a64e090922c07ccda5f849c`.
+- Matching Dumper:
+  `d2267a22b6fa5bde3f625f8eae80a9bf74f4e638`, 84 entries.
+- Final current Aimbot menu policy:
+  - Casual: ENEMY / TEAM only;
+  - Deathmatch: Team Select greyed, no displayed value, automatic ALL-player runtime semantics.
+- Current ESP policy remains inherited from v5:
+  - DM Players locked ALL;
+  - Casual ALL / TEAM / ENEMY selectable.
+- v5 is explicitly marked historical for Aimbot but still current for ESP.
+- Owner-proven teammate visibility failure is preserved:
+  visible and occluded teammate both reported
+  `T=4 L=1 SPOTTED=0 MASK=00000000:00000000 BIT[L]=0 BIT[L-1]=0`.
+- Current unresolved blocker remains a separately proven teammate LOS mechanism.
+- Failed acquisition remains backed off to 24 ms; locked tracking remains 8 ms.
+
