@@ -20,26 +20,31 @@
     "immutable": true
   },
   "active_research_candidate": {
-    "branch": "feature/aim-bone-semantic-probe-v1",
-    "head_policy": "Diagnostic branch only. Use the optimized CI checkpoint for owner runtime validation; raw observed indices never auto-promote.",
+    "branch": "feature/aim-team-select-policy-v7",
+    "commit": "9a204f510edf0ec2d53c9daaa8946ed658d0184a",
+    "head_policy": "Current CI/build-validated aim-mode candidate. Owner-approved menu policy is Casual ENEMY/TEAM only and Deathmatch greyed Team Select with automatic ALL-player runtime semantics. Casual TEAM runtime remains blocked on teammate LOS proof.",
     "runtime_status": {
-      "Aim Runtime Model Binding": "ci_validated_owner_runtime_pending",
-      "Read-only Bone Semantic Probe": "optimized_ci_validated_owner_runtime_pending",
-      "Semantic Bone Index Proof": "owner_runtime_observation_required",
-      "Visibility Check": "not_implemented_fail_closed",
-      "View-angle application": "not_implemented"
+      "Mode detection": "owner_runtime_proven",
+      "Deathmatch identity": "owner_runtime_proven_CCSGameModeRules_Deathmatch",
+      "Casual identity": "owner_runtime_proven_CCSGameModeRules_Noop",
+      "Aimbot Team Select menu policy": "ci_validated_owner_menu_test_pending",
+      "Enemy visibility mapping": "owner_runtime_proven",
+      "Casual teammate visibility via spotted state": "owner_runtime_disproven",
+      "Casual TEAM targeting": "blocked_pending_teammate_LOS",
+      "Failed-acquisition stall backoff": "ci_validated_owner_runtime_retest_pending"
     }
   },
   "dumper": {
     "repository": "c4retro/Cs2Dumper",
-    "branch": "feature/aim-runtime-model-identity-v1",
-    "strict_runtime_profile_expected_entries": 80,
+    "branch": "feature/aim-mode-profile-v1",
+    "strict_runtime_profile_expected_entries": 84,
     "feature_foundation_expected_entries": 163,
     "strict_runtime_profile": "output/flux/offsets.json",
     "feature_foundation": "output/flux/feature_foundation.json",
     "max_capture": "output/snapshot",
     "recovery_contract": "docs/RECOVERY_CONTRACT.json",
-    "rule": "Capture broadly, promote narrowly."
+    "rule": "Capture broadly, promote narrowly.",
+    "commit": "d2267a22b6fa5bde3f625f8eae80a9bf74f4e638"
   },
   "feature_ceiling": {
     "Aimbot": [
@@ -108,6 +113,8 @@
   "recovery_read_order": [
     "docs/PROJECT_STATE.json",
     "docs/OPERATING_PROTOCOL.md",
+    "docs/HANDOFF_2026-12-16_AIM_MODE_TEAM_SELECT.md",
+    "docs/AIM_TEAM_SELECT_POLICY_V7.md",
     "docs/RECOVERY_CAPSULE.md",
     "docs/HANDOFF_2026-12-13_ROCK_SOLID.md",
     "docs/PROJECT_NOTEBOOK.md",
@@ -205,6 +212,51 @@
       "branch": "checkpoint/2026-12-14-aim-runtime-model-identity-ci",
       "commit": "70d89e4b47fb6e8d73aea854c92e370f9e0054bd",
       "profile_entries": 80
+    }
+  },
+  "current_handoff": "docs/HANDOFF_2026-12-16_AIM_MODE_TEAM_SELECT.md",
+  "current_aim_mode_workstream": {
+    "date": "2026-12-16",
+    "flux_candidate": {
+      "branch": "feature/aim-team-select-policy-v7",
+      "commit": "9a204f510edf0ec2d53c9daaa8946ed658d0184a",
+      "package_sha256": "e6feb7d401398bc86f8bd224f2d09bc2d93ae0d57a64e090922c07ccda5f849c",
+      "validation": {
+        "source_ui": "PASS",
+        "portable": "142/142 PASS",
+        "game_tests": "37/37 PASS",
+        "windows_release_x64": "PASS",
+        "package_provenance": "PASS"
+      }
+    },
+    "proven_mode_identities": {
+      "deathmatch": {
+        "class": "DEATHMATCH",
+        "rtti": ".?AVCCSGameModeRules_Deathmatch@@",
+        "vtable_rva": "0x1B04D28"
+      },
+      "casual": {
+        "class": "NOOP",
+        "rtti": ".?AVCCSGameModeRules_Noop@@",
+        "vtable_rva": "0x1B04A98"
+      }
+    },
+    "owner_approved_aim_menu": {
+      "casual": [
+        "ENEMY",
+        "TEAM"
+      ],
+      "deathmatch": "Team Select visible but greyed; no value displayed; runtime automatic ALL-player semantics"
+    },
+    "visibility": {
+      "enemy_spotted_mask": "owner_runtime_proven_controller_slot_minus_one",
+      "teammate_spotted_state": "owner_runtime_disproven_for_LOS",
+      "teammate_visible_and_occluded_observation": "T=4 L=1 SPOTTED=0 MASK=00000000:00000000 BIT[L]=0 BIT[L-1]=0",
+      "next_requirement": "read-only direct teammate LOS proof before production TEAM targeting"
+    },
+    "acquisition_cadence_ms": {
+      "locked": 8,
+      "failed_acquisition": 24
     }
   }
 }
