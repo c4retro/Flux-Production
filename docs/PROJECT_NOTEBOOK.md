@@ -1261,3 +1261,20 @@ Add anything here freely. This file is intentionally allowed to be messy while i
   acquisition-only FOV semantics, Head binding, MMB lock semantics, or unrelated
   production features while implementing mode policy.
 
+## 2026-12-16 — Aim Players mode-policy correction v2
+- Owner corrected the first mode-policy interpretation after runtime inspection.
+- Known modes should not expose a manual `ENEMY / ALL` choice.
+- Proven Deathmatch:
+  - `Aim Players` visible but non-selectable;
+  - display `ENEMY` only;
+  - runtime still uses ALL semantics internally because every non-local player is hostile in FFA.
+- Proven Casual:
+  - `Aim Players` visible but non-selectable;
+  - display `ENEMY`;
+  - runtime enemy-team only.
+- Unknown/custom/workshop:
+  - keep `ENEMY / ALL` selectable;
+  - preserve stored owner choice.
+- Known-mode locking must not overwrite the stored preference.
+- Detailed policy: `docs/AIM_GAME_MODE_POLICY_V2.md`.
+
