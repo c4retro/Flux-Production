@@ -42,7 +42,7 @@ std::string hexRva(std::uint64_t value) {
     return buffer;
 }
 
-std::string classifyRtti(const std::string& name) {
+std::string classifyRttiLabel(const std::string& name) {
     if(name.find("CCSGameModeRules_Deathmatch")!=std::string::npos)
         return "DEATHMATCH";
     if(name.find("CCSGameModeRules_ArmsRace")!=std::string::npos)
@@ -108,6 +108,7 @@ void AimGameModeProbe::initialize() noexcept {
            game::compareVersions(expectedVersion_,installed.version,reason)!=game::Compatibility::Exact ||
            !game::userAddress(client->base,static_cast<std::size_t>(client->imageSize))) {
             status_="MODE PROBE / exact build mismatch";
+            policy_=AimGameModePolicy::Unknown;
             state_=State::Rejected;
             return;
         }
@@ -118,6 +119,7 @@ void AimGameModeProbe::initialize() noexcept {
         state_=State::Ready;
     } catch (...) {
         memory_.reset();
+        policy_=AimGameModePolicy::Unknown;
         status_="MODE PROBE / initialization failed";
         state_=State::Rejected;
     }
@@ -182,6 +184,7 @@ bool AimGameModeProbe::refresh() noexcept {
     std::uint64_t gameRules=0;
     if(!aimRead(*memory_,clientBase_,gameRulesOffset_,gameRules) ||
        !aimPointerOkay(*memory_,gameRules)) {
+        policy_=AimGameModePolicy::Unknown;
         status_="MODE PROBE / waiting for game rules";
         return false;
     }
@@ -189,6 +192,7 @@ bool AimGameModeProbe::refresh() noexcept {
     std::uint64_t modeRules=0;
     if(!aimRead(*memory_,gameRules,modeRulesOffset_,modeRules) ||
        !aimPointerOkay(*memory_,modeRules)) {
+        policy_=AimGameModePolicy::Unknown;
         status_="MODE PROBE / mode-rules object unavailable";
         return false;
     }
@@ -198,17 +202,39 @@ bool AimGameModeProbe::refresh() noexcept {
             modeRules,
             std::as_writable_bytes(std::span<std::uint64_t>(&vtable,1))) ||
        !inClientImage(vtable,sizeof(std::uint64_t))) {
+        policy_=AimGameModePolicy::Unknown;
         status_="MODE PROBE / mode-rules vtable rejected";
         return false;
     }
 
     std::string rtti;
     const bool haveRtti=rttiNameFromVtable(vtable,rtti);
+    policy_=haveRtti ? classifyAimGameModeRtti(rtti) : AimGameModePolicy::Unknown;
     const auto vtableRva=vtable-clientBase_;
-    status_="MODE PROBE / CLASS="+(haveRtti?classifyRtti(rtti):std::string("UNKNOWN"))+
+    status_="MODE PROBE / CLASS="+(haveRtti?classifyRttiLabel(rtti):std::string("UNKNOWN"))+
         " VTABLE_RVA="+hexRva(vtableRva)+
         " RTTI="+(haveRtti?rtti:std::string("unavailable"));
     return true;
+}
+
+void AimGameModeProbe::poll() noexcept {
+    try {
+        if(state_==State::Idle) initialize();
+        const auto now=std::chrono::steady_clock::now();
+        if(state_==State::Ready &&
+           (lastRefresh_.time_since_epoch().count()==0 || now-lastRefresh_>=kRefresh)) {
+            lastRefresh_=now;
+            refresh();
+        }
+    } catch (...) {
+        policy_=AimGameModePolicy::Unknown;
+        status_="MODE PROBE / runtime exception";
+    }
+}
+
+AimGameModePolicy AimGameModeProbe::policy() noexcept {
+    poll();
+    return policy_;
 }
 
 std::vector<DrawCommand> AimGameModeProbe::draw(
@@ -221,17 +247,8 @@ std::vector<DrawCommand> AimGameModeProbe::draw(
             observedToggleGeneration_=generation;
             resetForToggle();
         }
-        if(!aimGameModeProbeEnabled()) {
-            state_=state_==State::Rejected?State::Rejected:State::Idle;
-            return {};
-        }
-        if(state_==State::Idle) initialize();
-        const auto now=std::chrono::steady_clock::now();
-        if(state_==State::Ready &&
-           (lastRefresh_.time_since_epoch().count()==0 || now-lastRefresh_>=kRefresh)) {
-            lastRefresh_=now;
-            refresh();
-        }
+        if(!aimGameModeProbeEnabled()) return {};
+        poll();
         std::vector<DrawCommand> out;
         appendStatus(out,width,status_);
         return out;
