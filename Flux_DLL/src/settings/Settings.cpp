@@ -15,6 +15,7 @@ struct Field {
 };
 constexpr std::array fields{
     Field{"aimbot", &Settings::aimbot, nullptr},
+    Field{"aim_enabled", &Settings::aimEnabled, nullptr},
     Field{"auto_aim", &Settings::autoAim, nullptr},
     Field{"fire_key", nullptr, &Settings::fireKey},
     Field{"aim_key", nullptr, &Settings::aimKey},
