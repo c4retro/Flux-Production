@@ -29,8 +29,16 @@ inline constexpr int effectiveAimPlayers(
     AimGameModePolicy policy,
     int persistedSelection) noexcept {
     if (policy == AimGameModePolicy::FreeForAll)
-        return flux::kMaxAimPlayers;
+        return 1; // ALL
     return flux::normalizeAimPlayers(persistedSelection);
+}
+
+inline constexpr int effectiveEspPlayers(
+    AimGameModePolicy policy,
+    int persistedSelection) noexcept {
+    if (policy == AimGameModePolicy::FreeForAll)
+        return 0; // ALL
+    return persistedSelection < 0 ? 0 : (persistedSelection > 2 ? 2 : persistedSelection);
 }
 
 } // namespace flux::features::aim
