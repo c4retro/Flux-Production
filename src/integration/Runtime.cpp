@@ -271,6 +271,7 @@ struct Runtime {
             state.aim_key==2 ? down(VK_CONTROL) :
             false;
         aimAssist.tick(
+            state.aim_enabled!=0,
             focused,
             state.visible!=0,
             aimKeyDown,
