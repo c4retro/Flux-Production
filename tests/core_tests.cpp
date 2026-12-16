@@ -15,6 +15,7 @@
 #include "Flux_DLL/src/features/aim/AimSemanticProofBinding.h"
 #include "Flux_DLL/src/features/aim/AimMath.h"
 #include "Flux_DLL/src/features/aim/AimTargeting.h"
+#include "Flux_DLL/src/features/aim/AimGameModePolicy.h"
 #include "src/integration/ShutdownShortcut.h"
 #include <algorithm>
 #include <atomic>
@@ -217,6 +218,47 @@ int main() {
         }
         require(sawAimbot&&sawFov&&sawAimPlayers,
             "production Aimbot heading/FOV/Aim Players control missing");
+    });
+    test("owner_proven_game_mode_policy_is_three_state", [] {
+        using namespace flux::features::aim;
+        require(classifyAimGameModeRtti(".?AVCCSGameModeRules_Deathmatch@@")==AimGameModePolicy::FreeForAll,
+            "owner-proven Deathmatch RTTI was not classified FFA");
+        require(classifyAimGameModeRtti(".?AVCCSGameModeRules_Noop@@")==AimGameModePolicy::Team,
+            "owner-proven Casual NOOP RTTI was not classified team mode");
+        require(classifyAimGameModeRtti(".?AVCCSGameModeRules_ArmsRace@@")==AimGameModePolicy::Unknown,
+            "unproven mode was classified instead of remaining unknown");
+        require(effectiveAimPlayers(AimGameModePolicy::Team,1)==0,
+            "proven team mode did not force ENEMY");
+        require(effectiveAimPlayers(AimGameModePolicy::FreeForAll,1)==1,
+            "proven FFA did not preserve ALL");
+        require(effectiveAimPlayers(AimGameModePolicy::Unknown,1)==1,
+            "unknown mode incorrectly forced ENEMY");
+    });
+    test("casual_mode_lock_disables_selector_without_destroying_preference", [] {
+        MenuModel menu(MenuCapabilities::production());
+        Settings settings;
+        settings.aimPlayers=1;
+        menu.handle(Key::Insert,settings);
+        select(menu,settings,8);
+        menu.setAimPlayersRuntimeLocked(true);
+        require(!menu.canSelect(8,settings),
+            "Aim Players remained selectable while team-mode lock was active");
+        require(menu.handle(Key::Right,settings)==MenuAction::None && settings.aimPlayers==1,
+            "team-mode lock modified persisted Aim Players preference");
+        const auto layout=buildMenuLayout(menu,settings,false);
+        bool disabledLabel=false,disabledEnemy=false;
+        for(const auto& command:layout) {
+            if(command.kind!=DrawCommand::Kind::Text) continue;
+            if(command.text=="Aim Players" && command.color==kDisabledText) disabledLabel=true;
+            if(command.text=="ENEMY" && command.color==kDisabledText) disabledEnemy=true;
+        }
+        require(disabledLabel && disabledEnemy,
+            "team-mode lock did not render disabled ENEMY selector state");
+        require(settings.aimPlayers==1,
+            "rendering forced ENEMY destroyed persisted ALL preference");
+        menu.setAimPlayersRuntimeLocked(false);
+        require(menu.canSelect(8,settings) && formatValue(menuRows()[8],settings)=="ALL",
+            "leaving team mode did not restore persisted Aim Players preference");
     });
     test("production_esp_visual_capabilities_enable_only_implemented_layers", [] {
         MenuModel menu(MenuCapabilities::espVisuals()); Settings settings;
