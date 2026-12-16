@@ -226,6 +226,7 @@ private:
         while (!stop.stop_requested()) {
             if (!warmRequested_.load(std::memory_order_acquire)) {
                 locked_={};
+                lastLockVisibleMs_=0;
                 lastFailure_.clear();
                 lastWarmRefreshMs_=0;
                 std::unique_lock lock(wakeMutex_);
