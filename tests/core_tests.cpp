@@ -201,8 +201,8 @@ int main() {
             "production Aimbot master switch is not selectable");
         require(menu.canSelect(indexOf("Aim Key"),settings),
             "production Aim Key control is not selectable");
-        require(menu.canSelect(indexOf("No Spread"),settings),
-            "production No Spread control is not selectable");
+        require(!menu.canSelect(indexOf("No Spread"),settings),
+            "owner-frozen No Spread path remained selectable");
         require(menu.canSelect(indexOf("No Recoil"),settings),
             "production No Recoil control is not selectable");
         require(menu.canSelect(indexOf("FOV"),settings),
@@ -244,13 +244,13 @@ int main() {
             sawNoRecoil|=command.text=="No Recoil";
             sawFov|=command.text=="FOV";
             sawAimPlayers|=command.text=="Team Select";
-            for(auto hidden:{"Bone","Fire Key","Auto Fire","Triggerbot","Smoothing"})
+            for(auto hidden:{"Bone","Fire Key","Auto Fire","Triggerbot","No Spread","Smoothing"})
                 require(command.text!=hidden,
                     "unfinished Aimbot control rendered in production");
         }
-        require(sawAimbot&&sawAimKey&&sawNoSpread&&sawNoRecoil&&
+        require(sawAimbot&&sawAimKey&&!sawNoSpread&&sawNoRecoil&&
                 sawFov&&sawAimPlayers,
-            "production Aim master/key/spread/recoil/FOV/players control missing");
+            "production Aim master/key/recoil/FOV/players controls changed");
     });
     test("owner_proven_game_mode_policy_is_three_state", [] {
         using namespace flux::features::aim;
