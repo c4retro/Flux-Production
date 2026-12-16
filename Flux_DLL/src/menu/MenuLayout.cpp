@@ -98,7 +98,7 @@ std::vector<DrawCommand> buildMenuLayout(const MenuModel& menu,const Settings& s
         txt(x+24+static_cast<float>(row.indent)*24,textY,std::string(row.label),rowColor);
         auto value=
             row.capability==RowCapability::AimPlayers && menu.aimPlayersRuntimeLocked()
-                ? std::string("ENEMY")
+                ? std::string("ALL")
                 : formatValue(row,settings);
         if(!value.empty()) {
             const float valueRight=x+w-24;
