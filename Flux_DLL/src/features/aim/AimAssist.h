@@ -310,7 +310,8 @@ private:
             static_cast<float>(acquisitionFovDegrees),
             aimPlayersMode==0,
             true, // Owner-validated local-controller visibility is required.
-            aimPlayersMode==2
+            aimPlayersMode==2,
+            CandidateRanking::DistanceFirst
         };
         if (!selectFromAimRuntimeFrame(frame,policy,selected)) {
             error=
