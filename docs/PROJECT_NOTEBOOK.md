@@ -1400,3 +1400,83 @@ Add anything here freely. This file is intentionally allowed to be messy while i
 - Menu-visible state still suppresses AimAssist, including when LMB is selected.
 - No changes to aim math, Head semantic binding, FOV, target policy, enemy visibility, acquisition cadence, persistent lock, offsets, or unrelated features.
 - Owner runtime proof requested: LMB default, MMB selection, CTRL selection, menu suppression, save/load persistence.
+
+
+## 2026-12-16 — Full documentation checkpoint before aim timing/spread/recoil deep dive
+
+### Current exact aim candidate
+- Branch: `fix/recoil-safe-cap-lock-v4`
+- Exact head: `909f66c49e0f8b4a6282dd1a7105529901b5b6e3`
+- CI/build validation:
+  - source/project integrity PASS
+  - UI lock PASS
+  - portable 145/145 PASS
+  - game regressions 37/37 PASS
+  - Windows Release x64 PASS
+  - exact-source package PASS
+- Package SHA-256:
+  `9ebbdada75c69004403a1adaf495297d2c93d8548da37dc80597bba664bc96d5`
+
+### Latest owner runtime result
+- **NOT ACCEPTED**
+- Firing does not always snap correctly on the first shot.
+- Some engagements bias toward chest instead of preserving the proven Head solution.
+- Overall firing/locking behavior remains inconsistent.
+- Owner requested a full deep dive into aim timing, spread, recoil and lock behavior rather than another incremental tuning pass.
+
+### Important evidence anchors
+- Frozen owner-tested baseline remains:
+  `8e2262bd745d9e2c66c221a5d5aad57d20cad8d8`
+- Strong later diagnostic regression point remains:
+  `fab4d8f8515aab4d338447586fb10fc295616161`
+- First live Aim Head owner PASS remains:
+  `1c318d9175100d3059c579ce172f721cffc9824b`
+- Head semantic raw source index remains owner-observed as `7`.
+- Enemy visibility controller-slot-minus-one mapping remains owner-proven.
+
+### No Spread
+- v1 `VEngineCvar007 / weapon_accuracy_nospread` path froze the game when selected.
+- Current production/research path is fail-closed/non-interactive.
+- Do not re-enable the v1 mechanism without a new isolated proof.
+
+### Recoil lineage
+- v1 predictable-base-angle-only compensation showed no obvious useful owner effect.
+- v2 broadened live sample sources and added long visibility hysteresis.
+- v3 removed camera view punch as direct steering source, raised scale to 2.25, then owner observed skyward pitch.
+- v4 uses 2.35 scale with negative vertical punch ignored, 4-degree vertical/yaw caps, 10-degree sample plausibility bound and Head pitch floor.
+- Despite clean CI, latest owner test still reports first-shot inconsistency/chest bias. Recoil must now be investigated by timing/source instrumentation rather than multiplier tuning.
+
+### Aim-lock lineage
+- Prewarm moved expensive acquisition before LMB press.
+- Spatial pruning rejects wrong-team, >4096-unit and >45-degree coarse-yaw candidates before model/bone work.
+- Production ranking is closest valid target first with angular error as tiebreak.
+- Active locked scheduler is 1 ms.
+- v11 added 200 ms write grace / 1000 ms retained target after visibility flicker.
+- v12 reduced that to 120 ms / 400 ms and drops a non-visible retained target immediately when mouse movement places it outside configured acquisition FOV.
+- Owner still reports inconsistent first-shot/lock quality.
+
+### Documentation refresh
+New canonical full handoff:
+
+`docs/HANDOFF_2026-12-16_FULL_PROJECT_STATE.md`
+
+`docs/PROJECT_STATE.json`, `RETURN_TO_CHATGPT.md` and `AGENTS.md` are refreshed to point recovery at the current aim-quality workstream.
+
+### Next technical phase
+Do not begin with another scheduler or recoil multiplier change.
+
+Instrument a single-shot timeline covering:
+1. Aim Key/LMB edge;
+2. warm target ID and age;
+3. Head sample age;
+4. worker wake;
+5. desired Head angle ready;
+6. first view-angle write;
+7. weapon fire / shots-fired transition;
+8. recoil source/value and sample time;
+9. final compensated angle;
+10. visibility changes;
+11. target-lock changes;
+12. spread/inaccuracy state.
+
+The next goal is to determine exactly which state is late or wrong on the first bullet.
