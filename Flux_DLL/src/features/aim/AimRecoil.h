@@ -12,12 +12,28 @@ namespace flux::features::aim {
 inline constexpr float kAimRecoilCompensationScale = 2.0f;
 inline constexpr float kMaxPlausibleAimPunchDegrees = 45.0f;
 
+enum class AimRecoilSampleSource {
+    None,
+    CameraViewPunch,
+    UnpredictableBaseAngle,
+    PredictableBaseAngle
+};
+
 struct AimRecoilOffsets {
+    std::uint64_t cameraServices = 0;
+    std::uint64_t cameraViewPunch = 0;
     std::uint64_t aimPunchServices = 0;
+    std::uint64_t unpredictableBaseAngle = 0;
     std::uint64_t predictableBaseAngle = 0;
 
     bool complete() const noexcept {
-        return aimPunchServices != 0 && predictableBaseAngle != 0;
+        const bool camera =
+            cameraServices != 0 && cameraViewPunch != 0;
+        const bool aimPunch =
+            aimPunchServices != 0 &&
+            (unpredictableBaseAngle != 0 ||
+             predictableBaseAngle != 0);
+        return camera || aimPunch;
     }
 };
 
@@ -37,8 +53,14 @@ inline bool extractAimRecoilOffsets(
     };
 
     AimRecoilOffsets next;
+    next.cameraServices =
+        value("C_BasePlayerPawn.m_pCameraServices");
+    next.cameraViewPunch =
+        value("CPlayer_CameraServices.m_vecCsViewPunchAngle");
     next.aimPunchServices =
         value("C_CSPlayerPawn.m_pAimPunchServices");
+    next.unpredictableBaseAngle =
+        value("CCSPlayer_AimPunchServices.m_unpredictableBaseAngle");
     next.predictableBaseAngle =
         value("CCSPlayer_AimPunchServices.m_predictableBaseAngle");
 
@@ -50,6 +72,59 @@ inline bool extractAimRecoilOffsets(
     output = next;
     error.clear();
     return true;
+}
+
+inline bool plausibleAimPunch(
+    float pitch,float yaw) noexcept {
+    return std::isfinite(pitch) &&
+        std::isfinite(yaw) &&
+        std::abs(pitch) <= kMaxPlausibleAimPunchDegrees &&
+        std::abs(yaw) <= kMaxPlausibleAimPunchDegrees;
+}
+
+inline bool nonzeroAimPunch(
+    float pitch,float yaw) noexcept {
+    return plausibleAimPunch(pitch,yaw) &&
+        (std::abs(pitch) > 0.00001f ||
+         std::abs(yaw) > 0.00001f);
+}
+
+inline bool selectAimRecoilSample(
+    float cameraPitch,float cameraYaw,
+    float unpredictablePitch,float unpredictableYaw,
+    float predictablePitch,float predictableYaw,
+    float& pitch,float& yaw,
+    AimRecoilSampleSource& source) noexcept {
+
+    if (nonzeroAimPunch(cameraPitch,cameraYaw)) {
+        pitch=cameraPitch;
+        yaw=cameraYaw;
+        source=AimRecoilSampleSource::CameraViewPunch;
+        return true;
+    }
+    if (nonzeroAimPunch(unpredictablePitch,unpredictableYaw)) {
+        pitch=unpredictablePitch;
+        yaw=unpredictableYaw;
+        source=AimRecoilSampleSource::UnpredictableBaseAngle;
+        return true;
+    }
+    if (nonzeroAimPunch(predictablePitch,predictableYaw)) {
+        pitch=predictablePitch;
+        yaw=predictableYaw;
+        source=AimRecoilSampleSource::PredictableBaseAngle;
+        return true;
+    }
+
+    if (plausibleAimPunch(cameraPitch,cameraYaw) ||
+        plausibleAimPunch(unpredictablePitch,unpredictableYaw) ||
+        plausibleAimPunch(predictablePitch,predictableYaw)) {
+        pitch=0.0f;
+        yaw=0.0f;
+        source=AimRecoilSampleSource::None;
+        return true;
+    }
+
+    return false;
 }
 
 inline bool compensateAimRecoil(
