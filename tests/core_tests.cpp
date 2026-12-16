@@ -278,8 +278,8 @@ int main() {
             if(command.text=="Players" && command.color==kDisabledText) disabledEsp=true;
             if(command.text=="ALL" && command.color==kDisabledText) ++disabledAll;
         }
-        require(disabledAim && disabledEsp && disabledAll>=2,
-            "Deathmatch did not render both selectors as disabled ALL");
+        require(disabledAim && disabledEsp && disabledAll==1,
+            "Deathmatch did not render Team Select blank and ESP Players as ALL");
         menu.setAimPlayersRuntimeLocked(false);
         menu.setEspPlayersRuntimeLocked(false);
         require(menu.canSelect(8,settings) && menu.canSelect(20,settings) &&
