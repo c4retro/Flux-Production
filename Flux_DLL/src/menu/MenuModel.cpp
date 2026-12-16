@@ -8,8 +8,8 @@ const std::array<MenuRow, 34>& menuRows() {
         {"Aimbot", RowKind::Heading, nullptr, nullptr, 0, 0, 0, RowCapability::Aimbot},
         {"Bone", RowKind::Numeric, nullptr, &Settings::boneTarget,
          kMinBoneTarget, kMaxBoneTarget, 1, RowCapability::Aimbot},
-        {"Fire Key", RowKind::Numeric, nullptr, &Settings::fireKey,
-         kMinFireKey, kMaxFireKey, 1, RowCapability::Aimbot},
+        {"Aim Key", RowKind::Numeric, nullptr, &Settings::aimKey,
+         kMinAimKey, kMaxAimKey, 1, RowCapability::AimKey},
         {"Auto Fire", RowKind::Boolean, &Settings::autoFire, nullptr, 0, 0, 1, RowCapability::Aimbot},
         {"Triggerbot", RowKind::Boolean, &Settings::triggerbot, nullptr, 0, 0, 1, RowCapability::Aimbot},
         {"No Spread", RowKind::Boolean, &Settings::noSpread, nullptr, 0, 0, 1, RowCapability::Aimbot},
@@ -76,6 +76,14 @@ std::string formatValue(const MenuRow& row, const Settings& settings) {
         if (index < kMinAccent || index > kMaxAccent) return "?";
         return std::string(names[static_cast<std::size_t>(index)]);
     }
+    if (row.integer == &Settings::aimKey) {
+        static constexpr std::array<std::string_view, 3> names{
+            "LMB", "MMB", "CTRL"
+        };
+        const int index = settings.aimKey;
+        if (index < kMinAimKey || index > kMaxAimKey) return "?";
+        return std::string(names[static_cast<std::size_t>(index)]);
+    }
     if (row.integer == &Settings::fireKey) {
         static constexpr std::array<std::string_view, 4> names{
             "NONE", "LMOUSE", "MIDMOUSE", "SHIFT"
@@ -107,6 +115,7 @@ bool MenuModel::enabled(std::size_t rowIndex, const Settings& /*settings*/) cons
     switch (row.capability) {
     case RowCapability::Always: return true;
     case RowCapability::Aimbot: return capabilities_.aimbot;
+    case RowCapability::AimKey: return capabilities_.aimKey || capabilities_.aimbot;
     case RowCapability::AimFov: return capabilities_.aimFov || capabilities_.aimbot;
     case RowCapability::AimPlayers: return capabilities_.aimPlayers || capabilities_.aimbot;
     case RowCapability::Box: return true;
@@ -191,6 +200,7 @@ MenuAction MenuModel::handle(Key key, Settings& settings) {
         // Smoothing, Range) remain clamped to their documented limits.
         const bool circularChoice = row.integer == &Settings::accentColor
             || row.integer == &Settings::fireKey
+            || row.integer == &Settings::aimKey
             || row.integer == &Settings::boneTarget
             || row.integer == &Settings::aimPlayers;
         // Players cycles in display order ALL -> TEAM -> ENEMY -> ALL while
