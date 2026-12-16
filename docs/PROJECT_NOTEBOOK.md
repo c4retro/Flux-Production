@@ -1380,3 +1380,23 @@ Add anything here freely. This file is intentionally allowed to be messy while i
 - Current unresolved blocker remains a separately proven teammate LOS mechanism.
 - Failed acquisition remains backed off to 24 ms; locked tracking remains 8 ms.
 
+
+
+## 2026-12-16 — Aim Key LMB / MMB / CTRL v1
+- Branch: `feature/aim-key-lmb-mmb-ctrl-v1`, based on `feature/aim-team-select-policy-v7`.
+- Casual TEAM targeting / direct teammate LOS is parked for later; this feature does not consume the experimental F9 trace work.
+- Production Aimbot now exposes `Aim Key` with exactly three choices:
+  - `LMB` (default)
+  - `MMB`
+  - `CTRL`
+- New persisted profile field: `aim_key` with values 0/1/2 respectively.
+- Existing profiles without `aim_key` default to LMB.
+- Historical/future `fire_key` remains separate and retains its Auto Fire / Triggerbot conflict semantics.
+- Runtime activation mapping:
+  - LMB -> `VK_LBUTTON`
+  - MMB -> `VK_MBUTTON`
+  - CTRL -> `VK_CONTROL`
+- Existing Ctrl+Shift+F12 shutdown behavior remains authoritative and returns before the AimAssist tick.
+- Menu-visible state still suppresses AimAssist, including when LMB is selected.
+- No changes to aim math, Head semantic binding, FOV, target policy, enemy visibility, acquisition cadence, persistent lock, offsets, or unrelated features.
+- Owner runtime proof requested: LMB default, MMB selection, CTRL selection, menu suppression, save/load persistence.
