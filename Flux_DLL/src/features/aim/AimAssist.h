@@ -525,6 +525,8 @@ private:
                 lastLockVisibleMs_=0;
                 lastFailure_.clear();
                 lastWarmRefreshMs_=0;
+                timelinePreviousValid_=false;
+                timelineLastTarget_=0;
                 std::unique_lock lock(wakeMutex_);
                 wake_.wait_for(lock,10ms);
                 continue;
@@ -981,6 +983,8 @@ private:
                         aimPlayersMode,desired,current,writeNeeded,
                         visibilityWriteAllowed,visibilityConfirmed,
                         angularErrorDegrees,error)) {
+                    if (active)
+                        logShotTimelineDrop(error,log);
                     locked_={};
                     lastLockVisibleMs_=0;
                 } else if (active &&
@@ -991,6 +995,7 @@ private:
                     // outside the acquisition cone, this cached target is no
                     // longer a useful hot lock. Drop it now and reacquire in
                     // this same worker pass instead of waiting out retention.
+                    logShotTimelineDrop("visibility_missing_outside_fov",log);
                     locked_={};
                     lastLockVisibleMs_=0;
                 } else if (!active) {
@@ -1020,13 +1025,34 @@ private:
                         current,
                         model,
                         error)) {
-                    if (active)
+                    if (active) {
                         noteFailure("acquire/lock: "+error,log);
-                    else
+                        if (shotTimelineReady(log)) {
+                            const auto sequence=
+                                shotTimelineEdgeSequence_.load(std::memory_order_acquire);
+                            if (sequence && sequence!=timelineSeenEdgeSequence_) {
+                                timelineSeenEdgeSequence_=sequence;
+                                const auto nowUs=timelineNowUs();
+                                const auto edgeUs=
+                                    shotTimelineEdgeUs_.load(std::memory_order_acquire);
+                                shotTimelineLog(
+                                    log,
+                                    "EDGE_MISS seq="+std::to_string(sequence)+
+                                    " worker_delay_us="+
+                                    std::to_string(
+                                        edgeUs && nowUs>=edgeUs
+                                            ? nowUs-edgeUs : 0)+
+                                    " reason="+error);
+                            }
+                        }
+                    } else {
                         lastFailure_.clear();
+                    }
                     return;
                 }
                 acquiredNow=true;
+                visibilityConfirmed=true;
+                visibilityWriteAllowed=true;
                 if (!active)
                     lastWarmRefreshMs_=now;
             }
@@ -1035,6 +1061,9 @@ private:
             // a validated visible Head target, but no view-angle write occurs
             // until the selected Aim Key is actually held.
             if (!requested_.load(std::memory_order_acquire)) {
+                observeShotTimeline(
+                    false,current,desired,desired,false,
+                    visibilityConfirmed,visibilityWriteAllowed,false,log);
                 lastFailure_.clear();
                 return;
             }
@@ -1048,7 +1077,12 @@ private:
             if (!visibilityWriteAllowed)
                 writeNeeded=false;
 
+            observeShotTimeline(
+                true,current,desired,applied,true,
+                visibilityConfirmed,visibilityWriteAllowed,writeNeeded,log);
+
             if (writeNeeded && !writeAngles(applied)) {
+                logShotTimelineDrop("view_angle_write_rejected",log);
                 locked_={};
                 lastLockVisibleMs_=0;
                 noteFailure(
@@ -1056,6 +1090,8 @@ private:
                     log);
                 return;
             }
+            if (writeNeeded)
+                logShotTimelineWrite(current,desired,applied,log);
 
             lastFailure_.clear();
             if (acquiredNow && !loggedFirstApplication_) {
@@ -1211,6 +1247,7 @@ private:
     AimRuntimeOffsets offsets_{};
     AimVisibilityOffsets visibility_{};
     AimRecoilOffsets recoilOffsets_{};
+    AimShotTimelineOffsets timelineOffsets_{};
     std::array<RuntimeModelBinding,2> bindings_{};
     flux::game::GameVersion observedVersion_;
     std::unique_ptr<flux::game::ReadOnlyMemory> memory_;
@@ -1222,15 +1259,30 @@ private:
     std::atomic<int> requestedFov_{5};
     std::atomic<int> requestedAimPlayers_{kMinAimPlayers};
     std::atomic<bool> requestedNoRecoil_{false};
+    std::atomic<bool> shotTimelineEnabled_{false};
+    std::atomic<std::uint64_t> shotTimelineGeneration_{0};
+    std::atomic<std::uint64_t> shotTimelineEdgeSequence_{0};
+    std::atomic<std::uint64_t> shotTimelineEdgeUs_{0};
+    std::atomic<std::uint64_t> shotTimelineWarmHeadAgeUs_{0};
+    std::atomic<std::uint64_t> lastHeadSampleUs_{0};
     LockedTarget locked_{};
     std::uint64_t lastLockVisibleMs_=0;
     std::uint64_t lastWarmRefreshMs_=0;
+    std::uint64_t lockAcquiredUs_=0;
+    std::uint64_t timelineSeenGeneration_=0;
+    std::uint64_t timelineSeenEdgeSequence_=0;
+    std::uint64_t timelineFirstWriteSequence_=0;
+    std::uint64_t timelineLastTarget_=0;
+    AimShotState timelinePreviousState_{};
+    bool timelinePreviousValid_=false;
+    unsigned timelineEventsLogged_=0;
     std::mutex wakeMutex_;
     std::condition_variable wake_;
     std::jthread worker_;
     bool workerStartFailed_=false;
     bool profileReady_=false;
     bool recoilReady_=false;
+    bool timelineProfileReady_=false;
     bool initialized_=false;
     bool permitted_=false;
     bool loggedFirstApplication_=false;
