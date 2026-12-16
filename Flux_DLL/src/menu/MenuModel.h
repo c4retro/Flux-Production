@@ -8,7 +8,7 @@
 
 namespace flux {
 enum class RowKind { Boolean, Numeric, Heading, Separator, Save, Load };
-enum class RowCapability { Always, Aimbot, AimFov, AimPlayers, Box, Glow, Health, Armor, PlayerName, Weapon, Resolver, AntiAim, Radar, Tools };
+enum class RowCapability { Always, Aimbot, AimKey, AimFov, AimPlayers, Box, Glow, Health, Armor, PlayerName, Weapon, Resolver, AntiAim, Radar, Tools };
 struct MenuRow {
     std::string_view label;
     RowKind kind;
@@ -25,6 +25,7 @@ struct MenuRow {
 // it does not implement or activate missing gameplay features.
 struct MenuCapabilities {
     bool aimbot = false;
+    bool aimKey = false;
     bool aimFov = false;
     bool aimPlayers = false;
     bool glow = false;
@@ -37,7 +38,7 @@ struct MenuCapabilities {
     bool radar = false;
     static constexpr MenuCapabilities uiTest() noexcept {
         MenuCapabilities c{};
-        c.aimbot=true;c.aimFov=true;c.aimPlayers=true;c.glow=true;
+        c.aimbot=true;c.aimKey=true;c.aimFov=true;c.aimPlayers=true;c.glow=true;
         c.espHealth=true;c.espArmor=true;c.espName=true;c.espWeapon=true;
         c.resolver=true;c.antiAim=true;c.radar=true;
         return c;
@@ -49,6 +50,7 @@ struct MenuCapabilities {
     }
     static constexpr MenuCapabilities production() noexcept {
         auto c=espVisuals();
+        c.aimKey=true;
         c.aimFov=true;
         c.aimPlayers=true;
         return c;
