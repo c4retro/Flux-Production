@@ -71,6 +71,8 @@
     <ClInclude Include="src\features\esp\SemanticModelCapture.h" />
     <ClInclude Include="src\features\esp\SemanticProof.h" />
     <ClInclude Include="src\features\aim\AimSemanticProofBinding.h" />
+    <ClInclude Include="src\features\aim\AimRecoil.h" />
+    <ClInclude Include="src\features\aim\NoSpreadCvar.h" />
     <ClInclude Include="src\features\aim\AimMath.h" />
     <ClInclude Include="src\features\aim\AimTargeting.h" />
     <ClInclude Include="src\features\aim\AimRuntimeAcquisition.h" />
