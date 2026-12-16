@@ -15,7 +15,7 @@ const std::array<MenuRow, 34>& menuRows() {
         {"No Spread", RowKind::Boolean, &Settings::noSpread, nullptr, 0, 0, 1, RowCapability::Aimbot},
         {"No Recoil", RowKind::Boolean, &Settings::noRecoil, nullptr, 0, 0, 1, RowCapability::Aimbot},
         {"FOV", RowKind::Numeric, nullptr, &Settings::fov, kMinAimFov, kMaxAimFov, 1, RowCapability::AimFov},
-        {"Aim Players", RowKind::Numeric, nullptr, &Settings::aimPlayers,
+        {"Team Select", RowKind::Numeric, nullptr, &Settings::aimPlayers,
          kMinAimPlayers, kMaxAimPlayers, 1, RowCapability::AimPlayers},
         {"Smoothing", RowKind::Numeric, nullptr, &Settings::smoothing,
          kMinSmoothing, kMaxSmoothing, 1, RowCapability::Aimbot},
@@ -180,6 +180,12 @@ MenuAction MenuModel::handle(Key key, Settings& settings) {
     }
     if (row.integer) {
         auto& value = settings.*(row.integer);
+        if (row.integer == &Settings::aimPlayers && aimPlayersCasualRestricted_) {
+            const int next = value == 2 ? 0 : 2;
+            if (next == value) return MenuAction::None;
+            value = next;
+            return MenuAction::Changed;
+        }
         const int bounded = std::clamp(value, row.minimum, row.maximum);
         // Choice lists wrap in either direction. Numeric scales (FOV,
         // Smoothing, Range) remain clamped to their documented limits.
