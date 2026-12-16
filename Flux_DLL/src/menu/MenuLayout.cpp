@@ -100,9 +100,13 @@ std::vector<DrawCommand> buildMenuLayout(const MenuModel& menu,const Settings& s
             row.capability==RowCapability::AimPlayers && menu.aimPlayersRuntimeLocked();
         const bool lockedEspPlayers=
             row.integer==&Settings::espPlayers && menu.espPlayersRuntimeLocked();
-        auto value=(lockedAimPlayers || lockedEspPlayers)
-            ? std::string("ALL")
-            : formatValue(row,settings);
+        auto value=lockedAimPlayers
+            ? std::string{}
+            : (lockedEspPlayers
+                ? std::string("ALL")
+                : (row.capability==RowCapability::AimPlayers && menu.aimPlayersCasualRestricted()
+                    ? std::string(settings.aimPlayers==2 ? "TEAM" : "ENEMY")
+                    : formatValue(row,settings)));
         if(!value.empty()) {
             const float valueRight=x+w-24;
             txt(valueRight-static_cast<float>(value.size())*kGlyphWidth,textY,value,rowColor);
