@@ -1305,3 +1305,20 @@ Add anything here freely. This file is intentionally allowed to be messy while i
 - Deathmatch lock does not overwrite the stored preference used by Casual/unknown modes.
 - Detailed policy: `docs/AIM_GAME_MODE_POLICY_V4.md`.
 
+## 2026-12-16 — Final Aim + ESP player-filter mode policy v5
+- Owner finalized both selectors together.
+- Deathmatch / proven FFA:
+  - Aim Players = ALL only, locked/greyed out.
+  - ESP Players = ALL only, locked/greyed out.
+  - runtime forces ALL semantics for both.
+- Casual / proven team mode:
+  - Aim Players = ALL / TEAM / ENEMY selectable.
+  - ESP Players = ALL / TEAM / ENEMY selectable.
+  - defaults remain ENEMY.
+- Unknown/custom:
+  - both selectors remain ALL / TEAM / ENEMY selectable.
+- Aim stored values preserve compatibility: 0=ENEMY, 1=ALL, new 2=TEAM.
+- ESP stored values remain 0=ALL, 1=ENEMY, 2=TEAM.
+- Deathmatch overrides never overwrite stored Casual/unknown preferences.
+- Detailed current policy: `docs/PLAYER_FILTER_MODE_POLICY_V5.md`.
+
