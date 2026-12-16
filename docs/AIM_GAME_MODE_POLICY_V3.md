@@ -1,5 +1,7 @@
 # Aim Players Game-Mode Policy v3
 
+> Superseded on 2026-12-16 by `docs/AIM_GAME_MODE_POLICY_V4.md`. Kept as historical decision record.
+
 Date: 2026-12-16
 
 ## Owner correction
