@@ -136,6 +136,62 @@ private:
             p == PAGE_EXECUTE_WRITECOPY;
     }
 
+    static void* guardedCreateInterface(
+        CreateInterfaceFn factory) noexcept {
+        void* result=nullptr;
+        __try {
+            result=factory("VEngineCvar007",nullptr);
+        } __except(EXCEPTION_EXECUTE_HANDLER) {
+            result=nullptr;
+        }
+        return result;
+    }
+
+    static void** guardedVtable(void* object) noexcept {
+        void** result=nullptr;
+        __try {
+            result=*reinterpret_cast<void***>(object);
+        } __except(EXCEPTION_EXECUTE_HANDLER) {
+            result=nullptr;
+        }
+        return result;
+    }
+
+    static bool guardedResolveConVar(
+        void* cvar,
+        FindConVarFn find,
+        GetConVarDataFn getData,
+        std::uint64_t& rawRef,
+        void*& rawData) noexcept {
+        rawRef=0;
+        rawData=nullptr;
+        __try {
+            rawRef=find(cvar,"weapon_accuracy_nospread",false);
+            const auto accessIndex=
+                static_cast<std::uint16_t>(rawRef & 0xffffU);
+            if (accessIndex != 0xffffU)
+                rawData=getData(cvar,rawRef);
+        } __except(EXCEPTION_EXECUTE_HANDLER) {
+            rawRef=0;
+            rawData=nullptr;
+            return false;
+        }
+        return true;
+    }
+
+    static bool guardedReadBoolValue(
+        const ConVarDataPrefix* data,
+        bool& output) noexcept {
+        __try {
+            output=
+                std::to_integer<unsigned char>(data->values[0]) != 0;
+            return true;
+        } __except(EXCEPTION_EXECUTE_HANDLER) {
+            output=false;
+            return false;
+        }
+    }
+
     static bool exactName(const char* value, const char* expected) noexcept {
         if (!value || !expected)
             return false;
@@ -186,23 +242,13 @@ private:
                 return false;
             }
 
-            void* cvar = nullptr;
-            __try {
-                cvar = factory("VEngineCvar007", nullptr);
-            } __except(EXCEPTION_EXECUTE_HANDLER) {
-                cvar = nullptr;
-            }
+            void* cvar=guardedCreateInterface(factory);
             if (!cvar || !readable(cvar, sizeof(void*))) {
                 log.write("No Spread disabled: VEngineCvar007 is unavailable");
                 return false;
             }
 
-            void** vtable = nullptr;
-            __try {
-                vtable = *reinterpret_cast<void***>(cvar);
-            } __except(EXCEPTION_EXECUTE_HANDLER) {
-                vtable = nullptr;
-            }
+            void** vtable=guardedVtable(cvar);
             if (!vtable ||
                 !readable(vtable, (kQueueThreadSetValueSlot+1)*sizeof(void*))) {
                 log.write("No Spread disabled: VEngineCvar007 vtable is unreadable");
@@ -224,15 +270,10 @@ private:
 
             std::uint64_t rawRef=0;
             void* rawData=nullptr;
-            __try {
-                rawRef=find(cvar,"weapon_accuracy_nospread",false);
-                const auto accessIndex=
-                    static_cast<std::uint16_t>(rawRef & 0xffffU);
-                if (accessIndex != 0xffffU)
-                    rawData=getData(cvar,rawRef);
-            } __except(EXCEPTION_EXECUTE_HANDLER) {
-                rawRef=0;
-                rawData=nullptr;
+            if (!guardedResolveConVar(
+                    cvar,find,getData,rawRef,rawData)) {
+                log.write("No Spread disabled: VEngineCvar007 lookup raised an exception");
+                return false;
             }
 
             const auto accessIndex=
@@ -254,10 +295,7 @@ private:
             }
 
             bool original=false;
-            __try {
-                original =
-                    std::to_integer<unsigned char>(data->values[0]) != 0;
-            } __except(EXCEPTION_EXECUTE_HANDLER) {
+            if (!guardedReadBoolValue(data,original)) {
                 log.write("No Spread disabled: no-spread ConVar value is unreadable");
                 return false;
             }
