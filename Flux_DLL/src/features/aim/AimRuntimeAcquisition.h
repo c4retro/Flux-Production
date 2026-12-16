@@ -18,6 +18,26 @@ namespace flux::features::aim {
 
 inline constexpr std::size_t kAimRuntimePlayerCap = 64;
 
+struct AimVisibilityOffsets {
+    std::uint64_t controllerHandle=0;
+    std::uint64_t spottedState=0;
+    std::uint64_t spotted=0;
+    std::uint64_t spottedByMask=0;
+
+    bool complete() const noexcept {
+        return controllerHandle && spottedState && spotted && spottedByMask;
+    }
+};
+
+inline bool spottedMaskBit(
+    const std::array<std::uint32_t,2>& mask,
+    std::uint32_t bitIndex) noexcept {
+    if (bitIndex >= 64) return false;
+    const auto word = bitIndex / 32;
+    const auto bit = bitIndex % 32;
+    return (mask[word] & (std::uint32_t{1} << bit)) != 0;
+}
+
 struct AimRuntimeOffsets {
     std::uint64_t localPawn=0,localController=0,entityList=0,viewAngles=0;
     std::uint64_t health=0,team=0,pawnHandle=0,controllingBot=0,controllerAlive=0;
@@ -58,6 +78,32 @@ inline const flux::game::OffsetDefinition* aimOffset(
     for(const auto& entry:profile.offsets)
         if(entry.name==name&&entry.kind==kind&&entry.value)return &entry;
     return nullptr;
+}
+
+inline bool extractAimVisibilityOffsets(
+    const flux::game::OffsetProfile& profile,
+    AimVisibilityOffsets& output,
+    std::string& error) noexcept {
+    AimVisibilityOffsets next;
+    const auto value=[&](std::string_view name)->std::uint64_t {
+        const auto* entry=aimOffset(profile,name,flux::game::OffsetKind::FieldOffset);
+        return entry && entry->value ? *entry->value : 0;
+    };
+    next.controllerHandle=value("C_BasePlayerPawn.m_hController");
+    next.spottedState=value("C_CSPlayerPawn.m_entitySpottedState");
+    next.spotted=value("EntitySpottedState_t.m_bSpotted");
+    next.spottedByMask=value("EntitySpottedState_t.m_bSpottedByMask");
+    if (!next.complete()) {
+        error="aim-visibility profile dependencies are incomplete";
+        return false;
+    }
+    if (next.spotted > 0x100 || next.spottedByMask > 0x100) {
+        error="aim-visibility spotted-state layout is outside bounded limits";
+        return false;
+    }
+    output=next;
+    error.clear();
+    return true;
 }
 
 inline bool extractAimRuntimeOffsets(const flux::game::OffsetProfile& profile,
