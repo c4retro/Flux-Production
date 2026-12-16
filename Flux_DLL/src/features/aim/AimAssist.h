@@ -494,37 +494,112 @@ private:
         }
 
         std::uint64_t address=0;
-        std::uint64_t services=0;
-        SemanticVec3 punch{};
-        if (!fieldAddress(
+        std::uint64_t cameraServices=0;
+        std::uint64_t aimPunchServices=0;
+        SemanticVec3 cameraPunch{};
+        SemanticVec3 unpredictablePunch{};
+        SemanticVec3 predictablePunch{};
+
+        const auto readServiceVec=[&](
+            std::uint64_t owner,
+            std::uint64_t pointerOffset,
+            std::uint64_t valueOffset,
+            SemanticVec3& output)->bool {
+            if (!owner || !pointerOffset || !valueOffset)
+                return false;
+            std::uint64_t service=0;
+            std::uint64_t field=0;
+            if (!fieldAddress(owner,pointerOffset,sizeof(service),field) ||
+                !fastRead(field,service) ||
+                !flux::game::userAddress(service,sizeof(std::uint64_t)) ||
+                !fieldAddress(service,valueOffset,sizeof(output),field) ||
+                !fastRead(field,output) ||
+                !output.finite())
+                return false;
+            return true;
+        };
+
+        bool cameraRead=false;
+        if (recoilOffsets_.cameraServices &&
+            recoilOffsets_.cameraViewPunch) {
+            cameraRead=readServiceVec(
                 locked_.localPawn,
-                recoilOffsets_.aimPunchServices,
-                sizeof(services),
-                address) ||
-            !fastRead(address,services) ||
-            !flux::game::userAddress(services,sizeof(std::uint64_t)) ||
-            !fieldAddress(
-                services,
-                recoilOffsets_.predictableBaseAngle,
-                sizeof(punch),
-                address) ||
-            !fastRead(address,punch) ||
-            !punch.finite()) {
+                recoilOffsets_.cameraServices,
+                recoilOffsets_.cameraViewPunch,
+                cameraPunch);
+        }
+
+        bool unpredictableRead=false;
+        bool predictableRead=false;
+        if (recoilOffsets_.aimPunchServices) {
+            std::uint64_t serviceField=0;
+            if (fieldAddress(
+                    locked_.localPawn,
+                    recoilOffsets_.aimPunchServices,
+                    sizeof(aimPunchServices),
+                    serviceField) &&
+                fastRead(serviceField,aimPunchServices) &&
+                flux::game::userAddress(
+                    aimPunchServices,sizeof(std::uint64_t))) {
+
+                if (recoilOffsets_.unpredictableBaseAngle &&
+                    fieldAddress(
+                        aimPunchServices,
+                        recoilOffsets_.unpredictableBaseAngle,
+                        sizeof(unpredictablePunch),
+                        address) &&
+                    fastRead(address,unpredictablePunch) &&
+                    unpredictablePunch.finite())
+                    unpredictableRead=true;
+
+                if (recoilOffsets_.predictableBaseAngle &&
+                    fieldAddress(
+                        aimPunchServices,
+                        recoilOffsets_.predictableBaseAngle,
+                        sizeof(predictablePunch),
+                        address) &&
+                    fastRead(address,predictablePunch) &&
+                    predictablePunch.finite())
+                    predictableRead=true;
+            }
+        }
+
+        if (!cameraRead && !unpredictableRead && !predictableRead) {
             if (!recoilReadFailureLogged_) {
                 recoilReadFailureLogged_=true;
                 log.write(
-                    "No Recoil waiting: AimPunch service/base-angle read rejected");
+                    "No Recoil waiting: camera/AimPunch live reads rejected");
+            }
+            return true;
+        }
+
+        float punchPitch=0.0f;
+        float punchYaw=0.0f;
+        AimRecoilSampleSource source=AimRecoilSampleSource::None;
+        const float nan=(std::numeric_limits<float>::quiet_NaN)();
+        if (!selectAimRecoilSample(
+                cameraRead?cameraPunch.x:nan,
+                cameraRead?cameraPunch.y:nan,
+                unpredictableRead?unpredictablePunch.x:nan,
+                unpredictableRead?unpredictablePunch.y:nan,
+                predictableRead?predictablePunch.x:nan,
+                predictableRead?predictablePunch.y:nan,
+                punchPitch,punchYaw,source)) {
+            if (!recoilReadFailureLogged_) {
+                recoilReadFailureLogged_=true;
+                log.write(
+                    "No Recoil waiting: all live punch samples were implausible");
             }
             return true;
         }
 
         Angles compensated{};
         if (!compensateAimRecoil(
-                desired,punch.x,punch.y,compensated)) {
+                desired,punchPitch,punchYaw,compensated)) {
             if (!recoilReadFailureLogged_) {
                 recoilReadFailureLogged_=true;
                 log.write(
-                    "No Recoil waiting: AimPunch sample outside bounded limits");
+                    "No Recoil waiting: selected punch sample outside bounded limits");
             }
             return true;
         }
@@ -536,9 +611,17 @@ private:
 
         if (changed && !recoilActiveLogged_) {
             recoilActiveLogged_=true;
+            const char* sourceName=
+                source==AimRecoilSampleSource::CameraViewPunch
+                    ? "camera view punch" :
+                source==AimRecoilSampleSource::UnpredictableBaseAngle
+                    ? "unpredictable base angle" :
+                source==AimRecoilSampleSource::PredictableBaseAngle
+                    ? "predictable base angle" :
+                    "zero punch";
             log.write(
-                "No Recoil active: AimPunch predictableBaseAngle "
-                "compensated at scale 2.0");
+                std::string("No Recoil active: ")+sourceName+
+                " compensated at scale 2.0");
         }
         return true;
     }
