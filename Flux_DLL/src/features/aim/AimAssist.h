@@ -276,8 +276,9 @@ private:
         const TargetSelectionPolicy policy{
             SemanticBone::Head,
             static_cast<float>(acquisitionFovDegrees),
-            aimPlayersMode==kMinAimPlayers,
-            true // Owner-validated local-controller visibility is required.
+            aimPlayersMode==0,
+            true, // Owner-validated local-controller visibility is required.
+            aimPlayersMode==2
         };
         if (!selectFromAimRuntimeFrame(frame,policy,selected)) {
             error=
@@ -338,7 +339,8 @@ private:
         if (!fieldAddress(locked_.targetPawn,offsets_.team,sizeof(targetTeam),address) ||
             !fastRead(address,targetTeam) ||
             targetTeam!=locked_.targetTeam ||
-            (aimPlayersMode==kMinAimPlayers && targetTeam==localTeam) ||
+            (aimPlayersMode==0 && targetTeam==localTeam) ||
+            (aimPlayersMode==2 && targetTeam!=localTeam) ||
             (targetTeam!=2 && targetTeam!=3)) {
             error="locked target team invalid";
             return false;
@@ -465,7 +467,7 @@ private:
                     "Aim Lock v7 active: MMB acquired visible persistent Head target; "
                     "model="+model+" source_index=7 FOV="+
                     std::to_string(acquisitionFovDegrees)+" PLAYERS="+
-                    (aimPlayersMode==kMinAimPlayers?"ENEMY":"ALL"));
+                    (aimPlayersMode==0?"ENEMY":aimPlayersMode==2?"TEAM":"ALL"));
                 loggedFirstApplication_=true;
             }
         } catch (const std::exception& e) {
