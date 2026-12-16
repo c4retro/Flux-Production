@@ -76,12 +76,15 @@ public:
     std::size_t selected() const noexcept { return selected_; }
     bool enabled(std::size_t rowIndex, const Settings& settings) const noexcept;
     bool canSelect(std::size_t rowIndex, const Settings& settings) const noexcept;
+    void setAimPlayersRuntimeLocked(bool locked) noexcept { aimPlayersRuntimeLocked_ = locked; }
+    bool aimPlayersRuntimeLocked() const noexcept { return aimPlayersRuntimeLocked_; }
 private:
     // Safe fallback; the constructor chooses the first enabled selectable row.
     std::size_t selected_ = 11;
     // Menu starts hidden in CS2; Insert reveals it.
     bool visible_ = false;
     bool shutdown_ = false;
+    bool aimPlayersRuntimeLocked_ = false;
     MenuCapabilities capabilities_;
 };
 }
