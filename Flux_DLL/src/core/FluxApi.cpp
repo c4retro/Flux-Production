@@ -74,9 +74,12 @@ struct Session {
     flux::features::aim::AimGameModePolicy refreshAimModePolicy() noexcept {
         const auto policy=aimGameModeProbe.policy();
         const bool locked=flux::features::aim::aimPlayersSelectorLocked(policy);
+        const bool casualRestricted=flux::features::aim::aimPlayersCasualRestricted(policy);
         if(menu.aimPlayersRuntimeLocked()!=locked ||
+           menu.aimPlayersCasualRestricted()!=casualRestricted ||
            menu.espPlayersRuntimeLocked()!=locked) {
             menu.setAimPlayersRuntimeLocked(locked);
+            menu.setAimPlayersCasualRestricted(casualRestricted);
             menu.setEspPlayersRuntimeLocked(locked);
             layoutValid=false;
         }
