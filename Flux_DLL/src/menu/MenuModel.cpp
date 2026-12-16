@@ -53,8 +53,8 @@ std::string formatValue(const MenuRow& row, const Settings& settings) {
     if (row.boolean) return settings.*(row.boolean) ? "1" : "0";
     if (!row.integer) return {};
     if (row.integer == &Settings::aimPlayers) {
-        static constexpr std::array<std::string_view, 2> names{
-            "ENEMY", "ALL"
+        static constexpr std::array<std::string_view, 3> names{
+            "ENEMY", "ALL", "TEAM"
         };
         const auto index = static_cast<std::size_t>(
             std::clamp(settings.aimPlayers, kMinAimPlayers, kMaxAimPlayers));
@@ -130,6 +130,8 @@ bool MenuModel::canSelect(std::size_t rowIndex, const Settings& settings) const 
     if (rowIndex >= menuRows().size()) return false;
     const auto& row=menuRows()[rowIndex];
     if (row.capability==RowCapability::AimPlayers && aimPlayersRuntimeLocked_)
+        return false;
+    if (row.integer==&Settings::espPlayers && espPlayersRuntimeLocked_)
         return false;
     return row.selectable() && enabled(rowIndex, settings);
 }
