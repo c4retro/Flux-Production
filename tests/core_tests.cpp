@@ -1793,6 +1793,8 @@ int main() {
             entry.value=value;
             profile.offsets.push_back(std::move(entry));
         };
+        add("C_BasePlayerPawn.m_pCameraServices",0x08);
+        add("CPlayer_CameraServices.m_vecCsViewPunchAngle",0x0C);
         add("C_BasePlayerPawn.m_pWeaponServices",0x10);
         add("CPlayer_WeaponServices.m_hActiveWeapon",0x20);
         add("C_BasePlayerWeapon.m_iClip1",0x30);
@@ -1801,6 +1803,8 @@ int main() {
         add("C_CSPlayerPawn.m_flInterpolatedInaccuracy",0x60);
         add("C_CSWeaponBase.m_fAccuracyPenalty",0x70);
         add("C_CSPlayerPawn.m_pAimPunchServices",0x80);
+        add("CCSPlayer_AimPunchServices.m_predictableBaseAngle",0x84);
+        add("CCSPlayer_AimPunchServices.m_unpredictableBaseAngle",0x88);
         add("CCSPlayer_AimPunchServices.m_predictableBaseTick",0x90);
         add("CCSPlayer_AimPunchServices.m_predictableBaseTickInterpAmount",0xA0);
 
