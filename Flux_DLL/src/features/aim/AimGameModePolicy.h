@@ -29,8 +29,15 @@ inline constexpr int effectiveAimPlayers(
     AimGameModePolicy policy,
     int persistedSelection) noexcept {
     if (policy == AimGameModePolicy::FreeForAll)
-        return 1; // ALL
+        return 1; // Deathmatch automatically targets all non-local players.
+    if (policy == AimGameModePolicy::Team)
+        return persistedSelection == 2 ? 2 : 0; // Casual exposes ENEMY / TEAM only.
     return flux::normalizeAimPlayers(persistedSelection);
+}
+
+inline constexpr bool aimPlayersCasualRestricted(
+    AimGameModePolicy policy) noexcept {
+    return policy == AimGameModePolicy::Team;
 }
 
 inline constexpr int effectiveEspPlayers(
