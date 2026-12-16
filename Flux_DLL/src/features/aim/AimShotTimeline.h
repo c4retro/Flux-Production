@@ -85,7 +85,7 @@ struct AimShotState {
             std::abs(interpolatedInaccuracy)<1000.0f &&
             std::isfinite(accuracyPenalty) &&
             std::abs(accuracyPenalty)<1000.0f &&
-            predictableBaseTick>=0 &&
+            predictableBaseTick>=-1 &&
             std::isfinite(predictableBaseTickInterpAmount) &&
             predictableBaseTickInterpAmount>=-1.0f &&
             predictableBaseTickInterpAmount<=2.0f;
