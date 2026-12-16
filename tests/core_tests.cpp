@@ -67,7 +67,7 @@ int main() {
     test("default_schema_and_round_trip", [] {
         const Settings defaults;
         require(defaults.smoothing == 5 && defaults.fov == 5 && defaults.aimPlayers == 0 &&
-                !defaults.aimbot && !defaults.esp, "wrong defaults");
+                defaults.aimKey == 0 && !defaults.aimbot && !defaults.esp, "wrong defaults");
         Settings restored; restored.fov = 12;
         std::string error;
         require(deserialize(serialize(defaults), restored, error) && restored == defaults, "default round trip");
@@ -84,6 +84,7 @@ int main() {
             original.smoothing = static_cast<int>(random() % 30U) + 1;
             original.accentColor = static_cast<int>(random() % 7U);
             original.boneTarget = static_cast<int>(random() % 4U);
+            original.aimKey = static_cast<int>(random() % 3U);
             original.aimPlayers = static_cast<int>(random() % 3U);
             // Only one firing mode may be active in any valid profile.
             if (original.autoFire) {
