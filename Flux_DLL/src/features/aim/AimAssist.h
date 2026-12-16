@@ -302,6 +302,12 @@ private:
             " recoil_index="+std::to_string(state.recoilIndex)+
             " inaccuracy="+std::to_string(state.interpolatedInaccuracy)+
             " accuracy_penalty="+std::to_string(state.accuracyPenalty)+
+            " camera_punch="+std::to_string(state.cameraPunchPitch)+","+
+                std::to_string(state.cameraPunchYaw)+
+            " predictable_punch="+std::to_string(state.predictablePunchPitch)+","+
+                std::to_string(state.predictablePunchYaw)+
+            " unpredictable_punch="+std::to_string(state.unpredictablePunchPitch)+","+
+                std::to_string(state.unpredictablePunchYaw)+
             " punch_tick="+std::to_string(state.predictableBaseTick)+
             " punch_interp="+std::to_string(state.predictableBaseTickInterpAmount);
     }
@@ -312,14 +318,26 @@ private:
             return false;
 
         const auto& memory=*memory_;
+        std::uint64_t cameraServices=0;
         std::uint64_t weaponServices=0;
         std::uint32_t weaponHandle=0;
         std::uint64_t entityList=0;
         std::uint64_t chunk=0;
         std::uint64_t weapon=0;
         std::uint64_t aimPunchServices=0;
+        SemanticVec3 cameraPunch{};
+        SemanticVec3 predictablePunch{};
+        SemanticVec3 unpredictablePunch{};
 
         if (!aimRead(
+                memory,locked_.localPawn,
+                timelineOffsets_.cameraServices,cameraServices) ||
+            !aimPointerOkay(memory,cameraServices) ||
+            !aimRead(
+                memory,cameraServices,
+                timelineOffsets_.cameraViewPunch,cameraPunch) ||
+            !cameraPunch.finite() ||
+            !aimRead(
                 memory,locked_.localPawn,
                 timelineOffsets_.weaponServices,weaponServices) ||
             !aimPointerOkay(memory,weaponServices) ||
@@ -368,6 +386,16 @@ private:
             !aimPointerOkay(memory,aimPunchServices) ||
             !aimRead(
                 memory,aimPunchServices,
+                timelineOffsets_.predictableBaseAngle,
+                predictablePunch) ||
+            !predictablePunch.finite() ||
+            !aimRead(
+                memory,aimPunchServices,
+                timelineOffsets_.unpredictableBaseAngle,
+                unpredictablePunch) ||
+            !unpredictablePunch.finite() ||
+            !aimRead(
+                memory,aimPunchServices,
                 timelineOffsets_.predictableBaseTick,
                 next.predictableBaseTick) ||
             !aimRead(
@@ -376,6 +404,12 @@ private:
                 next.predictableBaseTickInterpAmount))
             return false;
 
+        next.cameraPunchPitch=cameraPunch.x;
+        next.cameraPunchYaw=cameraPunch.y;
+        next.predictablePunchPitch=predictablePunch.x;
+        next.predictablePunchYaw=predictablePunch.y;
+        next.unpredictablePunchPitch=unpredictablePunch.x;
+        next.unpredictablePunchYaw=unpredictablePunch.y;
         next.valid=true;
         if (!next.plausible())
             return false;
