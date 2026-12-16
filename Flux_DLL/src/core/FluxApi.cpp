@@ -73,7 +73,7 @@ struct Session {
     bool layoutValid = false, layoutVisible = false, layoutSaved = false;
     flux::features::aim::AimGameModePolicy refreshAimModePolicy() noexcept {
         const auto policy=aimGameModeProbe.policy();
-        const bool locked=flux::features::aim::aimPlayersForcedEnemy(policy);
+        const bool locked=flux::features::aim::aimPlayersSelectorLocked(policy);
         if(menu.aimPlayersRuntimeLocked()!=locked) {
             menu.setAimPlayersRuntimeLocked(locked);
             layoutValid=false;
