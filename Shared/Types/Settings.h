@@ -16,7 +16,7 @@ struct Settings {
     bool noRecoil = false;
     bool noSpread = false;
     int fov = 5;
-    int aimPlayers = 0; // 0=ENEMY, 1=ALL. ALL still excludes the local pawn.
+    int aimPlayers = 0; // 0=ENEMY, 1=ALL, 2=TEAM. Local pawn is always excluded.
     bool esp = false; // Legacy profile key; ESP is now a heading, not an interactive toggle.
     bool box = false;
     bool glow = false;
@@ -54,9 +54,10 @@ inline constexpr int normalizeAimFov(int value) noexcept {
         (value > kMaxAimFov ? kMaxAimFov : value);
 }
 inline constexpr int kMinAimPlayers = 0;
-inline constexpr int kMaxAimPlayers = 1;
+inline constexpr int kMaxAimPlayers = 2;
 inline constexpr int normalizeAimPlayers(int value) noexcept {
-    return value <= kMinAimPlayers ? kMinAimPlayers : kMaxAimPlayers;
+    return value < kMinAimPlayers ? kMinAimPlayers :
+        (value > kMaxAimPlayers ? kMaxAimPlayers : value);
 }
 inline constexpr int kMinFireKey = 0;
 inline constexpr int kMaxFireKey = 3;
