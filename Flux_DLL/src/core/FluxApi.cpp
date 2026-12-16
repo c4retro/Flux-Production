@@ -9,6 +9,7 @@
 #include "Flux_DLL/src/renderer/Dx11Renderer.h"
 #include "Flux_DLL/src/features/esp/Esp.h"
 #include "Flux_DLL/src/features/aim/AimBoneSemanticProbe.h"
+#include "Flux_DLL/src/features/aim/AimVisibilityProbe.h"
 #include "Flux_DLL/src/features/misc/Skittles.h"
 #include "Flux_DLL/src/features/misc/VisualSuppressions.h"
 #include <cstdio>
@@ -61,6 +62,7 @@ struct Session {
     std::unique_ptr<flux::Dx11Renderer> renderer;
     flux::Esp esp;
     flux::features::aim::AimBoneSemanticProbe aimBoneProbe;
+    flux::features::aim::AimVisibilityProbe aimVisibilityProbe;
     flux::features::Skittles skittles;
     flux::features::VisualSuppressions visualSuppressions;
     std::vector<flux::DrawCommand> layoutCache;
@@ -71,6 +73,7 @@ struct Session {
         : store(path),
           esp(path.parent_path() / L"offsets.json"),
           aimBoneProbe(path.parent_path() / L"offsets.json"),
+          aimVisibilityProbe(path.parent_path() / L"offsets.json"),
           visualSuppressions(path.parent_path() / L"offsets.json") {
         savesDirectory = flux::profileSaveDirectory(path);
         log.open(logs, "flux");
@@ -444,6 +447,10 @@ FluxResult FLUX_CALL render(FluxHandle handle, std::uint32_t width, std::uint32_
             // When disabled, no bone-probe sampling or labels are produced.
             if (flux::features::aim::aimBoneSemanticProbeEnabled()) {
                 auto probe = s.aimBoneProbe.draw(width,height);
+                commands.insert(commands.end(),probe.begin(),probe.end());
+            }
+            if (flux::features::aim::aimVisibilityProbeEnabled()) {
+                auto probe = s.aimVisibilityProbe.draw(width,height);
                 commands.insert(commands.end(),probe.begin(),probe.end());
             }
             s.renderer->draw(commands, width, height);
