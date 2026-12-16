@@ -1296,3 +1296,12 @@ Add anything here freely. This file is intentionally allowed to be messy while i
 - Deathmatch locking must not overwrite the stored preference.
 - Detailed policy: `docs/AIM_GAME_MODE_POLICY_V3.md`.
 
+## 2026-12-16 — Aim Players mode-policy clarification v4
+- Final owner clarification:
+  - Deathmatch: `Aim Players = ALL`, locked/non-selectable.
+  - Casual: `ENEMY / ALL` both available and selectable; default ENEMY.
+  - Unknown/custom: `ENEMY / ALL` both available and selectable.
+- Deathmatch runtime already uses ALL semantics; v4 changes the locked menu display to match that actual target pool.
+- Deathmatch lock does not overwrite the stored preference used by Casual/unknown modes.
+- Detailed policy: `docs/AIM_GAME_MODE_POLICY_V4.md`.
+
