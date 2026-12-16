@@ -97,7 +97,8 @@ std::vector<DrawCommand> buildMenuLayout(const MenuModel& menu,const Settings& s
             row.selectable() && !menu.canSelect(i,settings) ? kDisabledText : kWhite;
         txt(x+24+static_cast<float>(row.indent)*24,textY,std::string(row.label),rowColor);
         auto value=
-            row.capability==RowCapability::AimPlayers && menu.aimPlayersRuntimeLocked()
+            (row.capability==RowCapability::AimPlayers && menu.aimPlayersRuntimeLocked()) ||
+            (row.integer==&Settings::espPlayers && menu.espPlayersRuntimeLocked())
                 ? std::string("ALL")
                 : formatValue(row,settings);
         if(!value.empty()) {
