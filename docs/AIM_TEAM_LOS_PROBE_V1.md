@@ -1,0 +1,132 @@
+# Aim Team LOS Probe v1
+
+Date: 2026-12-16
+
+## Purpose
+
+Prove a real teammate line-of-sight signal in Casual without changing production
+AimAssist behavior.
+
+This probe exists because owner runtime testing disproved the spotted-state path
+for teammate visibility:
+
+```text
+visible teammate:
+T=4 L=1 SPOTTED=0 MASK=00000000:00000000 BIT[L]=0 BIT[L-1]=0
+
+same teammate behind wall:
+T=4 L=1 SPOTTED=0 MASK=00000000:00000000 BIT[L]=0 BIT[L-1]=0
+```
+
+Therefore TEAM targeting cannot safely use `m_bSpotted` or
+`m_bSpottedByMask`.
+
+## Matching Dumper profile
+
+Repository:
+
+`c4retro/Cs2Dumper`
+
+Branch:
+
+`feature/aim-team-los-profile-v1`
+
+Exact profile commit:
+
+`7e2da17791da214e7abe645542a0a20a1fa5d1a2`
+
+Strict profile size:
+
+`87 entries`
+
+New strict LOS dependencies:
+
+- `Research.TraceShape`
+- `Research.InitTraceEntitiesOnly`
+- `Research.pGameTraceManager`
+
+Dumper validation:
+
+- strict profile exporter: PASS;
+- Windows Release x64: PASS;
+- exact-source package: PASS.
+
+No live function RVA is hardcoded in FLUX. All three addresses must come from the
+generated exact-build profile.
+
+## FLUX probe behavior
+
+Hotkey:
+
+`F9`
+
+F7 and F8 remain unchanged.
+
+F9:
+
+- toggles the teammate LOS diagnostic overlay;
+- locks one living same-team player nearest the crosshair;
+- keeps that exact teammate locked through occlusion;
+- performs a bounded in-process Source 2 trace at 125 ms cadence;
+- reports target slot, hit classification, trace fraction and LOS result;
+- never feeds AimAssist;
+- never changes view angles;
+- never changes target selection;
+- never changes enemy visibility enforcement.
+
+Expected display shape:
+
+```text
+TEAM LOS / T=4 HIT=TARGET FRAC=0.873 LOS=1
+```
+
+or:
+
+```text
+TEAM LOS / T=4 HIT=OTHER FRAC=0.312 LOS=0
+```
+
+Visibility interpretation for the probe:
+
+- `LOS=1` if the trace directly hits the locked teammate;
+- `LOS=1` if the trace reaches effectively full fraction;
+- otherwise `LOS=0`.
+
+## Safety / failure behavior
+
+The probe is exact-build only.
+
+It rejects if:
+
+- the generated 87-entry profile is missing;
+- any LOS dependency is missing;
+- the installed build/module fingerprint differs;
+- any generated RVA falls outside `client.dll`;
+- the trace manager pointer is unavailable;
+- the trace ABI produces an invalid fraction;
+- the guarded engine call faults.
+
+The engine call is isolated behind Windows SEH. A rejected trace must not become a
+production TEAM visibility decision.
+
+## Owner runtime proof required
+
+In Casual:
+
+1. Run the matching 87-entry Dumper and replace FLUX `offsets.json`.
+2. Launch the probe build.
+3. Press F9.
+4. Aim near one teammate until `T=<slot>` stabilizes.
+5. Capture the F9 line while the teammate is clearly visible.
+6. Keep the same teammate locked and move them behind a solid wall.
+7. Capture the F9 line again.
+
+Promotion criteria:
+
+- visible teammate consistently reports `LOS=1`;
+- same teammate behind solid wall consistently reports `LOS=0`;
+- no crashes or movement stall;
+- F7 enemy visibility remains unchanged;
+- F8 mode detection remains unchanged.
+
+Only after owner proof may TEAM AimAssist consume this LOS path.
