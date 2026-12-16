@@ -508,6 +508,7 @@ FluxResult FLUX_CALL getState(FluxHandle handle, FluxStateV1* output) noexcept {
         state.no_smoke = a.noSmoke ? 1U : 0U;
         state.aim_players =
             flux::features::aim::effectiveAimPlayers(modePolicy,a.aimPlayers);
+        state.aim_key = std::clamp(a.aimKey,kMinAimKey,kMaxAimKey);
         std::snprintf(state.status, sizeof(state.status), "%s", s.status.c_str());
         *output = state;
         return FluxResult::Ok;
