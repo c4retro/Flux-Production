@@ -32,6 +32,8 @@ namespace flux::features::aim {
 // - FOV is acquisition-only: after a valid target is acquired, MMB holds that
 //   target until release or target/local state becomes invalid;
 // - full 64-slot selection runs only for acquisition/reacquisition;
+// - acquisition uses guarded in-process reads instead of cross-process
+//   VirtualQueryEx/ReadProcessMemory calls against our own process;
 // - locked tracking uses a minimal in-process validated read path;
 // - no smoothing, autofire, triggerbot, recoil/spread changes, visibility
 //   inference or anti-cheat behavior.
@@ -92,7 +94,7 @@ public:
             } catch (...) {
                 workerStartFailed_=true;
                 requested_.store(false,std::memory_order_release);
-                log.write("Aim Lock v5 disabled: cannot start background acquisition worker");
+                log.write("Aim Lock v6 disabled: cannot start background acquisition worker");
             }
         }
     }
@@ -132,6 +134,55 @@ private:
         return flux::game::checkedAdd(base,offset,output) &&
             flux::game::userAddress(output,size);
     }
+
+    // AimAssist runs inside cs2.exe. The generic WindowsReadOnlyMemory backend is
+    // deliberately conservative and uses VirtualQueryEx + ReadProcessMemory,
+    // which is appropriate for external diagnostics but unnecessarily expensive
+    // for the acquisition hot path here. Preserve the same bounded/readability
+    // checks while using guarded in-process memcpy for actual reads.
+    class GuardedInProcessMemory final : public flux::game::ReadOnlyMemory {
+    public:
+        bool readable(std::uint64_t address,std::size_t size) const noexcept override {
+            if (!flux::game::userAddress(address,size))
+                return false;
+            MEMORY_BASIC_INFORMATION region{};
+            if (!VirtualQuery(
+                    reinterpret_cast<const void*>(address),
+                    &region,
+                    sizeof(region)))
+                return false;
+            if (region.State!=MEM_COMMIT ||
+                (region.Protect&(PAGE_GUARD|PAGE_NOACCESS)))
+                return false;
+            const DWORD protection=region.Protect&0xff;
+            if (protection!=PAGE_READONLY &&
+                protection!=PAGE_READWRITE &&
+                protection!=PAGE_WRITECOPY &&
+                protection!=PAGE_EXECUTE_READ &&
+                protection!=PAGE_EXECUTE_READWRITE &&
+                protection!=PAGE_EXECUTE_WRITECOPY)
+                return false;
+            const auto begin=reinterpret_cast<std::uint64_t>(region.BaseAddress);
+            std::uint64_t end=0;
+            return flux::game::checkedAdd(begin,region.RegionSize,end) &&
+                address>=begin && address<=end && size<=end-address;
+        }
+
+        bool read(std::uint64_t address,std::span<std::byte> bytes) const noexcept override {
+            if (bytes.size()>128U*1024U*1024U ||
+                !flux::game::userAddress(address,bytes.size()))
+                return false;
+            __try {
+                std::memcpy(
+                    bytes.data(),
+                    reinterpret_cast<const void*>(address),
+                    bytes.size());
+            } __except(EXCEPTION_EXECUTE_HANDLER) {
+                return false;
+            }
+            return true;
+        }
+    };
 
     void workerLoop(std::stop_token stop,flux::win::Logger& log) noexcept {
         using namespace std::chrono_literals;
@@ -385,7 +436,7 @@ private:
             lastFailure_.clear();
             if (acquiredNow && !loggedFirstApplication_) {
                 log.write(
-                    "Aim Lock v5 active: MMB acquired persistent Head target; "
+                    "Aim Lock v6 active: MMB acquired persistent Head target; "
                     "model="+model+" source_index=7 FOV="+
                     std::to_string(acquisitionFovDegrees)+" PLAYERS="+
                     (aimPlayersMode==kMinAimPlayers?"ENEMY":"ALL"));
@@ -407,7 +458,7 @@ private:
 
         if (!profileReady_) {
             log.write(
-                "Aim Lock v5 disabled: exact owner-observed profile/bindings unavailable");
+                "Aim Lock v6 disabled: exact owner-observed profile/bindings unavailable");
             return false;
         }
 
@@ -418,7 +469,7 @@ private:
                     profile_.expectedVersion,
                     installed.version,
                     reason)!=flux::game::Compatibility::Exact) {
-                log.write("Aim Lock v5 disabled: generated profile mismatch: "+reason);
+                log.write("Aim Lock v6 disabled: generated profile mismatch: "+reason);
                 return false;
             }
 
@@ -431,12 +482,11 @@ private:
                 sizeof(std::array<float,3>)>
                     client->imageSize-offsets_.viewAngles) {
                 log.write(
-                    "Aim Lock v5 disabled: client.dll/view-angle bounds unavailable");
+                    "Aim Lock v6 disabled: client.dll/view-angle bounds unavailable");
                 return false;
             }
 
-            memory_=std::make_unique<flux::game::WindowsReadOnlyMemory>(
-                GetCurrentProcessId());
+            memory_=std::make_unique<GuardedInProcessMemory>();
             observedVersion_=installed.version;
             clientBase_=client->base;
             clientSize_=client->imageSize;
@@ -446,20 +496,20 @@ private:
                     viewAnglesAddress_,
                     sizeof(std::array<float,3>))) {
                 log.write(
-                    "Aim Lock v5 disabled: view-angle address is not writable");
+                    "Aim Lock v6 disabled: view-angle address is not writable");
                 return false;
             }
             permitted_=true;
             log.write(
-                "Aim Lock v5 ready: exact build/model gate passed; "
+                "Aim Lock v6 ready: exact build/model gate passed; "
                 "FOV remains 1..25 acquisition-only; locked target uses "
                 "minimal direct in-process tracking reads");
             return true;
         } catch (const std::exception& e) {
             log.write(
-                std::string("Aim Lock v5 disabled: initialization failed: ")+e.what());
+                std::string("Aim Lock v6 disabled: initialization failed: ")+e.what());
         } catch (...) {
-            log.write("Aim Lock v5 disabled: initialization failed");
+            log.write("Aim Lock v6 disabled: initialization failed");
         }
         return false;
     }
@@ -526,7 +576,7 @@ private:
             return;
         lastFailure_=std::move(failure);
         if (diagnosticsLogged_<16) {
-            log.write("Aim Lock v5 waiting: "+lastFailure_);
+            log.write("Aim Lock v6 waiting: "+lastFailure_);
             ++diagnosticsLogged_;
         }
     }
@@ -535,7 +585,7 @@ private:
     AimRuntimeOffsets offsets_{};
     std::array<RuntimeModelBinding,2> bindings_{};
     flux::game::GameVersion observedVersion_;
-    std::unique_ptr<flux::game::WindowsReadOnlyMemory> memory_;
+    std::unique_ptr<flux::game::ReadOnlyMemory> memory_;
     std::uint64_t clientBase_=0;
     std::uint64_t clientSize_=0;
     std::uint64_t viewAnglesAddress_=0;
