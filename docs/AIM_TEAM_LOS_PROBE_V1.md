@@ -130,3 +130,29 @@ Promotion criteria:
 - F8 mode detection remains unchanged.
 
 Only after owner proof may TEAM AimAssist consume this LOS path.
+
+
+## Diagnostic status correction v2
+
+Owner screenshots from the first runtime test exposed a diagnostic UI bug:
+
+- the probe could reject during construction, for example because the installed
+  `offsets.json` was not the generated 87-entry LOS profile;
+- pressing F9 then called `resetForToggle()`;
+- that reset replaced the real rejection reason with the generic
+  `aim near one living teammate` prompt while leaving the probe rejected.
+
+Result: the overlay could look idle even though no acquisition or trace attempt was
+possible.
+
+v2 preserves rejection reasons across F9 toggles. This change does not alter:
+
+- teammate acquisition;
+- trace ABI;
+- LOS interpretation;
+- AimAssist;
+- enemy visibility;
+- view-angle writes.
+
+If v2 reports `requires generated 87-entry LOS profile`, regenerate/copy the matching
+Dumper `output/flux/offsets.json` before further LOS testing.
