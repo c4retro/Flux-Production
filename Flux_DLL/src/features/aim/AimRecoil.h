@@ -9,7 +9,7 @@
 
 namespace flux::features::aim {
 
-inline constexpr float kAimRecoilCompensationScale = 2.0f;
+inline constexpr float kAimRecoilCompensationScale = 2.25f;
 inline constexpr float kMaxPlausibleAimPunchDegrees = 45.0f;
 
 enum class AimRecoilSampleSource {
@@ -96,12 +96,10 @@ inline bool selectAimRecoilSample(
     float& pitch,float& yaw,
     AimRecoilSampleSource& source) noexcept {
 
-    if (nonzeroAimPunch(cameraPitch,cameraYaw)) {
-        pitch=cameraPitch;
-        yaw=cameraYaw;
-        source=AimRecoilSampleSource::CameraViewPunch;
-        return true;
-    }
+    // Direct view-angle compensation must prefer AimPunch service
+    // angles. Camera view-punch is a visual/camera signal and is retained only
+    // as a diagnostic fallback indicator; using it as the primary steering
+    // source caused owner-observed downward/chest bias on this build.
     if (nonzeroAimPunch(unpredictablePitch,unpredictableYaw)) {
         pitch=unpredictablePitch;
         yaw=unpredictableYaw;
@@ -115,9 +113,9 @@ inline bool selectAimRecoilSample(
         return true;
     }
 
-    if (plausibleAimPunch(cameraPitch,cameraYaw) ||
-        plausibleAimPunch(unpredictablePitch,unpredictableYaw) ||
-        plausibleAimPunch(predictablePitch,predictableYaw)) {
+    if (plausibleAimPunch(unpredictablePitch,unpredictableYaw) ||
+        plausibleAimPunch(predictablePitch,predictableYaw) ||
+        plausibleAimPunch(cameraPitch,cameraYaw)) {
         pitch=0.0f;
         yaw=0.0f;
         source=AimRecoilSampleSource::None;
@@ -143,11 +141,15 @@ inline bool compensateAimRecoil(
         std::abs(punchYaw) > kMaxPlausibleAimPunchDegrees)
         return false;
 
+    // Preserve the semantic Head anchor. Vertical recoil correction
+    // may only bias upward from the raw Head solution; a sign-flipped punch
+    // sample must never drag the applied pitch down toward chest/body.
+    const float verticalCorrection=std::abs(punchPitch) * scale;
     Angles next{
         std::clamp(
-            desired.pitch - punchPitch * scale,
+            desired.pitch - verticalCorrection,
             -89.0f,
-            89.0f),
+            desired.pitch),
         normalizeYaw(desired.yaw - punchYaw * scale)
     };
     if (!next.finite())
