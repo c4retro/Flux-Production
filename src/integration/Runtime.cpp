@@ -96,7 +96,9 @@ struct Runtime {
     flux::features::aim::AimAssist aimAssist;
     flux::features::aim::NoSpreadCvar noSpread;
     bool hadFocus=false;bool aimProbeHotkeyHeld=false;bool visibilityProbeHotkeyHeld=false;bool modeProbeHotkeyHeld=false;bool hooksInitialized=false;FluxDxgiMethods methods{};
-    std::atomic<bool> captureGameInput{false};HWND inputWindow=nullptr;WNDPROC originalWindowProc=nullptr;bool inputCaptureInstalled=false;
+    std::atomic<bool> captureGameInput{false};
+    std::atomic<bool> noSpreadRequested{false};
+    HWND inputWindow=nullptr;WNDPROC originalWindowProc=nullptr;bool inputCaptureInstalled=false;
     unsigned deviceLosses=0;
     static flux::win::UniqueHandle event(const wchar_t* name){if(!*name)return {};flux::win::UniqueHandle e(OpenEventW(EVENT_MODIFY_STATE,FALSE,name));if(!e)throw std::runtime_error(flux::win::win32Error("open integration event",GetLastError()));return e;}
     explicit Runtime(const FluxBootstrapV2& r):
@@ -268,7 +270,11 @@ struct Runtime {
         }
         FluxStateV1 state{};state.struct_size=sizeof(state);check(api.get_state(session,&state),"shutdown state");
         captureGameInput.store(state.visible!=0,std::memory_order_release);
-        noSpread.tick(state.settings.no_spread!=0,log);
+        // Do not call into ICvar from the Present/input callback. The worker
+        // thread applies this request outside the render path.
+        noSpreadRequested.store(
+            state.settings.no_spread!=0,
+            std::memory_order_release);
         if(state.shutdown_requested) {captureGameInput.store(false,std::memory_order_release);bunnyHop.reset();requestStop();return;}
         // Aim activation is a persisted production choice. The menu still
         // fail-closes AimAssist while visible, so selecting LMB cannot make
@@ -421,7 +427,13 @@ struct Runtime {
             checkHook(MH_EnableHook(MH_ALL_HOOKS),"enable DXGI callbacks");
             log.write("DXGI callbacks installed; waiting for matching window/device; no VTable changed");
             const auto start=GetTickCount64();
-            while(WaitForSingleObject(stop.get(),100)==WAIT_TIMEOUT){
+            while(WaitForSingleObject(stop.get(),16)==WAIT_TIMEOUT){
+                // Engine CVar mutations are kept off the Present/render callback.
+                // This worker is the only thread allowed to apply No Spread.
+                noSpread.tick(
+                    noSpreadRequested.load(std::memory_order_acquire),
+                    log);
+
                 // Renderer setup must complete, but an invisible menu and disabled Box
                 // legitimately submit no overlay frames. Do not kill a healthy DLL.
                 if(!rendererEverReady.load(std::memory_order_acquire) &&
@@ -438,6 +450,7 @@ struct Runtime {
             // prologue may not have incremented calls yet. Pinning the DLL and
             // retaining trampolines also protects that late return path.
         }
+        noSpreadRequested.store(false,std::memory_order_release);
         restoreInputCapture();
         noSpread.reset(&log);
         {std::lock_guard lock(renderMutex);releaseTarget();if(session){FluxReleaseQuiescentSession(session);session=nullptr;}context1.Reset();device1.Reset();context.Reset();device.Reset();}
