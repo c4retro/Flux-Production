@@ -9,8 +9,10 @@
 
 namespace flux::features::aim {
 
-inline constexpr float kAimRecoilCompensationScale = 2.25f;
-inline constexpr float kMaxPlausibleAimPunchDegrees = 45.0f;
+inline constexpr float kAimRecoilCompensationScale = 2.35f;
+inline constexpr float kMaxPlausibleAimPunchDegrees = 10.0f;
+inline constexpr float kMaxAppliedVerticalRecoilDegrees = 4.0f;
+inline constexpr float kMaxAppliedYawRecoilDegrees = 4.0f;
 
 enum class AimRecoilSampleSource {
     None,
@@ -141,16 +143,25 @@ inline bool compensateAimRecoil(
         std::abs(punchYaw) > kMaxPlausibleAimPunchDegrees)
         return false;
 
-    // Preserve the semantic Head anchor. Vertical recoil correction
-    // may only bias upward from the raw Head solution; a sign-flipped punch
-    // sample must never drag the applied pitch down toward chest/body.
-    const float verticalCorrection=std::abs(punchPitch) * scale;
+    // Positive AimPunch pitch is the only vertical signal we apply.
+    // Negative/noisy pitch is ignored rather than mirrored upward. Both axes
+    // are hard-capped so a bad-but-plausible sample cannot launch view angles
+    // toward the sky.
+    const float verticalCorrection=std::clamp(
+        punchPitch>0.0f ? punchPitch*scale : 0.0f,
+        0.0f,
+        kMaxAppliedVerticalRecoilDegrees);
+    const float yawCorrection=std::clamp(
+        punchYaw*scale,
+        -kMaxAppliedYawRecoilDegrees,
+        kMaxAppliedYawRecoilDegrees);
+
     Angles next{
         std::clamp(
             desired.pitch - verticalCorrection,
             -89.0f,
             desired.pitch),
-        normalizeYaw(desired.yaw - punchYaw * scale)
+        normalizeYaw(desired.yaw - yawCorrection)
     };
     if (!next.finite())
         return false;
