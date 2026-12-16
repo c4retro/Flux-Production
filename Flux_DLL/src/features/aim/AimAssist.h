@@ -273,12 +273,13 @@ private:
             return false;
 
         TargetSelection selected;
-        const TargetSelectionPolicy policy{
+        TargetSelectionPolicy policy{
             SemanticBone::Head,
             static_cast<float>(acquisitionFovDegrees),
-            aimPlayersMode==kMinAimPlayers,
+            aimPlayersMode==kAimPlayersEnemy,
             true // Owner-validated local-controller visibility is required.
         };
+        policy.teamOnly=aimPlayersMode==kAimPlayersTeam;
         if (!selectFromAimRuntimeFrame(frame,policy,selected)) {
             error=
                 "no visible eligible exact-model head inside "+
@@ -338,8 +339,7 @@ private:
         if (!fieldAddress(locked_.targetPawn,offsets_.team,sizeof(targetTeam),address) ||
             !fastRead(address,targetTeam) ||
             targetTeam!=locked_.targetTeam ||
-            (aimPlayersMode==kMinAimPlayers && targetTeam==localTeam) ||
-            (targetTeam!=2 && targetTeam!=3)) {
+            !flux::aimPlayerIncluded(aimPlayersMode,localTeam,targetTeam)) {
             error="locked target team invalid";
             return false;
         }
