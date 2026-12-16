@@ -643,8 +643,6 @@ private:
         if (changed && !recoilActiveLogged_) {
             recoilActiveLogged_=true;
             const char* sourceName=
-                source==AimRecoilSampleSource::CameraViewPunch
-                    ? "camera view punch" :
                 source==AimRecoilSampleSource::UnpredictableBaseAngle
                     ? "unpredictable base angle" :
                 source==AimRecoilSampleSource::PredictableBaseAngle
@@ -652,7 +650,7 @@ private:
                     "zero punch";
             log.write(
                 std::string("No Recoil active: ")+sourceName+
-                " compensated at scale 2.0");
+                " compensated at scale 2.25 with Head pitch floor");
         }
         return true;
     }
