@@ -56,6 +56,7 @@
     <ClCompile Include="src\features\aim\AimBoneSemanticProbe.cpp" />
     <ClCompile Include="src\features\aim\AimVisibilityProbe.cpp" />
     <ClCompile Include="src\features\aim\AimGameModeProbe.cpp" />
+    <ClCompile Include="src\features\aim\AimTeamLosProbe.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\features\FeatureInterfaces.h" />
@@ -77,6 +78,7 @@
     <ClInclude Include="src\features\aim\AimBoneSemanticProbe.h" />
     <ClInclude Include="src\features\aim\AimVisibilityProbe.h" />
     <ClInclude Include="src\features\aim\AimGameModeProbe.h" />
+    <ClInclude Include="src\features\aim\AimTeamLosProbe.h" />
     <ClInclude Include="src\features\aim\AimGameModePolicy.h" />
     <ClInclude Include="src\features\misc\Skittles.h" />
     <ClInclude Include="src\features\misc\SkittlesPalette.h" />
