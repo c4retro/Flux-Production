@@ -5,7 +5,7 @@
 namespace flux {
 const std::array<MenuRow, 34>& menuRows() {
     static constexpr std::array<MenuRow, 34> rows{{
-        {"Aimbot", RowKind::Heading, nullptr, nullptr, 0, 0, 0, RowCapability::Aimbot},
+        {"Aimbot", RowKind::Boolean, &Settings::aimEnabled, nullptr, 0, 0, 0, RowCapability::AimEnable},
         {"Bone", RowKind::Numeric, nullptr, &Settings::boneTarget,
          kMinBoneTarget, kMaxBoneTarget, 1, RowCapability::Aimbot},
         {"Aim Key", RowKind::Numeric, nullptr, &Settings::aimKey,
@@ -115,6 +115,7 @@ bool MenuModel::enabled(std::size_t rowIndex, const Settings& /*settings*/) cons
     switch (row.capability) {
     case RowCapability::Always: return true;
     case RowCapability::Aimbot: return capabilities_.aimbot;
+    case RowCapability::AimEnable: return capabilities_.aimEnable || capabilities_.aimbot;
     case RowCapability::AimKey: return capabilities_.aimKey || capabilities_.aimbot;
     case RowCapability::AimFov: return capabilities_.aimFov || capabilities_.aimbot;
     case RowCapability::AimPlayers: return capabilities_.aimPlayers || capabilities_.aimbot;
