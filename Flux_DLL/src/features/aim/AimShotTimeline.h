@@ -8,6 +8,8 @@
 namespace flux::features::aim {
 
 struct AimShotTimelineOffsets {
+    std::uint64_t cameraServices=0;
+    std::uint64_t cameraViewPunch=0;
     std::uint64_t weaponServices=0;
     std::uint64_t activeWeapon=0;
     std::uint64_t clip1=0;
@@ -16,13 +18,17 @@ struct AimShotTimelineOffsets {
     std::uint64_t interpolatedInaccuracy=0;
     std::uint64_t accuracyPenalty=0;
     std::uint64_t aimPunchServices=0;
+    std::uint64_t predictableBaseAngle=0;
+    std::uint64_t unpredictableBaseAngle=0;
     std::uint64_t predictableBaseTick=0;
     std::uint64_t predictableBaseTickInterpAmount=0;
 
     bool complete() const noexcept {
-        return weaponServices && activeWeapon && clip1 && recoilIndex &&
+        return cameraServices && cameraViewPunch &&
+            weaponServices && activeWeapon && clip1 && recoilIndex &&
             shotsFired && interpolatedInaccuracy && accuracyPenalty &&
-            aimPunchServices && predictableBaseTick &&
+            aimPunchServices && predictableBaseAngle && unpredictableBaseAngle &&
+            predictableBaseTick &&
             predictableBaseTickInterpAmount;
     }
 };
@@ -42,6 +48,8 @@ inline bool extractAimShotTimelineOffsets(
     };
 
     AimShotTimelineOffsets next;
+    next.cameraServices=value("C_BasePlayerPawn.m_pCameraServices");
+    next.cameraViewPunch=value("CPlayer_CameraServices.m_vecCsViewPunchAngle");
     next.weaponServices=value("C_BasePlayerPawn.m_pWeaponServices");
     next.activeWeapon=value("CPlayer_WeaponServices.m_hActiveWeapon");
     next.clip1=value("C_BasePlayerWeapon.m_iClip1");
@@ -51,6 +59,10 @@ inline bool extractAimShotTimelineOffsets(
         value("C_CSPlayerPawn.m_flInterpolatedInaccuracy");
     next.accuracyPenalty=value("C_CSWeaponBase.m_fAccuracyPenalty");
     next.aimPunchServices=value("C_CSPlayerPawn.m_pAimPunchServices");
+    next.predictableBaseAngle=
+        value("CCSPlayer_AimPunchServices.m_predictableBaseAngle");
+    next.unpredictableBaseAngle=
+        value("CCSPlayer_AimPunchServices.m_unpredictableBaseAngle");
     next.predictableBaseTick=
         value("CCSPlayer_AimPunchServices.m_predictableBaseTick");
     next.predictableBaseTickInterpAmount=
@@ -74,6 +86,12 @@ struct AimShotState {
     float recoilIndex=0.0f;
     float interpolatedInaccuracy=0.0f;
     float accuracyPenalty=0.0f;
+    float cameraPunchPitch=0.0f;
+    float cameraPunchYaw=0.0f;
+    float predictablePunchPitch=0.0f;
+    float predictablePunchYaw=0.0f;
+    float unpredictablePunchPitch=0.0f;
+    float unpredictablePunchYaw=0.0f;
     std::int32_t predictableBaseTick=0;
     float predictableBaseTickInterpAmount=0.0f;
 
@@ -85,6 +103,12 @@ struct AimShotState {
             std::abs(interpolatedInaccuracy)<1000.0f &&
             std::isfinite(accuracyPenalty) &&
             std::abs(accuracyPenalty)<1000.0f &&
+            std::isfinite(cameraPunchPitch) && std::abs(cameraPunchPitch)<90.0f &&
+            std::isfinite(cameraPunchYaw) && std::abs(cameraPunchYaw)<90.0f &&
+            std::isfinite(predictablePunchPitch) && std::abs(predictablePunchPitch)<90.0f &&
+            std::isfinite(predictablePunchYaw) && std::abs(predictablePunchYaw)<90.0f &&
+            std::isfinite(unpredictablePunchPitch) && std::abs(unpredictablePunchPitch)<90.0f &&
+            std::isfinite(unpredictablePunchYaw) && std::abs(unpredictablePunchYaw)<90.0f &&
             predictableBaseTick>=-1 &&
             std::isfinite(predictableBaseTickInterpAmount) &&
             predictableBaseTickInterpAmount>=-1.0f &&
