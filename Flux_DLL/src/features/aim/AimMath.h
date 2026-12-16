@@ -152,14 +152,27 @@ inline bool scoreCandidate(Vec3 origin,
     return true;
 }
 
+enum class CandidateRanking {
+    AngleFirst,
+    DistanceFirst
+};
+
 inline bool betterCandidate(const CandidateScore& candidate,
-                            const CandidateScore& incumbent) noexcept {
+                            const CandidateScore& incumbent,
+                            CandidateRanking ranking=CandidateRanking::AngleFirst) noexcept {
     if (!candidate.finite()) return false;
     if (!incumbent.finite()) return true;
-    if (candidate.angularError != incumbent.angularError)
-        return candidate.angularError < incumbent.angularError;
-    if (candidate.distance != incumbent.distance)
-        return candidate.distance < incumbent.distance;
+    if (ranking==CandidateRanking::DistanceFirst) {
+        if (candidate.distance != incumbent.distance)
+            return candidate.distance < incumbent.distance;
+        if (candidate.angularError != incumbent.angularError)
+            return candidate.angularError < incumbent.angularError;
+    } else {
+        if (candidate.angularError != incumbent.angularError)
+            return candidate.angularError < incumbent.angularError;
+        if (candidate.distance != incumbent.distance)
+            return candidate.distance < incumbent.distance;
+    }
     return candidate.stableId < incumbent.stableId;
 }
 
