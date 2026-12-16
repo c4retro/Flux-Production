@@ -22,14 +22,12 @@ inline constexpr AimGameModePolicy classifyAimGameModeRtti(
 
 inline constexpr bool aimPlayersSelectorLocked(
     AimGameModePolicy policy) noexcept {
-    return policy != AimGameModePolicy::Unknown;
+    return policy == AimGameModePolicy::FreeForAll;
 }
 
 inline constexpr int effectiveAimPlayers(
     AimGameModePolicy policy,
     int persistedSelection) noexcept {
-    if (policy == AimGameModePolicy::Team)
-        return flux::kMinAimPlayers;
     if (policy == AimGameModePolicy::FreeForAll)
         return flux::kMaxAimPlayers;
     return flux::normalizeAimPlayers(persistedSelection);
