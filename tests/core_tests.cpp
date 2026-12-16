@@ -14,6 +14,7 @@
 #include "Flux_DLL/src/features/esp/SemanticProof.h"
 #include "Flux_DLL/src/features/aim/AimSemanticProofBinding.h"
 #include "Flux_DLL/src/features/aim/AimMath.h"
+#include "Flux_DLL/src/features/aim/AimRuntimeAcquisition.h"
 #include "Flux_DLL/src/features/aim/AimTargeting.h"
 #include "Flux_DLL/src/features/aim/AimGameModePolicy.h"
 #include "src/integration/ShutdownShortcut.h"
