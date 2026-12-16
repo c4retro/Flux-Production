@@ -1,4 +1,5 @@
 #include "src/game/OffsetManager.h"
+#include "Shared/Types/Settings.h"
 #include "src/game/OffsetPreflight.h"
 #include "src/game/EntityProjection.h"
 #include "Flux_DLL/src/features/esp/EspControlledPawn.h"
@@ -409,12 +410,12 @@ std::pair<int,int> runGameTests(){
                     candidates,teamPolicy,selected),
             "TEAM Aim Players accepted enemy target when no teammate was eligible");
 
-        require(aimPlayerIncluded(kAimPlayersEnemy,2,3) &&
-                !aimPlayerIncluded(kAimPlayersEnemy,2,2) &&
-                aimPlayerIncluded(kAimPlayersAll,2,2) &&
-                aimPlayerIncluded(kAimPlayersAll,2,3) &&
-                aimPlayerIncluded(kAimPlayersTeam,2,2) &&
-                !aimPlayerIncluded(kAimPlayersTeam,2,3),
+        require(flux::aimPlayerIncluded(flux::kAimPlayersEnemy,2,3) &&
+                !flux::aimPlayerIncluded(flux::kAimPlayersEnemy,2,2) &&
+                flux::aimPlayerIncluded(flux::kAimPlayersAll,2,2) &&
+                flux::aimPlayerIncluded(flux::kAimPlayersAll,2,3) &&
+                flux::aimPlayerIncluded(flux::kAimPlayersTeam,2,2) &&
+                !flux::aimPlayerIncluded(flux::kAimPlayersTeam,2,3),
             "three-way Aim Players relation helper changed");
     });
     test("aim_runtime_slot_filter_rejects_out_of_range_before_scan",[]{
