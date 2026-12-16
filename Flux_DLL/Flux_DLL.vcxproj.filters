@@ -32,6 +32,9 @@
     <ClCompile Include="src\features\aim\AimVisibilityProbe.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="src\features\aim\AimGameModeProbe.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="src\core\FluxApi.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -72,6 +75,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="src\features\aim\AimVisibilityProbe.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="src\features\aim\AimGameModeProbe.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="src\features\esp\Esp.h">
