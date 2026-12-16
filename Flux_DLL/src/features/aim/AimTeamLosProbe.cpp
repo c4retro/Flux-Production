@@ -27,8 +27,10 @@ constexpr Color kText{255,255,255,255};
 // Source 2 visibility mask candidate:
 // SOLID | HITBOX | BLOCK_LOS | WINDOW | PLAYER | NPC | DEBRIS.
 // This is diagnostic-only until owner runtime proof establishes semantics.
-constexpr std::uint32_t kPlayerVisibleMask=
-    (1u<<0)|(1u<<1)|(1u<<6)|(1u<<12)|(1u<<18)|(1u<<19)|(1u<<20);
+// Current maintained Source 2 trace callers use this mask for ordinary
+// player/world visibility traces. It is a diagnostic semantic candidate, not
+// a live address or a production AimAssist dependency.
+constexpr std::uint64_t kPlayerVisibleMask=0x1C3003ULL;
 
 struct TraceVec3 {
     float x=0.0f,y=0.0f,z=0.0f;
@@ -38,23 +40,29 @@ struct TraceObservation {
     std::uint64_t hitEntity=0;
     float fraction=0.0f;
     bool engineHit=false;
+    bool startSolid=false;
     bool visible=false;
 };
 
-using InitTraceFilterFn=void*(__fastcall*)(
+// ABI shape cross-checked against maintained Source 2 trace callers. The
+// initializer mutates the caller-owned filter and does not return a filter
+// object. Keep this diagnostic-only until owner runtime proof.
+using InitTraceFilterFn=void(__fastcall*)(
     void*,
     void*,
-    std::uint32_t,
-    int,
-    std::int16_t);
+    std::uint64_t,
+    std::uint8_t,
+    std::uint16_t);
 
 using TraceShapeFn=bool(__fastcall*)(
     void*,
     void*,
-    const TraceVec3&,
-    const TraceVec3&,
+    const TraceVec3*,
+    const TraceVec3*,
     void*,
     void*);
+
+static_assert(sizeof(TraceVec3)==12);
 
 void appendStatus(std::vector<DrawCommand>& out,std::uint32_t width,std::string text) {
     constexpr float x=18.0f,y=152.0f,h=22.0f,scale=0.62f;
@@ -67,6 +75,21 @@ void appendStatus(std::vector<DrawCommand>& out,std::uint32_t width,std::string 
 
 bool withinModule(std::uint64_t rva,std::uint64_t size) noexcept {
     return rva!=0 && rva<size;
+}
+
+bool executableAddress(std::uint64_t address) noexcept {
+    MEMORY_BASIC_INFORMATION info{};
+    if(!address ||
+       VirtualQuery(reinterpret_cast<const void*>(address),&info,sizeof(info))!=sizeof(info) ||
+       info.State!=MEM_COMMIT ||
+       (info.Protect&PAGE_GUARD)!=0 ||
+       (info.Protect&PAGE_NOACCESS)!=0)
+        return false;
+    const DWORD protection=info.Protect&0xff;
+    return protection==PAGE_EXECUTE ||
+           protection==PAGE_EXECUTE_READ ||
+           protection==PAGE_EXECUTE_READWRITE ||
+           protection==PAGE_EXECUTE_WRITECOPY;
 }
 
 // Keep SEH in a POD-only helper so a bad ABI candidate rejects the diagnostic
@@ -85,48 +108,50 @@ bool guardedTrace(
         return false;
 
     __try {
-        alignas(16) std::array<std::byte,0x80> filter{};
+        // Oversize caller-owned buffers deliberately. Current public layouts
+        // place CTraceFilter within 0x40 bytes and CGameTrace around 0x108;
+        // extra space protects this diagnostic from minor layout growth.
+        alignas(16) std::array<std::byte,0x100> filter{};
         alignas(16) std::array<std::byte,0x40> ray{};
-        alignas(16) std::array<std::byte,0xE0> trace{};
+        alignas(16) std::array<std::byte,0x200> trace{};
 
         const auto initFilter=
             reinterpret_cast<InitTraceFilterFn>(initTraceFilterAddress);
         const auto traceShape=
             reinterpret_cast<TraceShapeFn>(traceShapeAddress);
 
-        void* filterObject=initFilter(
+        initFilter(
             filter.data(),
             reinterpret_cast<void*>(localPawn),
             kPlayerVisibleMask,
-            4,
-            15);
-        if(!filterObject)
-            return false;
+            static_cast<std::uint8_t>(4),
+            static_cast<std::uint16_t>(7));
 
         const bool engineHit=traceShape(
             reinterpret_cast<void*>(traceManager),
             ray.data(),
-            start,
-            end,
-            filterObject,
+            &start,
+            &end,
+            filter.data(),
             trace.data());
 
         std::uint64_t hitEntity=0;
         float fraction=0.0f;
-        bool hitFlag=false;
+        bool startSolid=false;
         std::memcpy(&hitEntity,trace.data()+0x08,sizeof(hitEntity));
         std::memcpy(&fraction,trace.data()+0xAC,sizeof(fraction));
-        std::memcpy(&hitFlag,trace.data()+0xB6,sizeof(hitFlag));
+        std::memcpy(&startSolid,trace.data()+0xB6,sizeof(startSolid));
 
         if(!std::isfinite(fraction) || fraction<0.0f || fraction>1.01f)
             return false;
 
         output.hitEntity=hitEntity;
         output.fraction=fraction;
-        output.engineHit=engineHit || hitFlag;
+        output.engineHit=engineHit;
+        output.startSolid=startSolid;
         output.visible=
-            hitEntity==targetPawn ||
-            fraction>=0.999f;
+            !startSolid &&
+            (hitEntity==targetPawn || fraction>=0.999f);
         return true;
     } __except(EXCEPTION_EXECUTE_HANDLER) {
         output={};
@@ -177,7 +202,15 @@ AimTeamLosProbe::AimTeamLosProbe(const std::filesystem::path& offsetPath) noexce
            !traceShape || !traceShape->value || !*traceShape->value ||
            !initFilter || !initFilter->value || !*initFilter->value ||
            !manager || !manager->value || !*manager->value) {
-            status_="TEAM LOS / strict trace dependencies unavailable";
+            status_="TEAM LOS / profile="+std::to_string(profile_.offsets.size())+" missing";
+            if(!matrix || !matrix->value || !*matrix->value)
+                status_+=" ViewMatrix";
+            if(!traceShape || !traceShape->value || !*traceShape->value)
+                status_+=" TraceShape";
+            if(!initFilter || !initFilter->value || !*initFilter->value)
+                status_+=" InitTrace";
+            if(!manager || !manager->value || !*manager->value)
+                status_+=" TraceManager";
             state_=State::Rejected;
             return;
         }
@@ -234,6 +267,13 @@ void AimTeamLosProbe::initialize() noexcept {
            !withinModule(initTraceFilterRva_,moduleSize_) ||
            !withinModule(traceManagerRva_,moduleSize_)) {
             status_="TEAM LOS / generated trace RVA outside client.dll";
+            state_=State::Rejected;
+            return;
+        }
+
+        if(!executableAddress(moduleBase_+traceShapeRva_) ||
+           !executableAddress(moduleBase_+initTraceFilterRva_)) {
+            status_="TEAM LOS / generated trace code is not executable";
             state_=State::Rejected;
             return;
         }
@@ -453,6 +493,7 @@ bool AimTeamLosProbe::refresh(
         "TEAM LOS / T="+std::to_string(target.slot)+
         " HIT="+hitLabel+
         " FRAC="+fraction+
+        " SOLID="+(observation.startSolid?"1":"0")+
         " LOS="+(observation.visible?"1":"0");
     return true;
 }
