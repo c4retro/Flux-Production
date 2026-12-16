@@ -440,10 +440,10 @@ int main() {
         MenuModel menu; Settings s;
         require(!s.bunnyHop, "Bunny Hop should be off by default");
         menu.handle(Key::Insert,s);
-        select(menu,s,31);
+        select(menu,s,28);
         require(menuRows()[28].label=="Bunny Hop" && menu.canSelect(28,s), "Bunny Hop not available in Misc");
         require(menu.handle(Key::Right,s)==MenuAction::Changed && s.bunnyHop, "Bunny Hop did not enable");
-        require(formatValue(menuRows()[31],s)=="1", "Bunny Hop ON value wrong");
+        require(formatValue(menuRows()[28],s)=="1", "Bunny Hop ON value wrong");
         Settings restored;std::string error;
         require(deserialize(serialize(s),restored,error) && restored==s, "Bunny Hop persistence failed");
         require(menu.handle(Key::Left,s)==MenuAction::Changed && !s.bunnyHop, "Bunny Hop did not disable");
@@ -455,12 +455,12 @@ int main() {
         MenuModel menu; Settings s;
         require(!s.skittles, "Skittles should be off by default");
         menu.handle(Key::Insert,s);
-        select(menu,s,31);
+        select(menu,s,29);
         require(menuRows()[29].label=="Skittles" && menu.canSelect(29,s),
                 "Skittles not available in Misc");
         require(menu.handle(Key::Right,s)==MenuAction::Changed && s.skittles,
                 "Skittles did not enable");
-        require(formatValue(menuRows()[31],s)=="1", "Skittles ON value wrong");
+        require(formatValue(menuRows()[29],s)=="1", "Skittles ON value wrong");
 
         Settings restored; std::string error;
         require(deserialize(serialize(s),restored,error) && restored==s,
@@ -507,12 +507,12 @@ int main() {
                 "visual suppressions must be off by default");
         menu.handle(Key::Insert,s);
 
-        select(menu,s,31);
+        select(menu,s,30);
         require(menuRows()[30].label=="No Flash" && menu.canSelect(30,s),
                 "No Flash not available in Misc");
         require(menu.handle(Key::Right,s)==MenuAction::Changed && s.noFlash,
                 "No Flash did not enable");
-        require(formatValue(menuRows()[31],s)=="1",
+        require(formatValue(menuRows()[30],s)=="1",
                 "No Flash ON value wrong");
 
         select(menu,s,31);
@@ -884,7 +884,7 @@ int main() {
         MenuModel menu; Settings s;
         menu.handle(Key::Insert, s);
         require(menu.handle(Key::Enter, s) == MenuAction::None, "Enter triggered a Boolean toggle");
-        select(menu, s, 33);
+        select(menu, s, 32);
         require(menu.handle(Key::Enter, s) == MenuAction::Save, "Save action missing");
         select(menu, s, 33);
         require(menu.handle(Key::Enter, s) == MenuAction::Load, "Load action missing");
