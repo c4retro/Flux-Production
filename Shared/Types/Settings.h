@@ -9,7 +9,8 @@ namespace flux {
 struct Settings {
     bool aimbot = false; // Legacy profile key; Aimbot is now a heading, not an interactive toggle.
     bool autoAim = false; // Retained to read pre-0.2.15 profiles.
-    int fireKey = 0; // NONE, LMOUSE, MIDMOUSE, SHIFT. Inert while Aimbot is unavailable.
+    int fireKey = 0; // Legacy/future Auto Fire key setting; not the live Aim Key.
+    int aimKey = 0; // 0=LMB (default), 1=MMB, 2=CTRL.
     int boneTarget = 0; // Head, Body, Dick, Feet. Inert while Aimbot is unavailable.
     int smoothing = 5;
     bool autoFire = false;
@@ -61,6 +62,8 @@ inline constexpr int normalizeAimPlayers(int value) noexcept {
 }
 inline constexpr int kMinFireKey = 0;
 inline constexpr int kMaxFireKey = 3;
+inline constexpr int kMinAimKey = 0;
+inline constexpr int kMaxAimKey = 2;
 inline constexpr int kMinBoneTarget = 0;
 inline constexpr int kMaxBoneTarget = 3;
 inline constexpr int kMinAccent = 0;
