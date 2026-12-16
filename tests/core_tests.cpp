@@ -324,11 +324,11 @@ int main() {
     });
     test("players_filter_is_explicit_and_persists_without_visibility", [] {
         const auto& rows=menuRows();
-        require(rows[19].label=="Players", "Players row unexpectedly moved");
+        require(rows[20].label=="Players", "Players row unexpectedly moved");
         Settings s; std::string error;
         for (auto [stored,label] : {std::pair{0,"ALL"}, std::pair{2,"TEAM"}, std::pair{1,"ENEMY"}}) {
             s.espPlayers=stored;
-            require(formatValue(rows[19],s)==label,"Players setting meaning changed");
+            require(formatValue(rows[20],s)==label,"Players setting meaning changed");
             Settings restored;
             require(deserialize(serialize(s),restored,error) && restored==s,
                     "Players selection not preserved across profiles");
@@ -359,7 +359,7 @@ int main() {
     test("initial_selector_uses_first_available_option", [] {
         Settings settings;
         MenuModel normal;
-        require(normal.selected() == 11 && normal.canSelect(normal.selected(), settings),
+        require(normal.selected() == 12 && normal.canSelect(normal.selected(), settings),
                 "greyed Aimbot should start at ESP > Box");
         MenuModel uiTest(MenuCapabilities::uiTest());
         require(uiTest.selected() == 1 && uiTest.canSelect(uiTest.selected(), settings),
@@ -375,7 +375,7 @@ int main() {
     });
     test("disabled_rows_are_unselectable_and_inert", [] {
         MenuModel menu; Settings s;
-        require(!menu.visible() && menu.selected() == 11, "Box must be first enabled row");
+        require(!menu.visible() && menu.selected() == 12, "Box must be first enabled row");
         menu.handle(Key::Insert, s);
         std::set<std::size_t> visited;
         const auto start = menu.selected();
@@ -389,10 +389,10 @@ int main() {
             require(steps <= menuRows().size(),
                     "navigation did not wrap within one menu pass");
         } while (menu.selected() != start);
-        require(visited == std::set<std::size_t>{11,19,27,28,29,30,31,32},
+        require(visited == std::set<std::size_t>{12,20,28,29,30,31,32,33},
                 "only implemented Box, Players, Misc toggles, Save and Load should be active");
-        require(menu.selected() == 11, "navigation did not wrap to Box");
-        for (std::size_t index : {1U,2U,3U,4U,5U,6U,7U,8U,12U,13U,14U,15U,16U,17U,18U,22U,23U,24U}) {
+        require(menu.selected() == 12, "navigation did not wrap to Box");
+        for (std::size_t index : {1U,2U,3U,4U,5U,6U,7U,8U,9U,13U,14U,15U,16U,17U,18U,19U,23U,24U,25U}) {
             require(!menu.canSelect(index, s), "unimplemented feature unexpectedly enabled");
         }
         const Settings before = s;
@@ -411,24 +411,24 @@ int main() {
         };
         for(auto label:{"ESP","Box","Health","Armor","Player Name","Weapon","Players","ENEMY","Misc","Bunny Hop","Skittles","No Flash","No Smoke","Save","Load"})
             require(hasText(label),"implemented production option is missing");
-        for(auto label:{"Aimbot","Bone","Fire Key","Auto Fire","Triggerbot","No Spread","No Recoil","FOV","Smoothing",
+        for(auto label:{"Aimbot","Bone","Fire Key","Auto Fire","Triggerbot","No Spread","No Recoil","FOV","Aim Players","Smoothing",
                         "X-Ray","Glow","Range","Tools","Radar","Anti-Aim","Resolver","Theme","1000"})
             require(!hasText(label),"unfinished option rendered in production menu");
         for(const auto& cmd:layout)
             if(cmd.kind==DrawCommand::Kind::Text) require(cmd.color!=kDisabledText,"production menu rendered disabled placeholder text");
-        select(menu,settings,19);
+        select(menu,settings,20);
         require(menu.handle(Key::Right,settings)==MenuAction::Changed && settings.espPlayers==0,
                 "Players must cycle ENEMY to ALL in shipping mode");
         require(menu.handle(Key::Right,settings)==MenuAction::Changed && settings.espPlayers==2,
                 "Players must cycle ALL to TEAM in shipping mode");
-        require(!menu.canSelect(18,settings),"Range has no game implementation and must remain disabled");
-        require(menu.handle(Key::Down,settings)==MenuAction::Changed && menu.selected()==27,
+        require(!menu.canSelect(19,settings),"Range has no game implementation and must remain disabled");
+        require(menu.handle(Key::Down,settings)==MenuAction::Changed && menu.selected()==28,
                 "navigation must skip hidden placeholders");
     });
     test("box_and_bunny_hop_toggle_in_shipping_menu", [] {
         Settings s; MenuModel menu;
         menu.handle(Key::Insert, s);
-        require(menu.selected() == 11, "wrong initial selection");
+        require(menu.selected() == 12, "wrong initial selection");
         require(menu.handle(Key::Right, s) == MenuAction::Changed && s.box, "Box did not toggle on");
         require(menu.handle(Key::Left, s) == MenuAction::Changed && !s.box, "Box did not toggle off");
         require(!s.autoFire && !s.glow && !s.health && !s.weapon &&
@@ -440,10 +440,10 @@ int main() {
         MenuModel menu; Settings s;
         require(!s.bunnyHop, "Bunny Hop should be off by default");
         menu.handle(Key::Insert,s);
-        select(menu,s,27);
-        require(menuRows()[27].label=="Bunny Hop" && menu.canSelect(27,s), "Bunny Hop not available in Misc");
+        select(menu,s,31);
+        require(menuRows()[28].label=="Bunny Hop" && menu.canSelect(28,s), "Bunny Hop not available in Misc");
         require(menu.handle(Key::Right,s)==MenuAction::Changed && s.bunnyHop, "Bunny Hop did not enable");
-        require(formatValue(menuRows()[27],s)=="1", "Bunny Hop ON value wrong");
+        require(formatValue(menuRows()[31],s)=="1", "Bunny Hop ON value wrong");
         Settings restored;std::string error;
         require(deserialize(serialize(s),restored,error) && restored==s, "Bunny Hop persistence failed");
         require(menu.handle(Key::Left,s)==MenuAction::Changed && !s.bunnyHop, "Bunny Hop did not disable");
@@ -455,12 +455,12 @@ int main() {
         MenuModel menu; Settings s;
         require(!s.skittles, "Skittles should be off by default");
         menu.handle(Key::Insert,s);
-        select(menu,s,28);
-        require(menuRows()[28].label=="Skittles" && menu.canSelect(28,s),
+        select(menu,s,31);
+        require(menuRows()[29].label=="Skittles" && menu.canSelect(29,s),
                 "Skittles not available in Misc");
         require(menu.handle(Key::Right,s)==MenuAction::Changed && s.skittles,
                 "Skittles did not enable");
-        require(formatValue(menuRows()[28],s)=="1", "Skittles ON value wrong");
+        require(formatValue(menuRows()[31],s)=="1", "Skittles ON value wrong");
 
         Settings restored; std::string error;
         require(deserialize(serialize(s),restored,error) && restored==s,
@@ -507,20 +507,20 @@ int main() {
                 "visual suppressions must be off by default");
         menu.handle(Key::Insert,s);
 
-        select(menu,s,29);
-        require(menuRows()[29].label=="No Flash" && menu.canSelect(29,s),
+        select(menu,s,31);
+        require(menuRows()[30].label=="No Flash" && menu.canSelect(30,s),
                 "No Flash not available in Misc");
         require(menu.handle(Key::Right,s)==MenuAction::Changed && s.noFlash,
                 "No Flash did not enable");
-        require(formatValue(menuRows()[29],s)=="1",
+        require(formatValue(menuRows()[31],s)=="1",
                 "No Flash ON value wrong");
 
-        select(menu,s,30);
-        require(menuRows()[30].label=="No Smoke" && menu.canSelect(30,s),
+        select(menu,s,31);
+        require(menuRows()[31].label=="No Smoke" && menu.canSelect(31,s),
                 "No Smoke not available in Misc");
         require(menu.handle(Key::Right,s)==MenuAction::Changed && s.noSmoke,
                 "No Smoke did not enable");
-        require(formatValue(menuRows()[30],s)=="1",
+        require(formatValue(menuRows()[31],s)=="1",
                 "No Smoke ON value wrong");
 
         Settings restored; std::string error;
@@ -625,7 +625,7 @@ int main() {
             }
         }
         require(formatValue(menuRows()[2], s) == "NONE", "Fire Key label after wrap incorrect");
-        select(menu, s, 19);
+        select(menu, s, 20);
         s.espPlayers=0;
         for (int next : {2, 1, 0, 2}) {
             require(menu.handle(Key::Right, s)==MenuAction::Changed && s.espPlayers==next,
@@ -635,7 +635,7 @@ int main() {
             require(menu.handle(Key::Left, s)==MenuAction::Changed && s.espPlayers==next,
                     "Players LEFT must reverse ALL, ENEMY, TEAM, ALL");
         }
-        require(formatValue(menuRows()[19], s) == "ALL", "Players label after wrap incorrect");
+        require(formatValue(menuRows()[20], s) == "ALL", "Players label after wrap incorrect");
         std::string error;
         require(validate(s, error), "wrapped choices produced invalid settings");
     });
@@ -884,11 +884,11 @@ int main() {
         MenuModel menu; Settings s;
         menu.handle(Key::Insert, s);
         require(menu.handle(Key::Enter, s) == MenuAction::None, "Enter triggered a Boolean toggle");
-        select(menu, s, 31);
+        select(menu, s, 33);
         require(menu.handle(Key::Enter, s) == MenuAction::Save, "Save action missing");
-        select(menu, s, 32);
+        select(menu, s, 33);
         require(menu.handle(Key::Enter, s) == MenuAction::Load, "Load action missing");
-        require(menu.handle(Key::Down, s) == MenuAction::Changed && menu.selected()==11, "Load did not wrap to Box");
+        require(menu.handle(Key::Down, s) == MenuAction::Changed && menu.selected()==12, "Load did not wrap to Box");
     });
     test("hidden_menu_passes_navigation_and_end_still_shuts_down", [] {
         MenuModel menu; Settings s;
@@ -896,7 +896,7 @@ int main() {
         require(buildMenuLayout(menu, s).empty(), "startup menu drew before Insert");
         const Settings before = s;
         for (Key k : {Key::Up,Key::Down,Key::Left,Key::Right,Key::Enter}) require(menu.handle(k, s) == MenuAction::None, "hidden input consumed");
-        require(s == before && menu.selected() == 11 && buildMenuLayout(menu, s).empty(), "hidden menu mutated or drew");
+        require(s == before && menu.selected() == 12 && buildMenuLayout(menu, s).empty(), "hidden menu mutated or drew");
         require(menu.handle(Key::End, s) == MenuAction::Shutdown && menu.shutdownRequested(), "hidden End failed");
         require(menu.handle(Key::Insert, s) == MenuAction::None, "shutdown state not terminal");
     });
