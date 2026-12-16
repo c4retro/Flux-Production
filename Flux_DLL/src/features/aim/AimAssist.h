@@ -119,7 +119,7 @@ public:
                 workerStartFailed_=true;
                 warmRequested_.store(false,std::memory_order_release);
                 requested_.store(false,std::memory_order_release);
-                log.write("Aim Lock v10 disabled: cannot start background acquisition worker");
+                log.write("Aim Lock v11 disabled: cannot start background acquisition worker");
                 return;
             }
         }
@@ -132,6 +132,9 @@ public:
     }
 
 private:
+    static constexpr std::uint64_t kActiveVisibilityWriteGraceMs=200;
+    static constexpr std::uint64_t kActiveVisibilityRetainMs=1000;
+
     struct LockedTarget {
         std::uint64_t stableId=0;
         std::uint64_t localPawn=0;
@@ -276,6 +279,8 @@ private:
                 frame.localTeam,
                 target.team
             };
+            if (locked_)
+                lastLockVisibleMs_=GetTickCount64();
             return static_cast<bool>(locked_);
         }
         return false;
@@ -347,7 +352,9 @@ private:
 
     bool trackLocked(
         int aimPlayersMode,Angles& desired,bool& writeNeeded,
+        bool& visibilityWriteAllowed,
         float& angularErrorDegrees,std::string& error) noexcept {
+        visibilityWriteAllowed=true;
         if (!locked_) {
             error="no locked target";
             return false;
@@ -388,15 +395,38 @@ private:
             return false;
         }
         bool visible=false;
-        if (!readAimLocalVisibility(
-                *memory_,
-                visibility_,
-                locked_.localControllerSlot,
-                locked_.targetPawn,
-                visible) ||
-            !visible) {
-            error="locked target is not visible to local controller";
-            return false;
+        const bool visibilityRead=readAimLocalVisibility(
+            *memory_,
+            visibility_,
+            locked_.localControllerSlot,
+            locked_.targetPawn,
+            visible);
+        const auto visibilityNow=GetTickCount64();
+        if (visibilityRead && visible) {
+            lastLockVisibleMs_=visibilityNow;
+        } else {
+            const bool active=
+                requested_.load(std::memory_order_acquire);
+            const bool clockValid=
+                lastLockVisibleMs_!=0 &&
+                visibilityNow>=lastLockVisibleMs_;
+            const auto missedFor=
+                clockValid
+                    ? visibilityNow-lastLockVisibleMs_
+                    : kActiveVisibilityRetainMs+1;
+
+            if (!active || missedFor>kActiveVisibilityRetainMs) {
+                error="locked target visibility expired";
+                return false;
+            }
+
+            // Short spotted-mask flicker must not destroy a hot active lock.
+            // For the first 200ms keep correcting the already-proven visible
+            // target. After that, retain the validated target addresses but
+            // suppress writes for up to 1s. If visibility returns, tracking
+            // resumes immediately without a 64-slot reacquisition.
+            if (missedFor>kActiveVisibilityWriteGraceMs)
+                visibilityWriteAllowed=false;
         }
         if (!fieldAddress(locked_.localScene,offsets_.absOrigin,sizeof(localOrigin),address) ||
             !fastRead(address,localOrigin) ||
@@ -635,6 +665,7 @@ private:
             std::string error;
             bool acquiredNow=false;
             bool writeNeeded=true;
+            bool visibilityWriteAllowed=true;
             float angularErrorDegrees=0.0f;
             const bool active=requested_.load(std::memory_order_acquire);
             const auto now=GetTickCount64();
@@ -642,8 +673,10 @@ private:
             if (locked_) {
                 if (!trackLocked(
                         aimPlayersMode,desired,writeNeeded,
+                        visibilityWriteAllowed,
                         angularErrorDegrees,error)) {
                     locked_={};
+                    lastLockVisibleMs_=0;
                 } else if (!active) {
                     // A warm target is only useful while it remains inside the
                     // current acquisition cone. Also refresh the best candidate
@@ -656,8 +689,10 @@ private:
                         lastWarmRefreshMs_==0 ||
                         now<lastWarmRefreshMs_ ||
                         now-lastWarmRefreshMs_>=16;
-                    if (outsideFov || refreshDue)
+                    if (outsideFov || refreshDue) {
                         locked_={};
+                        lastLockVisibleMs_=0;
+                    }
                 }
             }
 
@@ -689,12 +724,16 @@ private:
 
             Angles applied=desired;
             bool recoilChanged=false;
-            readCompensatedAim(desired,applied,recoilChanged,log);
+            if (visibilityWriteAllowed)
+                readCompensatedAim(desired,applied,recoilChanged,log);
             if (recoilChanged)
                 writeNeeded=true;
+            if (!visibilityWriteAllowed)
+                writeNeeded=false;
 
             if (writeNeeded && !writeAngles(applied)) {
                 locked_={};
+                lastLockVisibleMs_=0;
                 noteFailure(
                     "view-angle write rejected by validated direct-address checks",
                     log);
@@ -704,7 +743,7 @@ private:
             lastFailure_.clear();
             if (acquiredNow && !loggedFirstApplication_) {
                 log.write(
-                    "Aim Lock v10 active: warm/fast visible persistent Head target; "
+                    "Aim Lock v11 active: warm/fast visible persistent Head target; "
                     "model="+model+" source_index=7 FOV="+
                     std::to_string(acquisitionFovDegrees)+" PLAYERS="+
                     (aimPlayersMode==0?"ENEMY":aimPlayersMode==2?"TEAM":"ALL"));
@@ -712,9 +751,11 @@ private:
             }
         } catch (const std::exception& e) {
             locked_={};
+            lastLockVisibleMs_=0;
             noteFailure(std::string("runtime exception: ")+e.what(),log);
         } catch (...) {
             locked_={};
+            lastLockVisibleMs_=0;
             noteFailure("unknown runtime exception",log);
         }
     }
@@ -726,7 +767,7 @@ private:
 
         if (!profileReady_) {
             log.write(
-                "Aim Lock v10 disabled: exact owner-observed profile/bindings unavailable");
+                "Aim Lock v11 disabled: exact owner-observed profile/bindings unavailable");
             return false;
         }
 
@@ -737,7 +778,7 @@ private:
                     profile_.expectedVersion,
                     installed.version,
                     reason)!=flux::game::Compatibility::Exact) {
-                log.write("Aim Lock v10 disabled: generated profile mismatch: "+reason);
+                log.write("Aim Lock v11 disabled: generated profile mismatch: "+reason);
                 return false;
             }
 
@@ -750,7 +791,7 @@ private:
                 sizeof(std::array<float,3>)>
                     client->imageSize-offsets_.viewAngles) {
                 log.write(
-                    "Aim Lock v10 disabled: client.dll/view-angle bounds unavailable");
+                    "Aim Lock v11 disabled: client.dll/view-angle bounds unavailable");
                 return false;
             }
 
@@ -764,20 +805,20 @@ private:
                     viewAnglesAddress_,
                     sizeof(std::array<float,3>))) {
                 log.write(
-                    "Aim Lock v10 disabled: view-angle address is not writable");
+                    "Aim Lock v11 disabled: view-angle address is not writable");
                 return false;
             }
             permitted_=true;
             log.write(
-                "Aim Lock v10 ready: exact build/model/visibility gate passed; "
+                "Aim Lock v11 ready: exact build/model/visibility gate passed; "
                 "warm target is read-only until Aim Key; active tracking=1ms; "
                 "coarse yaw/distance pruning precedes model/bone reads");
             return true;
         } catch (const std::exception& e) {
             log.write(
-                std::string("Aim Lock v10 disabled: initialization failed: ")+e.what());
+                std::string("Aim Lock v11 disabled: initialization failed: ")+e.what());
         } catch (...) {
-            log.write("Aim Lock v10 disabled: initialization failed");
+            log.write("Aim Lock v11 disabled: initialization failed");
         }
         return false;
     }
@@ -844,7 +885,7 @@ private:
             return;
         lastFailure_=std::move(failure);
         if (diagnosticsLogged_<16) {
-            log.write("Aim Lock v10 waiting: "+lastFailure_);
+            log.write("Aim Lock v11 waiting: "+lastFailure_);
             ++diagnosticsLogged_;
         }
     }
@@ -865,6 +906,7 @@ private:
     std::atomic<int> requestedAimPlayers_{kMinAimPlayers};
     std::atomic<bool> requestedNoRecoil_{false};
     LockedTarget locked_{};
+    std::uint64_t lastLockVisibleMs_=0;
     std::uint64_t lastWarmRefreshMs_=0;
     std::mutex wakeMutex_;
     std::condition_variable wake_;
