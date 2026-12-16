@@ -11,6 +11,7 @@
 #include "Flux_DLL/src/features/aim/AimBoneSemanticProbe.h"
 #include "Flux_DLL/src/features/aim/AimVisibilityProbe.h"
 #include "Flux_DLL/src/features/aim/AimGameModeProbe.h"
+#include "Flux_DLL/src/features/aim/AimTeamLosProbe.h"
 #include "Flux_DLL/src/features/misc/Skittles.h"
 #include "Flux_DLL/src/features/misc/VisualSuppressions.h"
 #include <cstdio>
@@ -65,6 +66,7 @@ struct Session {
     flux::features::aim::AimBoneSemanticProbe aimBoneProbe;
     flux::features::aim::AimVisibilityProbe aimVisibilityProbe;
     flux::features::aim::AimGameModeProbe aimGameModeProbe;
+    flux::features::aim::AimTeamLosProbe aimTeamLosProbe;
     flux::features::Skittles skittles;
     flux::features::VisualSuppressions visualSuppressions;
     std::vector<flux::DrawCommand> layoutCache;
@@ -91,6 +93,7 @@ struct Session {
           aimBoneProbe(path.parent_path() / L"offsets.json"),
           aimVisibilityProbe(path.parent_path() / L"offsets.json"),
           aimGameModeProbe(path.parent_path() / L"offsets.json"),
+          aimTeamLosProbe(path.parent_path() / L"offsets.json"),
           visualSuppressions(path.parent_path() / L"offsets.json") {
         savesDirectory = flux::profileSaveDirectory(path);
         log.open(logs, "flux");
@@ -474,6 +477,10 @@ FluxResult FLUX_CALL render(FluxHandle handle, std::uint32_t width, std::uint32_
             }
             if (flux::features::aim::aimGameModeProbeEnabled()) {
                 auto probe = s.aimGameModeProbe.draw(width,height);
+                commands.insert(commands.end(),probe.begin(),probe.end());
+            }
+            if (flux::features::aim::aimTeamLosProbeEnabled()) {
+                auto probe = s.aimTeamLosProbe.draw(width,height);
                 commands.insert(commands.end(),probe.begin(),probe.end());
             }
             s.renderer->draw(commands, width, height);
