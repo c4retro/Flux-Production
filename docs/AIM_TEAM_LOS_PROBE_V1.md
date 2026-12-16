@@ -156,3 +156,30 @@ v2 preserves rejection reasons across F9 toggles. This change does not alter:
 
 If v2 reports `requires generated 87-entry LOS profile`, regenerate/copy the matching
 Dumper `output/flux/offsets.json` before further LOS testing.
+
+## Owner-observed diagnostic display checkpoint — 2026-12-16
+
+Tested source commit: `655803f1a34b3463e4ed2e859b05950cb3a77b53`.
+
+GitHub Actions run: [49870872832](https://github.com/c4retro/Flux-Production/actions/runs/49870872832) — success (source integrity, portable core, Windows Release x64, packaging).
+
+Evidence: two owner-provided screenshots at the CS2 main screen, showing FLUX v0.2.32 with its menu open and closed.
+
+| Observation | Result |
+| --- | --- |
+| Diagnostic status visible with FLUX menu open | PASS |
+| Diagnostic status remains visible with FLUX menu closed | PASS |
+| Same explicit rejection message visible in both screenshots | PASS |
+| Diagnostic initialization | REJECTED |
+| F9 disable/toggle-off behavior | NOT VERIFIED |
+| LOS behavior or target acquisition | NOT TESTED |
+
+Exact observed message:
+
+```text
+TEAM LOS / strict trace dependencies unavailable
+```
+
+The screenshots establish the display correction only. They do not establish the cause of the dependency rejection, validate LOS behavior, or demonstrate a successful trace. No in-match or open-versus-obstructed test is recorded. Preserve the tested source commit as a diagnostic UI checkpoint, not a functional LOS milestone. The remaining initialization failure is unresolved.
+
+This entry is documentation only; it does not change runtime code or promote the diagnostic to production.
