@@ -475,6 +475,7 @@ FluxResult FLUX_CALL getState(FluxHandle handle, FluxStateV1* output) noexcept {
         state.skittles = a.skittles ? 1U : 0U;
         state.no_flash = a.noFlash ? 1U : 0U;
         state.no_smoke = a.noSmoke ? 1U : 0U;
+        state.aim_players = flux::normalizeAimPlayers(a.aimPlayers);
         std::snprintf(state.status, sizeof(state.status), "%s", s.status.c_str());
         *output = state;
         return FluxResult::Ok;

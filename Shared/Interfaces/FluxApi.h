@@ -38,6 +38,7 @@ struct FluxStateV1 {
     std::uint32_t skittles;  // Additive world-material visual toggle.
     std::uint32_t no_flash;  // Additive local flash-visual suppression toggle.
     std::uint32_t no_smoke;  // Additive smoke-visual suppression toggle.
+    std::int32_t aim_players; // Additive aim target policy: 0=ENEMY, 1=ALL.
 };
 // All functions for a handle run on its creating thread, with no concurrent
 // calls. No allocation crosses the boundary. Shutdown exactly once, then

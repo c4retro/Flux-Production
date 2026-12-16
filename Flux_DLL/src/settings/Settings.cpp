@@ -23,6 +23,7 @@ constexpr std::array fields{
     Field{"no_recoil", &Settings::noRecoil, nullptr},
     Field{"no_spread", &Settings::noSpread, nullptr},
     Field{"fov", nullptr, &Settings::fov},
+    Field{"aim_players", nullptr, &Settings::aimPlayers},
     Field{"esp", &Settings::esp, nullptr},
     Field{"box", &Settings::box, nullptr},
     Field{"glow", &Settings::glow, nullptr},
@@ -177,6 +178,10 @@ bool validate(const Settings& s, std::string& error) {
     }
     if (s.fov < kMinFov || s.fov > kMaxFov) {
         error = "fov must be an integer from 1 to 360";
+        return false;
+    }
+    if (s.aimPlayers < kMinAimPlayers || s.aimPlayers > kMaxAimPlayers) {
+        error = "aim_players must be 0 (ENEMY) or 1 (ALL)";
         return false;
     }
     if (s.espRange < 0 || s.espRange > 5000 || s.espPlayers < 0 || s.espPlayers > 2) {

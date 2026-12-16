@@ -69,9 +69,13 @@ public:
     }
 
     void tick(bool focused,bool menuVisible,bool middleMouseHeld,
-              int acquisitionFovDegrees,flux::win::Logger& log) noexcept {
+              int acquisitionFovDegrees,int aimPlayersMode,
+              flux::win::Logger& log) noexcept {
         requestedFov_.store(
             flux::normalizeAimFov(acquisitionFovDegrees),
+            std::memory_order_release);
+        requestedAimPlayers_.store(
+            flux::normalizeAimPlayers(aimPlayersMode),
             std::memory_order_release);
 
         const bool active=focused&&!menuVisible&&middleMouseHeld;
@@ -88,7 +92,7 @@ public:
             } catch (...) {
                 workerStartFailed_=true;
                 requested_.store(false,std::memory_order_release);
-                log.write("Aim Lock v4 disabled: cannot start background acquisition worker");
+                log.write("Aim Lock v5 disabled: cannot start background acquisition worker");
             }
         }
     }
@@ -146,12 +150,14 @@ private:
 
             const int fov=flux::normalizeAimFov(
                 requestedFov_.load(std::memory_order_acquire));
-            sampleAndApply(fov,log);
+            const int aimPlayers=flux::normalizeAimPlayers(
+                requestedAimPlayers_.load(std::memory_order_acquire));
+            sampleAndApply(fov,aimPlayers,log);
 
             // Locked tracking is now a handful of guarded in-process reads and
             // aim math. Keep it responsive enough to win against ordinary mouse
             // movement without bringing the 64-slot scan back into the hot path.
-            std::this_thread::sleep_for(5ms);
+            std::this_thread::sleep_for(8ms);
         }
     }
 
@@ -184,6 +190,7 @@ private:
 
     bool acquireLock(
         int acquisitionFovDegrees,
+        int aimPlayersMode,
         Angles& desired,
         std::string& model,
         std::string& error) noexcept {
@@ -203,12 +210,12 @@ private:
         const TargetSelectionPolicy policy{
             SemanticBone::Head,
             static_cast<float>(acquisitionFovDegrees),
-            true,
+            aimPlayersMode==kMinAimPlayers,
             false // Visibility remains unknown in this checkpoint.
         };
         if (!selectFromAimRuntimeFrame(frame,policy,selected)) {
             error=
-                "no exact-model enemy head inside "+
+                "no eligible exact-model head inside "+
                 std::to_string(acquisitionFovDegrees)+"-degree acquisition FOV";
             return false;
         }
@@ -229,7 +236,9 @@ private:
         return true;
     }
 
-    bool trackLocked(Angles& desired,std::string& error) noexcept {
+    bool trackLocked(
+        int aimPlayersMode,Angles& desired,bool& writeNeeded,
+        std::string& error) noexcept {
         if (!locked_) {
             error="no locked target";
             return false;
@@ -263,7 +272,7 @@ private:
         if (!fieldAddress(locked_.targetPawn,offsets_.team,sizeof(targetTeam),address) ||
             !fastRead(address,targetTeam) ||
             targetTeam!=locked_.targetTeam ||
-            targetTeam==localTeam ||
+            (aimPlayersMode==kMinAimPlayers && targetTeam==localTeam) ||
             (targetTeam!=2 && targetTeam!=3)) {
             error="locked target team invalid";
             return false;
@@ -321,27 +330,38 @@ private:
             return false;
         }
 
+        float errorDegrees=0.0f;
+        if (!angularDistance(current,desired,errorDegrees)) {
+            error="locked angular delta invalid";
+            return false;
+        }
+        writeNeeded=errorDegrees>0.01f;
+
         // Deliberately no FOV test here. FOV controls acquisition only. Once
         // MMB owns a target, ordinary mouse movement must not silently drop it.
         error.clear();
         return true;
     }
 
-    void sampleAndApply(int acquisitionFovDegrees,flux::win::Logger& log) noexcept {
+    void sampleAndApply(
+        int acquisitionFovDegrees,int aimPlayersMode,
+        flux::win::Logger& log) noexcept {
         try {
             Angles desired;
             std::string model;
             std::string error;
             bool acquiredNow=false;
+            bool writeNeeded=true;
 
             if (locked_) {
-                if (!trackLocked(desired,error))
+                if (!trackLocked(aimPlayersMode,desired,writeNeeded,error))
                     locked_={};
             }
 
             if (!locked_) {
                 if (!acquireLock(
                         acquisitionFovDegrees,
+                        aimPlayersMode,
                         desired,
                         model,
                         error)) {
@@ -354,7 +374,7 @@ private:
             if (!requested_.load(std::memory_order_acquire))
                 return;
 
-            if (!writeAngles(desired)) {
+            if (writeNeeded && !writeAngles(desired)) {
                 locked_={};
                 noteFailure(
                     "view-angle write rejected by validated direct-address checks",
@@ -365,9 +385,10 @@ private:
             lastFailure_.clear();
             if (acquiredNow && !loggedFirstApplication_) {
                 log.write(
-                    "Aim Lock v4 active: MMB acquired persistent Head target; "
+                    "Aim Lock v5 active: MMB acquired persistent Head target; "
                     "model="+model+" source_index=7 FOV="+
-                    std::to_string(acquisitionFovDegrees));
+                    std::to_string(acquisitionFovDegrees)+" PLAYERS="+
+                    (aimPlayersMode==kMinAimPlayers?"ENEMY":"ALL"));
                 loggedFirstApplication_=true;
             }
         } catch (const std::exception& e) {
@@ -386,7 +407,7 @@ private:
 
         if (!profileReady_) {
             log.write(
-                "Aim Lock v4 disabled: exact owner-observed profile/bindings unavailable");
+                "Aim Lock v5 disabled: exact owner-observed profile/bindings unavailable");
             return false;
         }
 
@@ -397,7 +418,7 @@ private:
                     profile_.expectedVersion,
                     installed.version,
                     reason)!=flux::game::Compatibility::Exact) {
-                log.write("Aim Lock v4 disabled: generated profile mismatch: "+reason);
+                log.write("Aim Lock v5 disabled: generated profile mismatch: "+reason);
                 return false;
             }
 
@@ -410,7 +431,7 @@ private:
                 sizeof(std::array<float,3>)>
                     client->imageSize-offsets_.viewAngles) {
                 log.write(
-                    "Aim Lock v4 disabled: client.dll/view-angle bounds unavailable");
+                    "Aim Lock v5 disabled: client.dll/view-angle bounds unavailable");
                 return false;
             }
 
@@ -425,20 +446,20 @@ private:
                     viewAnglesAddress_,
                     sizeof(std::array<float,3>))) {
                 log.write(
-                    "Aim Lock v4 disabled: view-angle address is not writable");
+                    "Aim Lock v5 disabled: view-angle address is not writable");
                 return false;
             }
             permitted_=true;
             log.write(
-                "Aim Lock v4 ready: exact build/model gate passed; "
+                "Aim Lock v5 ready: exact build/model gate passed; "
                 "FOV remains 1..25 acquisition-only; locked target uses "
                 "minimal direct in-process tracking reads");
             return true;
         } catch (const std::exception& e) {
             log.write(
-                std::string("Aim Lock v4 disabled: initialization failed: ")+e.what());
+                std::string("Aim Lock v5 disabled: initialization failed: ")+e.what());
         } catch (...) {
-            log.write("Aim Lock v4 disabled: initialization failed");
+            log.write("Aim Lock v5 disabled: initialization failed");
         }
         return false;
     }
@@ -505,7 +526,7 @@ private:
             return;
         lastFailure_=std::move(failure);
         if (diagnosticsLogged_<16) {
-            log.write("Aim Lock v4 waiting: "+lastFailure_);
+            log.write("Aim Lock v5 waiting: "+lastFailure_);
             ++diagnosticsLogged_;
         }
     }
@@ -520,6 +541,7 @@ private:
     std::uint64_t viewAnglesAddress_=0;
     std::atomic<bool> requested_{false};
     std::atomic<int> requestedFov_{5};
+    std::atomic<int> requestedAimPlayers_{kMinAimPlayers};
     LockedTarget locked_{};
     std::jthread worker_;
     bool workerStartFailed_=false;

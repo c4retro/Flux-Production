@@ -245,6 +245,7 @@ struct Runtime {
             state.visible!=0,
             down(VK_MBUTTON),
             state.settings.fov,
+            state.aim_players,
             log);
         bunnyHop.tick(state.bunny_hop!=0,focused,state.visible!=0,down(VK_SPACE),GetTickCount64(),log);
     }

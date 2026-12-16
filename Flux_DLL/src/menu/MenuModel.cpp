@@ -3,8 +3,8 @@
 #include <array>
 
 namespace flux {
-const std::array<MenuRow, 33>& menuRows() {
-    static constexpr std::array<MenuRow, 33> rows{{
+const std::array<MenuRow, 34>& menuRows() {
+    static constexpr std::array<MenuRow, 34> rows{{
         {"Aimbot", RowKind::Heading, nullptr, nullptr, 0, 0, 0, RowCapability::Aimbot},
         {"Bone", RowKind::Numeric, nullptr, &Settings::boneTarget,
          kMinBoneTarget, kMaxBoneTarget, 1, RowCapability::Aimbot},
@@ -15,6 +15,8 @@ const std::array<MenuRow, 33>& menuRows() {
         {"No Spread", RowKind::Boolean, &Settings::noSpread, nullptr, 0, 0, 1, RowCapability::Aimbot},
         {"No Recoil", RowKind::Boolean, &Settings::noRecoil, nullptr, 0, 0, 1, RowCapability::Aimbot},
         {"FOV", RowKind::Numeric, nullptr, &Settings::fov, kMinAimFov, kMaxAimFov, 1, RowCapability::AimFov},
+        {"Aim Players", RowKind::Numeric, nullptr, &Settings::aimPlayers,
+         kMinAimPlayers, kMaxAimPlayers, 1, RowCapability::AimPlayers},
         {"Smoothing", RowKind::Numeric, nullptr, &Settings::smoothing,
          kMinSmoothing, kMaxSmoothing, 1, RowCapability::Aimbot},
         {"", RowKind::Separator},
@@ -50,6 +52,14 @@ const std::array<MenuRow, 33>& menuRows() {
 std::string formatValue(const MenuRow& row, const Settings& settings) {
     if (row.boolean) return settings.*(row.boolean) ? "1" : "0";
     if (!row.integer) return {};
+    if (row.integer == &Settings::aimPlayers) {
+        static constexpr std::array<std::string_view, 2> names{
+            "ENEMY", "ALL"
+        };
+        const auto index = static_cast<std::size_t>(
+            std::clamp(settings.aimPlayers, kMinAimPlayers, kMaxAimPlayers));
+        return std::string(names[index]);
+    }
     if (row.integer == &Settings::espPlayers) {
         static constexpr std::array<std::string_view, 3> names{
             "ALL", "ENEMY", "TEAM"
@@ -98,6 +108,7 @@ bool MenuModel::enabled(std::size_t rowIndex, const Settings& /*settings*/) cons
     case RowCapability::Always: return true;
     case RowCapability::Aimbot: return capabilities_.aimbot;
     case RowCapability::AimFov: return capabilities_.aimFov || capabilities_.aimbot;
+    case RowCapability::AimPlayers: return capabilities_.aimPlayers || capabilities_.aimbot;
     case RowCapability::Box: return true;
     case RowCapability::Glow: return capabilities_.glow;
     case RowCapability::Health: return capabilities_.espHealth;
@@ -170,7 +181,8 @@ MenuAction MenuModel::handle(Key key, Settings& settings) {
         // Smoothing, Range) remain clamped to their documented limits.
         const bool circularChoice = row.integer == &Settings::accentColor
             || row.integer == &Settings::fireKey
-            || row.integer == &Settings::boneTarget;
+            || row.integer == &Settings::boneTarget
+            || row.integer == &Settings::aimPlayers;
         // Players cycles in display order ALL -> TEAM -> ENEMY -> ALL while
         // keeping legacy persisted values (0=ALL, 1=ENEMY, 2=TEAM) stable.
         if (row.integer == &Settings::espPlayers) {
