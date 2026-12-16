@@ -8,6 +8,7 @@
 #include "Flux_DLL/src/features/misc/BunnyHop.h"
 #include "Flux_DLL/src/features/aim/AimBoneSemanticProbe.h"
 #include "Flux_DLL/src/features/aim/AimAssist.h"
+#include "Flux_DLL/src/features/aim/AimVisibilityProbe.h"
 #include "src/game/WindowsGameContext.h"
 #include "src/game/OffsetManager.h"
 #include "src/integration/ShutdownShortcut.h"
@@ -89,7 +90,7 @@ struct Runtime {
     ComPtr<ID3D11Device1> device1;ComPtr<ID3D11DeviceContext1> context1;
     ComPtr<ID3DDeviceContextState> cleanState;ComPtr<ID3D11RenderTargetView> target;
     std::uint32_t targetWidth=0,targetHeight=0;
-    flux::KeyGate keys;flux::BunnyHop bunnyHop;flux::features::aim::AimAssist aimAssist;bool hadFocus=false;bool aimProbeHotkeyHeld=false;bool hooksInitialized=false;FluxDxgiMethods methods{};
+    flux::KeyGate keys;flux::BunnyHop bunnyHop;flux::features::aim::AimAssist aimAssist;bool hadFocus=false;bool aimProbeHotkeyHeld=false;bool visibilityProbeHotkeyHeld=false;bool hooksInitialized=false;FluxDxgiMethods methods{};
     std::atomic<bool> captureGameInput{false};HWND inputWindow=nullptr;WNDPROC originalWindowProc=nullptr;bool inputCaptureInstalled=false;
     unsigned deviceLosses=0;
     static flux::win::UniqueHandle event(const wchar_t* name){if(!*name)return {};flux::win::UniqueHandle e(OpenEventW(EVENT_MODIFY_STATE,FALSE,name));if(!e)throw std::runtime_error(flux::win::win32Error("open integration event",GetLastError()));return e;}
@@ -107,7 +108,7 @@ struct Runtime {
         const bool keyMessage=message==WM_KEYDOWN||message==WM_KEYUP||message==WM_SYSKEYDOWN||message==WM_SYSKEYUP;
         // Insert belongs to FLUX even while the menu is closed. Do not let the
         // game bind react to the same key that opens/closes the menu.
-        if(keyMessage && (wParam==VK_INSERT || wParam==VK_F6))return 0;
+        if(keyMessage && (wParam==VK_INSERT || wParam==VK_F6 || wParam==VK_F7))return 0;
 
         if(captureGameInput.load(std::memory_order_acquire)) {
             switch(message) {
@@ -180,7 +181,7 @@ struct Runtime {
         const auto down=[](int vk){return (GetAsyncKeyState(vk)&0x8000)!=0;};
         const auto navigationDown=[&](std::size_t i){return down(codes[i])||(numpad[i]!=0&&down(numpad[i]));};
         const auto quitChord=[&]{return flux::shutdownShortcutActive(down(VK_CONTROL),down(VK_SHIFT),down(VK_F12));};
-        if(!focused){captureGameInput.store(false,std::memory_order_release);bunnyHop.reset();keys.reset();aimProbeHotkeyHeld=false;hadFocus=false;return;}
+        if(!focused){captureGameInput.store(false,std::memory_order_release);bunnyHop.reset();keys.reset();aimProbeHotkeyHeld=false;visibilityProbeHotkeyHeld=false;hadFocus=false;return;}
         if(!hadFocus){
             keys.reset();
             for(std::size_t i=0;i<codes.size();++i)if(navigationDown(i))keys.prime(static_cast<flux::Key>(i));
@@ -191,6 +192,7 @@ struct Runtime {
             FluxStateV1 focusState{};focusState.struct_size=sizeof(focusState);check(api.get_state(session,&focusState),"focus input state");
             captureGameInput.store(focusState.visible!=0,std::memory_order_release);
             aimProbeHotkeyHeld=down(VK_F6);
+            visibilityProbeHotkeyHeld=down(VK_F7);
             bunnyHop.reset();hadFocus=true;return;
         }
         const bool probeKeyDown=down(VK_F6);
@@ -202,6 +204,16 @@ struct Runtime {
             flux::features::aim::setAimBoneSemanticProbeEnabled(next);
             log.write(next ? "Aim bone semantic probe enabled by F6"
                            : "Aim bone semantic probe disabled by F6");
+        }
+        const bool visibilityKeyDown=down(VK_F7);
+        if(!visibilityKeyDown) {
+            visibilityProbeHotkeyHeld=false;
+        } else if(!visibilityProbeHotkeyHeld) {
+            visibilityProbeHotkeyHeld=true;
+            const bool next=!flux::features::aim::aimVisibilityProbeEnabled();
+            flux::features::aim::setAimVisibilityProbeEnabled(next);
+            log.write(next ? "Aim visibility probe enabled by F7"
+                           : "Aim visibility probe disabled by F7");
         }
         for(std::size_t i=0;i<codes.size();++i){
             const auto key=static_cast<flux::Key>(i);
@@ -282,7 +294,8 @@ struct Runtime {
         input();if(stopping.load())return false;
         FluxStateV1 menu{};menu.struct_size=sizeof(menu);check(api.get_state(session,&menu),"menu visibility");
         if(!menu.visible && !menu.settings.box && !menu.skittles &&
-           !flux::features::aim::aimBoneSemanticProbeEnabled()) {
+           !flux::features::aim::aimBoneSemanticProbeEnabled() &&
+           !flux::features::aim::aimVisibilityProbeEnabled()) {
             if(!menu.no_flash && !menu.no_smoke) return false;
             // Visual suppressions need no backbuffer target. Tick the DLL with
             // nonzero dimensions and avoid the overlay/context-state path.
