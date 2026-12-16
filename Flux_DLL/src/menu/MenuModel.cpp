@@ -12,8 +12,8 @@ const std::array<MenuRow, 34>& menuRows() {
          kMinAimKey, kMaxAimKey, 1, RowCapability::AimKey},
         {"Auto Fire", RowKind::Boolean, &Settings::autoFire, nullptr, 0, 0, 1, RowCapability::Aimbot},
         {"Triggerbot", RowKind::Boolean, &Settings::triggerbot, nullptr, 0, 0, 1, RowCapability::Aimbot},
-        {"No Spread", RowKind::Boolean, &Settings::noSpread, nullptr, 0, 0, 1, RowCapability::Aimbot},
-        {"No Recoil", RowKind::Boolean, &Settings::noRecoil, nullptr, 0, 0, 1, RowCapability::Aimbot},
+        {"No Spread", RowKind::Boolean, &Settings::noSpread, nullptr, 0, 0, 1, RowCapability::AimNoSpread},
+        {"No Recoil", RowKind::Boolean, &Settings::noRecoil, nullptr, 0, 0, 1, RowCapability::AimNoRecoil},
         {"FOV", RowKind::Numeric, nullptr, &Settings::fov, kMinAimFov, kMaxAimFov, 1, RowCapability::AimFov},
         {"Team Select", RowKind::Numeric, nullptr, &Settings::aimPlayers,
          kMinAimPlayers, kMaxAimPlayers, 1, RowCapability::AimPlayers},
@@ -117,6 +117,8 @@ bool MenuModel::enabled(std::size_t rowIndex, const Settings& /*settings*/) cons
     case RowCapability::Aimbot: return capabilities_.aimbot;
     case RowCapability::AimEnable: return capabilities_.aimEnable || capabilities_.aimbot;
     case RowCapability::AimKey: return capabilities_.aimKey || capabilities_.aimbot;
+    case RowCapability::AimNoSpread: return capabilities_.aimNoSpread || capabilities_.aimbot;
+    case RowCapability::AimNoRecoil: return capabilities_.aimNoRecoil || capabilities_.aimbot;
     case RowCapability::AimFov: return capabilities_.aimFov || capabilities_.aimbot;
     case RowCapability::AimPlayers: return capabilities_.aimPlayers || capabilities_.aimbot;
     case RowCapability::Box: return true;
