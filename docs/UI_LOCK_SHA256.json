@@ -2,7 +2,7 @@
   "checkpoint": "FLUX Injector owner-approved embedded logo and centered artwork candidate",
   "note": "Owner-approved Injector visual correction: use the embedded approved transparent logo artwork, preserve the native Windows frame and existing FLUX visual identity, and keep the centered artwork compact. Menu and renderer visuals remain locked.",
   "files": {
-    "Flux_DLL/src/menu/MenuLayout.cpp": "b9c240dc8350a9cfc96d984fbdd695d53b0e23ac100b6add722d93aa902850ea",
+    "Flux_DLL/src/menu/MenuLayout.cpp": "ac1b2dbd85e7c500a78217a772c1a21b0f466fb6b02d1872d67dae05efa8ed1c",
     "Flux_DLL/src/menu/MenuLayout.h": "00df22747946d6314417317f71241d59e58f50ee0d8c7c55d00df957b1ed40c7",
     "Flux_DLL/src/renderer/Dx11Renderer.cpp": "2e0da24d2e7050237302801ad9858dc3559e5dce233a363eacf63021797adf33",
     "Flux_DLL/src/renderer/Dx11Renderer.h": "e41cb9a5c5e27f34ec38c787e3b4cdd25333a7c0b5d17800c9078001698d41ae",
