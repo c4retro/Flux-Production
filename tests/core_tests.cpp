@@ -152,7 +152,7 @@ int main() {
     test("menu_preserves_feature_rows_without_theme", [] {
         const auto& rows = menuRows();
         const std::array<std::string_view, 34> names{{
-            "Aimbot", "Bone", "Fire Key", "Auto Fire", "Triggerbot", "No Spread", "No Recoil", "FOV", "Team Select", "Smoothing", "",
+            "Aimbot", "Bone", "Aim Key", "Auto Fire", "Triggerbot", "No Spread", "No Recoil", "FOV", "Team Select", "Smoothing", "",
             "ESP", "Box", "X-Ray", "Glow", "Health", "Armor", "Player Name", "Weapon", "Range", "Players", "", "Tools", "Radar", "Anti-Aim", "Resolver", "",
             "Misc", "Bunny Hop", "Skittles", "No Flash", "No Smoke", "Save", "Load"
         }};
@@ -161,14 +161,16 @@ int main() {
         for (auto index : {0U, 11U, 22U, 27U}) require(rows[index].kind == RowKind::Heading && !rows[index].selectable(), "heading selectable");
         for (auto index : {10U, 21U, 26U}) require(rows[index].kind == RowKind::Separator && !rows[index].selectable(), "blank row missing");
         const Settings defaults;
-        require(formatValue(rows[2], defaults) == "NONE", "default Fire Key wrong");
+        require(formatValue(rows[2], defaults) == "LMB", "default Aim Key wrong");
         require(formatValue(rows[1], defaults) == "Head", "default Bone wrong");
         require(formatValue(rows[9], defaults) == "05" && formatValue(rows[7], defaults) == "05", "numeric formatting changed");
         require(formatValue(rows[8], defaults) == "ENEMY", "default Aim Players wrong");
         Settings selected = defaults;
+        for (int n = 0; n < 3; ++n) {
+            selected.aimKey = n;
+            require(formatValue(rows[2], selected) == std::array<std::string_view, 3>{"LMB","MMB","CTRL"}[static_cast<std::size_t>(n)], "Aim Key labels wrong");
+        }
         for (int n = 0; n < 4; ++n) {
-            selected.fireKey = n;
-            require(formatValue(rows[2], selected) == std::array<std::string_view, 4>{"NONE","LMOUSE","MIDMOUSE","SHIFT"}[static_cast<std::size_t>(n)], "Fire Key labels wrong");
             selected.boneTarget = n;
             require(formatValue(rows[1], selected) == std::array<std::string_view, 4>{"Head","Body","Dick","Feet"}[static_cast<std::size_t>(n)], "Bone labels wrong");
         }
@@ -180,7 +182,7 @@ int main() {
         require(formatValue(rows[8], selected) == "TEAM", "Aim Players TEAM label wrong");
         for(const auto& row:rows) require(row.label!="Theme","Theme row reappeared");
     });
-    test("production_aim_controls_expose_fov_and_players_only", [] {
+    test("production_aim_controls_expose_key_fov_and_players", [] {
         MenuModel menu(MenuCapabilities::production()); Settings settings;
         auto indexOf=[](std::string_view label)->std::size_t {
             const auto& rows=menuRows();
@@ -188,6 +190,8 @@ int main() {
                 if(rows[i].label==label)return i;
             throw std::runtime_error("missing expected menu row");
         };
+        require(menu.canSelect(indexOf("Aim Key"),settings),
+            "production Aim Key control is not selectable");
         require(menu.canSelect(indexOf("FOV"),settings),
             "production FOV control is not selectable");
         require(menu.canSelect(indexOf("Team Select"),settings),
@@ -203,24 +207,25 @@ int main() {
         require(normalizeAimFov(0)==1 && normalizeAimFov(5)==5 &&
                 normalizeAimFov(25)==25 && normalizeAimFov(180)==25,
             "production FOV normalization changed");
-        for(auto label:{"Bone","Fire Key","Auto Fire","Triggerbot","No Spread","No Recoil","Smoothing"})
+        for(auto label:{"Bone","Auto Fire","Triggerbot","No Spread","No Recoil","Smoothing"})
             require(!menu.canSelect(indexOf(label),settings),
                 "unfinished Aimbot control became selectable");
 
         menu.handle(Key::Insert,settings);
         const auto layout=buildMenuLayout(menu,settings,false);
-        bool sawAimbot=false,sawFov=false,sawAimPlayers=false;
+        bool sawAimbot=false,sawAimKey=false,sawFov=false,sawAimPlayers=false;
         for(const auto& command:layout){
             if(command.kind!=DrawCommand::Kind::Text)continue;
             sawAimbot|=command.text=="Aimbot";
+            sawAimKey|=command.text=="Aim Key";
             sawFov|=command.text=="FOV";
             sawAimPlayers|=command.text=="Team Select";
             for(auto hidden:{"Bone","Fire Key","Auto Fire","Triggerbot","No Spread","No Recoil","Smoothing"})
                 require(command.text!=hidden,
                     "unfinished Aimbot control rendered in production");
         }
-        require(sawAimbot&&sawFov&&sawAimPlayers,
-            "production Aimbot heading/FOV/Aim Players control missing");
+        require(sawAimbot&&sawAimKey&&sawFov&&sawAimPlayers,
+            "production Aimbot heading/Aim Key/FOV/Aim Players control missing");
     });
     test("owner_proven_game_mode_policy_is_three_state", [] {
         using namespace flux::features::aim;
@@ -521,7 +526,7 @@ int main() {
         };
         for(auto label:{"ESP","Box","Health","Armor","Player Name","Weapon","Players","ENEMY","Misc","Bunny Hop","Skittles","No Flash","No Smoke","Save","Load"})
             require(hasText(label),"implemented production option is missing");
-        for(auto label:{"Aimbot","Bone","Fire Key","Auto Fire","Triggerbot","No Spread","No Recoil","FOV","Team Select","Smoothing",
+        for(auto label:{"Aimbot","Bone","Aim Key","Fire Key","Auto Fire","Triggerbot","No Spread","No Recoil","FOV","Team Select","Smoothing",
                         "X-Ray","Glow","Range","Tools","Radar","Anti-Aim","Resolver","Theme","1000"})
             require(!hasText(label),"unfinished option rendered in production menu");
         for(const auto& cmd:layout)
@@ -708,13 +713,13 @@ int main() {
             if(cmd.kind==DrawCommand::Kind::RoundedFill && cmd.color==themeFor(0).selection) ++fixedSelection;
         require(fixedSelection==1,"legacy accent unexpectedly changed the fixed menu selection color");
     });
-    test("fire_key_and_players_cycle_both_directions", [] {
+    test("aim_key_and_players_cycle_both_directions", [] {
         MenuModel menu(MenuCapabilities::uiTest());
         Settings s;
         menu.handle(Key::Insert, s);
         struct Choice { std::size_t row; int Settings::*field; int min; int max; };
         constexpr std::array<Choice,1> choices{{
-            {2, &Settings::fireKey, kMinFireKey, kMaxFireKey}
+            {2, &Settings::aimKey, kMinAimKey, kMaxAimKey}
         }};
         for (const auto& choice : choices) {
             select(menu, s, choice.row);
@@ -734,7 +739,7 @@ int main() {
                         "left arrow did not reverse through the choice list");
             }
         }
-        require(formatValue(menuRows()[2], s) == "NONE", "Fire Key label after wrap incorrect");
+        require(formatValue(menuRows()[2], s) == "LMB", "Aim Key label after wrap incorrect");
         select(menu, s, 20);
         s.espPlayers=0;
         for (int next : {2, 1, 0, 2}) {
@@ -749,50 +754,38 @@ int main() {
         std::string error;
         require(validate(s, error), "wrapped choices produced invalid settings");
     });
-    test("fire_key_wrap_preserves_three_way_exclusivity", [] {
+    test("aim_key_wrap_is_independent_of_future_fire_controls", [] {
         MenuModel menu(MenuCapabilities::uiTest());
         Settings s;
         menu.handle(Key::Insert, s);
-        select(menu, s, 4); // Triggerbot ON
-        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.triggerbot,
-                "Triggerbot setup failed");
-        select(menu, s, 2); // Fire Key NONE -> SHIFT via Left
-        require(menu.handle(Key::Left, s) == MenuAction::Changed && s.fireKey == kMaxFireKey && !s.triggerbot && !s.autoFire,
-                "left-wrap to Fire Key SHIFT did not clear Triggerbot");
-        select(menu, s, 3); // Auto Fire ON clears Fire Key
-        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.autoFire && s.fireKey == kMinFireKey,
-                "Auto Fire setup failed");
+        s.autoFire=true;
         select(menu, s, 2);
-        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.fireKey == 1 && !s.autoFire && !s.triggerbot,
-                "Fire Key RIGHT did not clear Auto Fire");
-        s.fireKey = kMaxFireKey;
-        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.fireKey == kMinFireKey,
-                "Fire Key RIGHT wrap to NONE failed");
+        require(menu.handle(Key::Left, s) == MenuAction::Changed && s.aimKey == kMaxAimKey && s.autoFire,
+                "Aim Key left-wrap did not preserve Auto Fire state");
+        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.aimKey == kMinAimKey && s.autoFire,
+                "Aim Key right-wrap did not return to LMB");
+        s.autoFire=false;
+        s.triggerbot=true;
+        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.aimKey == 1 && s.triggerbot,
+                "Aim Key unexpectedly changed Triggerbot state");
         std::string error;
-        require(validate(s, error), "Fire Key wrapping left invalid settings");
+        require(validate(s, error), "Aim Key wrapping produced invalid settings");
     });
-    test("fire_key_auto_fire_exclusion_and_bone_navigation_when_available", [] {
+    test("aim_key_and_bone_navigation_when_available", [] {
         MenuCapabilities hypothetical{};
-        hypothetical.aimbot = true; // Rule testing only. Runtime default is disabled.
+        hypothetical.aimbot = true;
+        hypothetical.aimKey = true;
         MenuModel menu(hypothetical); Settings s;
         menu.handle(Key::Insert, s);
         select(menu, s, 2);
-        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.fireKey == 1, "Fire Key did not cycle");
-        require(menu.canSelect(3, s), "Auto Fire should be available in UI test mode");
-        select(menu, s, 3);
-        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.autoFire && s.fireKey==0,
-                "Auto Fire did not clear Fire Key");
-        require(menu.canSelect(2, s), "Fire Key should remain selectable in UI test mode");
-        select(menu, s, 2);
-        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.fireKey == 1 && !s.autoFire,
-                "Fire Key did not clear Auto Fire");
-        select(menu, s, 3);
-        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.autoFire && s.fireKey==0,
-                "Auto Fire did not restore valid settings");
-        require(menu.handle(Key::Left, s) == MenuAction::Changed && !s.autoFire, "Auto Fire did not disable");
+        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.aimKey == 1,
+                "Aim Key did not cycle LMB to MMB");
+        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.aimKey == 2,
+                "Aim Key did not cycle MMB to CTRL");
+        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.aimKey == 0,
+                "Aim Key did not wrap CTRL to LMB");
         select(menu, s, 1);
         require(menu.handle(Key::Right, s) == MenuAction::Changed && s.boneTarget == 1, "Bone did not cycle");
-        // Bone is a choice list and must wrap, unlike bounded FOV/Smoothing/Range.
         for (int n=0;n<10;++n) menu.handle(Key::Right, s);
         require(s.boneTarget == 3 && formatValue(menuRows()[1], s)=="Feet", "Bone right cycling failed");
         require(menu.handle(Key::Right, s) == MenuAction::Changed && s.boneTarget == 0 &&
@@ -842,21 +835,15 @@ int main() {
                 "Auto Fire should toggle from OFF on either arrow key");
         require(menu.handle(Key::Right, s) == MenuAction::Changed && !s.autoFire && !s.triggerbot,
                 "Auto Fire should toggle back OFF");
-        select(menu, s, 2); // Fire Key
-        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.fireKey == 1,
-                "Fire Key setup failed");
+        select(menu, s, 2); // Aim Key
+        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.aimKey == 1,
+                "Aim Key setup failed");
         select(menu, s, 4);
-        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.triggerbot && s.fireKey == 0,
-                "Triggerbot must turn a selected Fire Key to NONE");
-        select(menu, s, 2);
-        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.fireKey == 1 && !s.triggerbot && !s.autoFire,
-                "selecting Fire Key did not turn Triggerbot OFF");
-        select(menu, s, 4);
-        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.triggerbot && s.fireKey == 0,
-                "Triggerbot did not clear Fire Key when enabled again");
+        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.triggerbot && s.aimKey == 1,
+                "Triggerbot unexpectedly changed Aim Key");
         select(menu, s, 3);
-        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.autoFire && !s.triggerbot && s.fireKey == 0,
-                "Auto Fire must clear Triggerbot and Fire Key together");
+        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.autoFire && !s.triggerbot && s.aimKey == 1,
+                "Auto Fire unexpectedly changed Aim Key");
         std::string error;
         require(validate(s, error), "UI menu generated an invalid setting combination");
         Settings loaded;
@@ -890,31 +877,24 @@ int main() {
         require(store.load(loaded, error) == LoadResult::Loaded && loaded == valid,
                 "valid Triggerbot profile did not load");
     });
-    test("triggerbot_fire_key_three_way_ui_toggle", [] {
+    test("aim_key_remains_independent_of_triggerbot_autofire_ui", [] {
         MenuModel menu(MenuCapabilities::uiTest());
         Settings s;
         menu.handle(Key::Insert, s);
-        select(menu, s, 4);
-        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.triggerbot && s.fireKey == 0,
-                "could not turn Triggerbot on");
         select(menu, s, 2);
-        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.fireKey == 1 && !s.triggerbot,
-                "Fire Key does not clear Triggerbot");
+        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.aimKey == 1,
+                "Aim Key did not select MMB");
         select(menu, s, 4);
-        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.triggerbot && s.fireKey == 0,
-                "Triggerbot does not clear Fire Key");
+        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.triggerbot && s.aimKey == 1,
+                "Triggerbot changed Aim Key");
         select(menu, s, 3);
-        require(menu.handle(Key::Left, s) == MenuAction::Changed && s.autoFire && !s.triggerbot && s.fireKey == 0,
-                "Auto Fire does not clear both alternatives");
-        require(menu.handle(Key::Right, s) == MenuAction::Changed && !s.autoFire,
-                "could not turn Auto Fire off");
+        require(menu.handle(Key::Left, s) == MenuAction::Changed && s.autoFire && !s.triggerbot && s.aimKey == 1,
+                "Auto Fire changed Aim Key");
         select(menu, s, 2);
-        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.fireKey == 1 && !s.autoFire && !s.triggerbot,
-                "Fire Key did not work after turning Auto Fire off");
-        require(menu.handle(Key::Left, s) == MenuAction::Changed && s.fireKey == 0 && !s.autoFire && !s.triggerbot,
-                "Fire Key NONE should keep both toggles off");
+        require(menu.handle(Key::Right, s) == MenuAction::Changed && s.aimKey == 2 && s.autoFire,
+                "CTRL Aim Key did not preserve Auto Fire");
         std::string error;
-        require(validate(s, error), "three-way toggles produced an invalid profile");
+        require(validate(s, error), "Aim Key independence produced an invalid profile");
     });
     test("conflicting_triggerbot_autofire_profiles_reject_transactionally", [] {
         Settings s; s.autoFire = true; s.triggerbot = true;
@@ -941,7 +921,7 @@ int main() {
         MenuModel menu(MenuCapabilities::uiTest()); Settings settings;
         menu.handle(Key::Insert, settings);
         select(menu, settings, 2);
-        menu.handle(Key::Right, settings); // LMOUSE
+        menu.handle(Key::Right, settings); // MMB
         auto first=buildMenuLayout(menu, settings);
         bool autoFireWhite=false;
         for (const auto& c : first)
@@ -952,11 +932,11 @@ int main() {
         menu.handle(Key::Right, settings);
         require(settings.autoFire && settings.fireKey==0, "conflict not cleared by Auto Fire");
         const auto second=buildMenuLayout(menu, settings);
-        bool fireKeyWhite=false;
+        bool aimKeyWhite=false;
         for (const auto& c : second)
-            if(c.kind==DrawCommand::Kind::Text && c.text=="Fire Key")
-                fireKeyWhite|=c.color==kWhite;
-        require(fireKeyWhite && menu.canSelect(2,settings), "Fire Key still grey in UI test");
+            if(c.kind==DrawCommand::Kind::Text && c.text=="Aim Key")
+                aimKeyWhite|=c.color==kWhite;
+        require(aimKeyWhite && menu.canSelect(2,settings), "Aim Key still grey in UI test");
         std::string error;
         require(validate(settings,error), "menu produced invalid profile after mutually exclusive toggle");
     });
@@ -1336,7 +1316,7 @@ int main() {
     test("slimmer_menu_keeps_all_labels_and_values_inside", [] {
         MenuModel menu(MenuCapabilities::uiTest()); Settings settings;
         menu.handle(Key::Insert, settings);
-        settings.fireKey = 2; // MIDMOUSE is the longest Fire Key value.
+        settings.aimKey = 2; // CTRL is a production Aim Key value.
         const auto layout=buildMenuLayout(menu, settings);
         constexpr float rightEdge = 40.0f + 376.0f;
         bool sawPanel = false, sawValue = false;
@@ -1344,11 +1324,11 @@ int main() {
             if (command.kind == DrawCommand::Kind::RoundedFill && command.x == 40.0f && command.y == 34.0f)
                 sawPanel |= command.width == 376.0f;
             if (command.kind != DrawCommand::Kind::Text) continue;
-            if (command.text == "MIDMOUSE") sawValue = true;
+            if (command.text == "CTRL") sawValue = true;
             const float textRight = command.x + static_cast<float>(command.text.size()) * kGlyphWidth * command.textScale;
             require(textRight <= rightEdge - 8.0f, "menu text extends beyond slimmed panel");
         }
-        require(sawPanel && sawValue, "slim menu or Fire Key value missing");
+        require(sawPanel && sawValue, "slim menu or Aim Key value missing");
     });
     test("range_is_hidden_in_production_but_preserved_for_ui_test", [] {
         Settings settings;
@@ -1390,10 +1370,10 @@ int main() {
     test("new_menu_settings_preserve_old_schema_and_reject_conflicts", [] {
         Settings s; std::string error;
         require(deserialize("{\"schema_version\":1,\"box\":true,\"accent_color\":4}", s, error), "old profile rejected");
-        require(s.box && s.accentColor==4 && s.fireKey==0 && s.boneTarget==0 &&
+        require(s.box && s.accentColor==4 && s.fireKey==0 && s.aimKey==0 && s.boneTarget==0 &&
                 s.aimPlayers==0, "old profile defaults incorrect");
         Settings added = s;
-        added.fireKey = 3; added.boneTarget = 2; added.aimPlayers = 1;
+        added.fireKey = 3; added.aimKey = 2; added.boneTarget = 2; added.aimPlayers = 1;
         added.glow = true; added.radar = true;
         added.resolver = true; added.antiAim = true;
         Settings roundtrip;
@@ -1412,6 +1392,8 @@ int main() {
         for (int bad : {-1,3}) {
             Settings input = s; input.aimPlayers = bad;
             require(!validate(input, error), "out-of-range Aim Players accepted");
+            input = s; input.aimKey = bad;
+            require(!validate(input, error), "out-of-range Aim Key accepted");
         }
     });
     test("filesystem_save_replace_and_load_unicode_path", [] {
