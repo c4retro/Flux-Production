@@ -376,6 +376,47 @@ std::pair<int,int> runGameTests(){
             selected.stableId==11,
             "ALL policy rejected same-team target");
     });
+    test("aim_players_team_accepts_same_team_and_rejects_enemy",[]{
+        using namespace flux::features;
+        using namespace flux::features::aim;
+
+        SemanticSkeleton sameSkeleton;
+        SemanticSkeleton enemySkeleton;
+        require(sameSkeleton.set(SemanticBone::Head,7,{100.0f,0.0f,0.0f}) &&
+                enemySkeleton.set(SemanticBone::Head,7,{90.0f,0.0f,0.0f}),
+            "TEAM Aim Players skeleton fixture failed");
+
+        std::array<TargetCandidate,2> candidates{{
+            {21,&sameSkeleton,true,false,true},
+            {22,&enemySkeleton,true,true,true}
+        }};
+
+        TargetSelectionPolicy teamPolicy{
+            SemanticBone::Head,25.0f,false,true
+        };
+        teamPolicy.teamOnly=true;
+
+        TargetSelection selected;
+        require(selectBestTarget(
+                    {0.0f,0.0f,0.0f},{0.0f,0.0f},
+                    candidates,teamPolicy,selected) &&
+                selected.stableId==21,
+            "TEAM Aim Players did not choose same-team target");
+
+        candidates[0].alive=false;
+        require(!selectBestTarget(
+                    {0.0f,0.0f,0.0f},{0.0f,0.0f},
+                    candidates,teamPolicy,selected),
+            "TEAM Aim Players accepted enemy target when no teammate was eligible");
+
+        require(aimPlayerIncluded(kAimPlayersEnemy,2,3) &&
+                !aimPlayerIncluded(kAimPlayersEnemy,2,2) &&
+                aimPlayerIncluded(kAimPlayersAll,2,2) &&
+                aimPlayerIncluded(kAimPlayersAll,2,3) &&
+                aimPlayerIncluded(kAimPlayersTeam,2,2) &&
+                !aimPlayerIncluded(kAimPlayersTeam,2,3),
+            "three-way Aim Players relation helper changed");
+    });
     test("aim_runtime_slot_filter_rejects_out_of_range_before_scan",[]{
         using namespace flux::features::aim;
         struct DummyMemory final : flux::game::ReadOnlyMemory {
