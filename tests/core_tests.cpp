@@ -232,7 +232,7 @@ int main() {
         require(aimPlayersSelectorLocked(AimGameModePolicy::FreeForAll),
             "proven FFA did not lock Aim Players selector");
         require(!aimPlayersSelectorLocked(AimGameModePolicy::Unknown),
-            "unDeathmatch incorrectly locked Aim Players selector");
+            "unknown mode incorrectly locked Aim Players selector");
         require(effectiveAimPlayers(AimGameModePolicy::Team,0)==0 &&
                 effectiveAimPlayers(AimGameModePolicy::Team,1)==1,
             "proven team mode did not preserve selectable ENEMY/ALL policy");
@@ -241,7 +241,7 @@ int main() {
             "proven FFA did not treat all non-local players as hostile");
         require(effectiveAimPlayers(AimGameModePolicy::Unknown,1)==1 &&
                 effectiveAimPlayers(AimGameModePolicy::Unknown,0)==0,
-            "unDeathmatch did not preserve user selection");
+            "unknown mode did not preserve user selection");
     });
     test("deathmatch_lock_disables_selector_without_destroying_preference", [] {
         MenuModel menu(MenuCapabilities::production());
