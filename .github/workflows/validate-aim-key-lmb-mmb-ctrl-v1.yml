@@ -1,0 +1,64 @@
+name: Validate Aim Key LMB MMB CTRL v1
+
+on:
+  push:
+    branches:
+      - feature/aim-key-lmb-mmb-ctrl-v1
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source-integrity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tests/audit_projects.py
+      - run: python3 tests/audit_repository_hygiene.py
+      - run: python3 tools/check_ui_lock.py
+
+  portable-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tests/run_portable.py release
+
+  windows-release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: microsoft/setup-msbuild@v2
+      - name: Build FLUX Aim Key v1 Release x64
+        shell: pwsh
+        run: msbuild FLUX.sln /m /p:Configuration=Release /p:Platform=x64
+
+  package:
+    runs-on: ubuntu-latest
+    needs: [source-integrity, portable-core, windows-release]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Package exact passing source
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/flux-aim-key-v1
+          mkdir -p /tmp/flux-aim-key-v1/FLUX-aim-key-lmb-mmb-ctrl-v1-source
+          git archive --format=tar HEAD | tar -xf - -C /tmp/flux-aim-key-v1/FLUX-aim-key-lmb-mmb-ctrl-v1-source
+          {
+            echo "repository=c4retro/Flux-Production"
+            echo "commit=${GITHUB_SHA}"
+            echo "branch=feature/aim-key-lmb-mmb-ctrl-v1"
+            echo "default_aim_key=LMB"
+            echo "aim_key_choices=LMB,MMB,CTRL"
+          } > /tmp/flux-aim-key-v1/FLUX-aim-key-lmb-mmb-ctrl-v1-source/SOURCE_PROVENANCE.txt
+          cd /tmp/flux-aim-key-v1
+          zip -qr "FLUX-aim-key-lmb-mmb-ctrl-v1-${GITHUB_SHA}.zip" FLUX-aim-key-lmb-mmb-ctrl-v1-source
+          sha256sum "FLUX-aim-key-lmb-mmb-ctrl-v1-${GITHUB_SHA}.zip" > "FLUX-aim-key-lmb-mmb-ctrl-v1-${GITHUB_SHA}.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FLUX-aim-key-lmb-mmb-ctrl-v1-${{ github.sha }}
+          path: |
+            /tmp/flux-aim-key-v1/FLUX-aim-key-lmb-mmb-ctrl-v1-${{ github.sha }}.zip
+            /tmp/flux-aim-key-v1/FLUX-aim-key-lmb-mmb-ctrl-v1-${{ github.sha }}.sha256
+          compression-level: 0
