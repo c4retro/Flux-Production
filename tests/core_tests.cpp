@@ -1782,6 +1782,52 @@ int main() {
         require(!smoothAimStep({}, {}, 0.5f, next),
             "invalid smoothing accepted");
     });
+    test("aim_recoil_sample_prefers_live_camera_then_fallbacks", [] {
+        using namespace flux::features::aim;
+        float pitch=99.0f,yaw=99.0f;
+        AimRecoilSampleSource source=AimRecoilSampleSource::None;
+
+        require(selectAimRecoilSample(
+                    1.0f,-2.0f,
+                    3.0f,4.0f,
+                    5.0f,6.0f,
+                    pitch,yaw,source) &&
+                source==AimRecoilSampleSource::CameraViewPunch &&
+                std::abs(pitch-1.0f)<0.001f &&
+                std::abs(yaw+2.0f)<0.001f,
+            "camera view punch was not preferred");
+
+        require(selectAimRecoilSample(
+                    0.0f,0.0f,
+                    3.0f,4.0f,
+                    5.0f,6.0f,
+                    pitch,yaw,source) &&
+                source==AimRecoilSampleSource::UnpredictableBaseAngle,
+            "unpredictable punch fallback was not selected");
+
+        require(selectAimRecoilSample(
+                    0.0f,0.0f,
+                    0.0f,0.0f,
+                    5.0f,6.0f,
+                    pitch,yaw,source) &&
+                source==AimRecoilSampleSource::PredictableBaseAngle,
+            "predictable punch fallback was not selected");
+
+        require(selectAimRecoilSample(
+                    0.0f,0.0f,
+                    0.0f,0.0f,
+                    0.0f,0.0f,
+                    pitch,yaw,source) &&
+                source==AimRecoilSampleSource::None &&
+                pitch==0.0f && yaw==0.0f,
+            "zero recoil state was rejected");
+
+        const float inf=(std::numeric_limits<float>::infinity)();
+        require(!selectAimRecoilSample(
+                    inf,inf,inf,inf,inf,inf,
+                    pitch,yaw,source),
+            "all-invalid recoil samples were accepted");
+    });
     test("aim_recoil_compensation_is_bounded_and_wrap_safe", [] {
         using namespace flux::features::aim;
         Angles compensated{};
