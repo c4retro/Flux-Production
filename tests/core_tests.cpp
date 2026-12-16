@@ -84,7 +84,7 @@ int main() {
             original.smoothing = static_cast<int>(random() % 30U) + 1;
             original.accentColor = static_cast<int>(random() % 7U);
             original.boneTarget = static_cast<int>(random() % 4U);
-            original.aimPlayers = static_cast<int>(random() % 2U);
+            original.aimPlayers = static_cast<int>(random() % 3U);
             // Only one firing mode may be active in any valid profile.
             if (original.autoFire) {
                 original.triggerbot = false;
@@ -176,6 +176,8 @@ int main() {
         require(formatValue(rows[7], selected) == "03", "FOV should use two digits");
         selected.aimPlayers = 1;
         require(formatValue(rows[8], selected) == "ALL", "Aim Players ALL label wrong");
+        selected.aimPlayers = 2;
+        require(formatValue(rows[8], selected) == "TEAM", "Aim Players TEAM label wrong");
         for(const auto& row:rows) require(row.label!="Theme","Theme row reappeared");
     });
     test("production_aim_controls_expose_fov_and_players_only", [] {
@@ -191,7 +193,8 @@ int main() {
         require(menu.canSelect(indexOf("Aim Players"),settings),
             "production Aim Players control is not selectable");
         require(normalizeAimPlayers(-5)==0 && normalizeAimPlayers(0)==0 &&
-                normalizeAimPlayers(1)==1 && normalizeAimPlayers(99)==1,
+                normalizeAimPlayers(1)==1 && normalizeAimPlayers(2)==2 &&
+                normalizeAimPlayers(99)==2,
             "Aim Players normalization changed");
         const auto fovIndex=indexOf("FOV");
         require(menuRows()[fovIndex].minimum==kMinAimFov &&
@@ -234,40 +237,51 @@ int main() {
         require(!aimPlayersSelectorLocked(AimGameModePolicy::Unknown),
             "unknown mode incorrectly locked Aim Players selector");
         require(effectiveAimPlayers(AimGameModePolicy::Team,0)==0 &&
-                effectiveAimPlayers(AimGameModePolicy::Team,1)==1,
-            "proven team mode did not preserve selectable ENEMY/ALL policy");
+                effectiveAimPlayers(AimGameModePolicy::Team,1)==1 &&
+                effectiveAimPlayers(AimGameModePolicy::Team,2)==2,
+            "proven team mode did not preserve selectable ENEMY/ALL/TEAM policy");
         require(effectiveAimPlayers(AimGameModePolicy::FreeForAll,0)==1 &&
-                effectiveAimPlayers(AimGameModePolicy::FreeForAll,1)==1,
-            "proven FFA did not treat all non-local players as hostile");
-        require(effectiveAimPlayers(AimGameModePolicy::Unknown,1)==1 &&
-                effectiveAimPlayers(AimGameModePolicy::Unknown,0)==0,
-            "unknown mode did not preserve user selection");
+                effectiveAimPlayers(AimGameModePolicy::FreeForAll,1)==1 &&
+                effectiveAimPlayers(AimGameModePolicy::FreeForAll,2)==1,
+            "proven FFA did not force Aim Players ALL");
+        require(effectiveEspPlayers(AimGameModePolicy::FreeForAll,1)==0 &&
+                effectiveEspPlayers(AimGameModePolicy::FreeForAll,2)==0,
+            "proven FFA did not force ESP Players ALL");
+        require(effectiveAimPlayers(AimGameModePolicy::Unknown,2)==2 &&
+                effectiveEspPlayers(AimGameModePolicy::Unknown,2)==2,
+            "unknown mode did not preserve player selections");
     });
-    test("deathmatch_lock_disables_selector_without_destroying_preference", [] {
+    test("deathmatch_locks_aim_and_esp_players_to_all_without_destroying_preferences", [] {
         MenuModel menu(MenuCapabilities::production());
         Settings settings;
-        settings.aimPlayers=1;
+        settings.aimPlayers=2;
+        settings.espPlayers=1;
         menu.handle(Key::Insert,settings);
-        select(menu,settings,8);
         menu.setAimPlayersRuntimeLocked(true);
-        require(!menu.canSelect(8,settings),
-            "Aim Players remained selectable while Deathmatch lock was active");
-        require(menu.handle(Key::Right,settings)==MenuAction::None && settings.aimPlayers==1,
-            "Deathmatch lock modified persisted Aim Players preference");
+        menu.setEspPlayersRuntimeLocked(true);
+        require(!menu.canSelect(8,settings) && !menu.canSelect(20,settings),
+            "Deathmatch did not lock both player selectors");
+        select(menu,settings,8);
+        require(menu.handle(Key::Right,settings)==MenuAction::None &&
+                settings.aimPlayers==2 && settings.espPlayers==1,
+            "Deathmatch lock modified persisted player preferences");
         const auto layout=buildMenuLayout(menu,settings,false);
-        bool disabledLabel=false,disabledAll=false;
+        bool disabledAim=false,disabledEsp=false;
+        int disabledAll=0;
         for(const auto& command:layout) {
             if(command.kind!=DrawCommand::Kind::Text) continue;
-            if(command.text=="Aim Players" && command.color==kDisabledText) disabledLabel=true;
-            if(command.text=="ALL" && command.color==kDisabledText) disabledAll=true;
+            if(command.text=="Aim Players" && command.color==kDisabledText) disabledAim=true;
+            if(command.text=="Players" && command.color==kDisabledText) disabledEsp=true;
+            if(command.text=="ALL" && command.color==kDisabledText) ++disabledAll;
         }
-        require(disabledLabel && disabledAll,
-            "Deathmatch lock did not render disabled ALL selector state");
-        require(settings.aimPlayers==1,
-            "rendering Deathmatch ALL destroyed persisted ALL preference");
+        require(disabledAim && disabledEsp && disabledAll>=2,
+            "Deathmatch did not render both selectors as disabled ALL");
         menu.setAimPlayersRuntimeLocked(false);
-        require(menu.canSelect(8,settings) && formatValue(menuRows()[8],settings)=="ALL",
-            "leaving Deathmatch did not restore persisted Aim Players preference");
+        menu.setEspPlayersRuntimeLocked(false);
+        require(menu.canSelect(8,settings) && menu.canSelect(20,settings) &&
+                formatValue(menuRows()[8],settings)=="TEAM" &&
+                formatValue(menuRows()[20],settings)=="ENEMY",
+            "leaving Deathmatch did not restore Casual player preferences");
     });
     test("production_esp_visual_capabilities_enable_only_implemented_layers", [] {
         MenuModel menu(MenuCapabilities::espVisuals()); Settings settings;
@@ -1350,7 +1364,7 @@ int main() {
             input = s; input.boneTarget = bad;
             require(!validate(input, error), "out-of-range Bone accepted");
         }
-        for (int bad : {-1,2}) {
+        for (int bad : {-1,3}) {
             Settings input = s; input.aimPlayers = bad;
             require(!validate(input, error), "out-of-range Aim Players accepted");
         }
@@ -1805,6 +1819,33 @@ int main() {
             candidates, policy, selected), "relaxed policy produced no selection");
         require(selected.stableId == 1,
             "relaxed team/visibility policy did not admit the better target");
+    });
+    test("aim_target_selection_can_require_team_only", [] {
+        using namespace flux::features;
+        using namespace flux::features::aim;
+
+        SemanticSkeleton team;
+        SemanticSkeleton enemy;
+        require(team.set(SemanticBone::Head, 1, {100.0f, 2.0f, 0.0f}),
+            "team head fixture failed");
+        require(enemy.set(SemanticBone::Head, 2, {100.0f, 1.0f, 0.0f}),
+            "enemy head fixture failed");
+        const std::array<TargetCandidate,2> candidates{{
+            {1,&enemy,true,true,true},
+            {2,&team,true,false,true}
+        }};
+        TargetSelection selected;
+        const TargetSelectionPolicy teamOnly{
+            SemanticBone::Head,45.0f,false,true,true
+        };
+        require(selectBestTarget({0.0f,0.0f,0.0f},{0.0f,0.0f},
+            candidates,teamOnly,selected) && selected.stableId==2,
+            "TEAM-only aim policy did not reject the closer enemy");
+        const TargetSelectionPolicy invalid{
+            SemanticBone::Head,45.0f,true,true,true
+        };
+        require(!validTargetPolicy(invalid),
+            "simultaneous ENEMY-only and TEAM-only policy was accepted");
     });
     test("aim_target_selection_requires_requested_semantic_bone", [] {
         using namespace flux::features;
