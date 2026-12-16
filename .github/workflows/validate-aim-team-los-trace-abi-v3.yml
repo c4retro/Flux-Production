@@ -1,0 +1,64 @@
+name: Validate Aim Team LOS Trace ABI v3
+
+on:
+  push:
+    branches:
+      - fix/aim-team-los-trace-abi-v3
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source-integrity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tests/audit_projects.py
+      - run: python3 tests/audit_repository_hygiene.py
+      - run: python3 tools/check_ui_lock.py
+
+  portable-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tests/run_portable.py release
+
+  windows-release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: microsoft/setup-msbuild@v2
+      - name: Build FLUX Aim Team LOS Trace ABI v3 Release x64
+        shell: pwsh
+        run: msbuild FLUX.sln /m /p:Configuration=Release /p:Platform=x64
+
+  package:
+    runs-on: ubuntu-latest
+    needs: [source-integrity, portable-core, windows-release]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Package exact passing source
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/flux-team-los-trace-abi-v3
+          mkdir -p /tmp/flux-team-los-trace-abi-v3/FLUX-aim-team-los-trace-abi-v3-source
+          git archive --format=tar HEAD | tar -xf - -C /tmp/flux-team-los-trace-abi-v3/FLUX-aim-team-los-trace-abi-v3-source
+          {
+            echo "repository=c4retro/Flux-Production"
+            echo "commit=${GITHUB_SHA}"
+            echo "branch=fix/aim-team-los-trace-abi-v3"
+            echo "matching_dumper_commit=7e2da17791da214e7abe645542a0a20a1fa5d1a2"
+            echo "strict_profile_entries=87"
+          } > /tmp/flux-team-los-trace-abi-v3/FLUX-aim-team-los-trace-abi-v3-source/SOURCE_PROVENANCE.txt
+          cd /tmp/flux-team-los-trace-abi-v3
+          zip -qr "FLUX-aim-team-los-trace-abi-v3-${GITHUB_SHA}.zip" FLUX-aim-team-los-trace-abi-v3-source
+          sha256sum "FLUX-aim-team-los-trace-abi-v3-${GITHUB_SHA}.zip" > "FLUX-aim-team-los-trace-abi-v3-${GITHUB_SHA}.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FLUX-aim-team-los-trace-abi-v3-${{ github.sha }}
+          path: |
+            /tmp/flux-team-los-trace-abi-v3/FLUX-aim-team-los-trace-abi-v3-${{ github.sha }}.zip
+            /tmp/flux-team-los-trace-abi-v3/FLUX-aim-team-los-trace-abi-v3-${{ github.sha }}.sha256
+          compression-level: 0
