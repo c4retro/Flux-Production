@@ -20,17 +20,19 @@ inline constexpr AimGameModePolicy classifyAimGameModeRtti(
     return AimGameModePolicy::Unknown;
 }
 
-inline constexpr bool aimPlayersForcedEnemy(
+inline constexpr bool aimPlayersSelectorLocked(
     AimGameModePolicy policy) noexcept {
-    return policy == AimGameModePolicy::Team;
+    return policy != AimGameModePolicy::Unknown;
 }
 
 inline constexpr int effectiveAimPlayers(
     AimGameModePolicy policy,
     int persistedSelection) noexcept {
-    return aimPlayersForcedEnemy(policy)
-        ? flux::kMinAimPlayers
-        : flux::normalizeAimPlayers(persistedSelection);
+    if (policy == AimGameModePolicy::Team)
+        return flux::kMinAimPlayers;
+    if (policy == AimGameModePolicy::FreeForAll)
+        return flux::kMaxAimPlayers;
+    return flux::normalizeAimPlayers(persistedSelection);
 }
 
 } // namespace flux::features::aim
