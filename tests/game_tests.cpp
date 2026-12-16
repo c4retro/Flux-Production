@@ -199,7 +199,7 @@ std::pair<int,int> runGameTests(){
         add("C_BasePlayerPawn.m_hController","field_offset","handle32","0x1338");
         add("C_CSPlayerPawn.m_entitySpottedState","field_offset","opaque","0x22d8");
         add("EntitySpottedState_t.m_bSpotted","field_offset","uint8","0x8");
-        add("EntitySpottedState_t.m_bSpottedByMask","field_offset","uint32[2]","0xc");
+        add("EntitySpottedState_t.m_bSpottedByMask","field_offset","opaque","0xc");
         auto profile=parse(j);AimRuntimeOffsets out;std::string error;
         require(extractAimRuntimeOffsets(profile,out,error),error.c_str());
         require(out.boneStride==0x20&&out.bonePositionOffset==0,"aim runtime layout constants changed");
