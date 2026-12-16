@@ -3,6 +3,7 @@
 #include "Flux_DLL/src/features/aim/AimRuntimeAcquisition.h"
 #include "src/game/WindowsGameContext.h"
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
