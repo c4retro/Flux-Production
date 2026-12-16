@@ -255,6 +255,268 @@ private:
         }
     };
 
+    void resetShotTimelineWorkerState() noexcept {
+        timelinePreviousState_={};
+        timelinePreviousValid_=false;
+        timelineSeenEdgeSequence_=shotTimelineEdgeSequence_.load(std::memory_order_acquire);
+        timelineFirstWriteSequence_=0;
+        timelineLastTarget_=0;
+        timelineEventsLogged_=0;
+    }
+
+    void shotTimelineLog(
+        flux::win::Logger& log,
+        const std::string& message) noexcept {
+        if (timelineEventsLogged_>=256)
+            return;
+        log.write("AIMTL "+message);
+        ++timelineEventsLogged_;
+    }
+
+    bool shotTimelineReady(flux::win::Logger& log) noexcept {
+        if (!shotTimelineEnabled_.load(std::memory_order_acquire))
+            return false;
+        const auto generation=
+            shotTimelineGeneration_.load(std::memory_order_acquire);
+        if (generation!=timelineSeenGeneration_) {
+            timelineSeenGeneration_=generation;
+            resetShotTimelineWorkerState();
+            shotTimelineLog(
+                log,
+                timelineProfileReady_
+                    ? "READY profile=89 read_only=1"
+                    : "UNAVAILABLE profile_missing_shot_diagnostics=1");
+        }
+        return timelineProfileReady_;
+    }
+
+    static std::string timelineAngles(Angles value) {
+        return std::to_string(value.pitch)+","+std::to_string(value.yaw);
+    }
+
+    static std::string timelineShotState(const AimShotState& state) {
+        if (!state.plausible())
+            return "state=INVALID";
+        return "shots="+std::to_string(state.shotsFired)+
+            " clip="+std::to_string(state.clip)+
+            " recoil_index="+std::to_string(state.recoilIndex)+
+            " inaccuracy="+std::to_string(state.interpolatedInaccuracy)+
+            " accuracy_penalty="+std::to_string(state.accuracyPenalty)+
+            " punch_tick="+std::to_string(state.predictableBaseTick)+
+            " punch_interp="+std::to_string(state.predictableBaseTickInterpAmount);
+    }
+
+    bool sampleAimShotState(AimShotState& output) noexcept {
+        if (!timelineProfileReady_ || !locked_ || !memory_ ||
+            !clientBase_)
+            return false;
+
+        const auto& memory=*memory_;
+        std::uint64_t weaponServices=0;
+        std::uint32_t weaponHandle=0;
+        std::uint64_t entityList=0;
+        std::uint64_t chunk=0;
+        std::uint64_t weapon=0;
+        std::uint64_t aimPunchServices=0;
+
+        if (!aimRead(
+                memory,locked_.localPawn,
+                timelineOffsets_.weaponServices,weaponServices) ||
+            !aimPointerOkay(memory,weaponServices) ||
+            !aimRead(
+                memory,weaponServices,
+                timelineOffsets_.activeWeapon,weaponHandle))
+            return false;
+
+        const auto weaponIndex=
+            flux::game::research::handleToIndex(weaponHandle);
+        if (!flux::game::research::validHandleIndex(weaponIndex) ||
+            !aimRead(memory,clientBase_,offsets_.entityList,entityList) ||
+            !aimPointerOkay(memory,entityList) ||
+            !aimRead(
+                memory,entityList,
+                flux::game::research::chunkPointerOffset(weaponIndex),
+                chunk) ||
+            !aimPointerOkay(memory,chunk) ||
+            !aimRead(
+                memory,chunk,
+                flux::game::research::espEntryPointerOffset(weaponIndex),
+                weapon) ||
+            !aimPointerOkay(memory,weapon))
+            return false;
+
+        AimShotState next;
+        next.weapon=weapon;
+        if (!aimRead(
+                memory,locked_.localPawn,
+                timelineOffsets_.shotsFired,next.shotsFired) ||
+            !aimRead(
+                memory,locked_.localPawn,
+                timelineOffsets_.interpolatedInaccuracy,
+                next.interpolatedInaccuracy) ||
+            !aimRead(memory,weapon,timelineOffsets_.clip1,next.clip) ||
+            !aimRead(
+                memory,weapon,timelineOffsets_.recoilIndex,
+                next.recoilIndex) ||
+            !aimRead(
+                memory,weapon,timelineOffsets_.accuracyPenalty,
+                next.accuracyPenalty) ||
+            !aimRead(
+                memory,locked_.localPawn,
+                timelineOffsets_.aimPunchServices,
+                aimPunchServices) ||
+            !aimPointerOkay(memory,aimPunchServices) ||
+            !aimRead(
+                memory,aimPunchServices,
+                timelineOffsets_.predictableBaseTick,
+                next.predictableBaseTick) ||
+            !aimRead(
+                memory,aimPunchServices,
+                timelineOffsets_.predictableBaseTickInterpAmount,
+                next.predictableBaseTickInterpAmount))
+            return false;
+
+        next.valid=true;
+        if (!next.plausible())
+            return false;
+        output=next;
+        return true;
+    }
+
+    void observeShotTimeline(
+        bool active,
+        Angles current,
+        Angles desired,
+        Angles applied,
+        bool hasApplied,
+        bool visibilityConfirmed,
+        bool visibilityWriteAllowed,
+        bool writeNeeded,
+        flux::win::Logger& log) noexcept {
+
+        if (!shotTimelineReady(log) || !locked_)
+            return;
+
+        AimShotState state;
+        const bool stateValid=sampleAimShotState(state);
+        const auto nowUs=timelineNowUs();
+        const auto edgeSequence=
+            shotTimelineEdgeSequence_.load(std::memory_order_acquire);
+        const auto edgeUs=
+            shotTimelineEdgeUs_.load(std::memory_order_acquire);
+        const auto warmHeadAgeUs=
+            shotTimelineWarmHeadAgeUs_.load(std::memory_order_acquire);
+
+        AimShotDelta delta;
+        if (timelinePreviousValid_ && stateValid)
+            delta=compareAimShotState(timelinePreviousState_,state);
+
+        if (locked_.stableId!=timelineLastTarget_) {
+            shotTimelineLog(
+                log,
+                "LOCK target="+std::to_string(locked_.stableId)+
+                " active="+std::to_string(active?1:0)+
+                " lock_age_us="+
+                std::to_string(
+                    lockAcquiredUs_ && nowUs>=lockAcquiredUs_
+                        ? nowUs-lockAcquiredUs_ : 0));
+            timelineLastTarget_=locked_.stableId;
+        }
+
+        if (active && edgeSequence!=0 &&
+            edgeSequence!=timelineSeenEdgeSequence_) {
+            timelineSeenEdgeSequence_=edgeSequence;
+            timelineFirstWriteSequence_=0;
+            const auto workerDelay=
+                edgeUs && nowUs>=edgeUs ? nowUs-edgeUs : 0;
+            shotTimelineLog(
+                log,
+                "EDGE seq="+std::to_string(edgeSequence)+
+                " worker_delay_us="+std::to_string(workerDelay)+
+                " warm_head_age_us="+std::to_string(warmHeadAgeUs)+
+                " target="+std::to_string(locked_.stableId)+
+                " current="+timelineAngles(current)+
+                " desired="+timelineAngles(desired)+
+                " visible="+std::to_string(visibilityConfirmed?1:0)+
+                " write_allowed="+std::to_string(visibilityWriteAllowed?1:0)+
+                " write_needed="+std::to_string(writeNeeded?1:0)+
+                " prewrite_shot_evidence="+
+                std::to_string(delta.shotEvidence()?1:0)+
+                " "+(stateValid?timelineShotState(state):"state=INVALID"));
+        }
+
+        if (active && timelinePreviousValid_ && stateValid &&
+            (delta.shotEvidence() ||
+             delta.inaccuracyChanged ||
+             delta.accuracyPenaltyChanged)) {
+            const auto fromEdge=
+                edgeUs && nowUs>=edgeUs ? nowUs-edgeUs : 0;
+            shotTimelineLog(
+                log,
+                "STATE seq="+std::to_string(edgeSequence)+
+                " dt_us="+std::to_string(fromEdge)+
+                " shot="+std::to_string(delta.shotEvidence()?1:0)+
+                " shots_changed="+
+                std::to_string(delta.shotCounterChanged?1:0)+
+                " clip_changed="+std::to_string(delta.clipChanged?1:0)+
+                " recoil_changed="+
+                std::to_string(delta.recoilIndexChanged?1:0)+
+                " inaccuracy_changed="+
+                std::to_string(delta.inaccuracyChanged?1:0)+
+                " penalty_changed="+
+                std::to_string(delta.accuracyPenaltyChanged?1:0)+
+                " current="+timelineAngles(current)+
+                " desired="+timelineAngles(desired)+
+                (hasApplied
+                    ? " applied="+timelineAngles(applied)
+                    : std::string{})+
+                " "+timelineShotState(state));
+        }
+
+        if (stateValid) {
+            timelinePreviousState_=state;
+            timelinePreviousValid_=true;
+        }
+    }
+
+    void logShotTimelineWrite(
+        Angles current,
+        Angles desired,
+        Angles applied,
+        flux::win::Logger& log) noexcept {
+        if (!shotTimelineEnabled_.load(std::memory_order_acquire) ||
+            !timelineProfileReady_)
+            return;
+        const auto sequence=
+            shotTimelineEdgeSequence_.load(std::memory_order_acquire);
+        if (!sequence || timelineFirstWriteSequence_==sequence)
+            return;
+        const auto nowUs=timelineNowUs();
+        const auto edgeUs=
+            shotTimelineEdgeUs_.load(std::memory_order_acquire);
+        timelineFirstWriteSequence_=sequence;
+        shotTimelineLog(
+            log,
+            "FIRST_WRITE seq="+std::to_string(sequence)+
+            " dt_us="+
+            std::to_string(edgeUs && nowUs>=edgeUs ? nowUs-edgeUs : 0)+
+            " target="+std::to_string(locked_.stableId)+
+            " current="+timelineAngles(current)+
+            " desired="+timelineAngles(desired)+
+            " applied="+timelineAngles(applied));
+    }
+
+    void logShotTimelineDrop(
+        const std::string& reason,
+        flux::win::Logger& log) noexcept {
+        if (!shotTimelineEnabled_.load(std::memory_order_acquire))
+            return;
+        shotTimelineLog(
+            log,
+            "DROP target="+std::to_string(locked_.stableId)+
+            " reason="+reason);
+    }
+
     void workerLoop(std::stop_token stop,flux::win::Logger& log) noexcept {
         using namespace std::chrono_literals;
         while (!stop.stop_requested()) {
