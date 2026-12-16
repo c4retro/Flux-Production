@@ -78,6 +78,8 @@ public:
     bool canSelect(std::size_t rowIndex, const Settings& settings) const noexcept;
     void setAimPlayersRuntimeLocked(bool locked) noexcept { aimPlayersRuntimeLocked_ = locked; }
     bool aimPlayersRuntimeLocked() const noexcept { return aimPlayersRuntimeLocked_; }
+    void setEspPlayersRuntimeLocked(bool locked) noexcept { espPlayersRuntimeLocked_ = locked; }
+    bool espPlayersRuntimeLocked() const noexcept { return espPlayersRuntimeLocked_; }
 private:
     // Safe fallback; the constructor chooses the first enabled selectable row.
     std::size_t selected_ = 11;
@@ -85,6 +87,7 @@ private:
     bool visible_ = false;
     bool shutdown_ = false;
     bool aimPlayersRuntimeLocked_ = false;
+    bool espPlayersRuntimeLocked_ = false;
     MenuCapabilities capabilities_;
 };
 }
