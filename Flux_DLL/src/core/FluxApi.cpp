@@ -74,8 +74,10 @@ struct Session {
     flux::features::aim::AimGameModePolicy refreshAimModePolicy() noexcept {
         const auto policy=aimGameModeProbe.policy();
         const bool locked=flux::features::aim::aimPlayersSelectorLocked(policy);
-        if(menu.aimPlayersRuntimeLocked()!=locked) {
+        if(menu.aimPlayersRuntimeLocked()!=locked ||
+           menu.espPlayersRuntimeLocked()!=locked) {
             menu.setAimPlayersRuntimeLocked(locked);
+            menu.setEspPlayersRuntimeLocked(locked);
             layoutValid=false;
         }
         return policy;
@@ -324,7 +326,7 @@ FluxResult FLUX_CALL render(FluxHandle handle, std::uint32_t width, std::uint32_
                 "render dimensions must be nonzero");
         }
         try {
-            s.refreshAimModePolicy();
+            const auto modePolicy=s.refreshAimModePolicy();
             s.skittles.tick(s.settings.skittles, s.log);
             s.visualSuppressions.tick(
                 s.settings.noFlash,
@@ -446,7 +448,7 @@ FluxResult FLUX_CALL render(FluxHandle handle, std::uint32_t width, std::uint32_
             }
             // One bounded acquisition pass feeds every enabled ESP visual layer.
             const flux::EspDisplayOptions espOptions{
-                s.settings.espPlayers,
+                flux::features::aim::effectiveEspPlayers(modePolicy,s.settings.espPlayers),
                 s.settings.box,
                 s.settings.health,
                 s.settings.armor,
