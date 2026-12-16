@@ -127,9 +127,11 @@ bool MenuModel::enabled(std::size_t rowIndex, const Settings& /*settings*/) cons
 }
 
 bool MenuModel::canSelect(std::size_t rowIndex, const Settings& settings) const noexcept {
-    return rowIndex < menuRows().size() &&
-           menuRows()[rowIndex].selectable() &&
-           enabled(rowIndex, settings);
+    if (rowIndex >= menuRows().size()) return false;
+    const auto& row=menuRows()[rowIndex];
+    if (row.capability==RowCapability::AimPlayers && aimPlayersRuntimeLocked_)
+        return false;
+    return row.selectable() && enabled(rowIndex, settings);
 }
 
 MenuAction MenuModel::handle(Key key, Settings& settings) {
