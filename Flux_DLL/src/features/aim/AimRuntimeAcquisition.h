@@ -67,6 +67,7 @@ struct AimRuntimeFrame {
     Angles view{};
     std::uint64_t localPawn=0;
     std::uint64_t localScene=0;
+    std::uint32_t localControllerSlot=0;
     std::uint8_t localTeam=0;
     std::array<AimObservedTarget,kAimRuntimePlayerCap> targets{};
     std::size_t targetCount=0;
@@ -159,6 +160,61 @@ inline bool aimPointerOkay(const flux::game::ReadOnlyMemory& memory,
     std::uint64_t address) noexcept {
     return flux::game::userAddress(address,sizeof(std::uint64_t))&&
         memory.readable(address,sizeof(std::uint64_t));
+}
+
+inline bool readAimLocalVisibility(
+    const flux::game::ReadOnlyMemory& memory,
+    const AimVisibilityOffsets& offsets,
+    std::uint32_t localControllerSlot,
+    std::uint64_t targetPawn,
+    bool& visible) noexcept {
+    if (!offsets.complete() ||
+        localControllerSlot==0 ||
+        localControllerSlot>kAimRuntimePlayerCap ||
+        !flux::game::userAddress(targetPawn,sizeof(std::uint64_t)))
+        return false;
+
+    std::uint64_t stateAddress=0;
+    if (!flux::game::checkedAdd(targetPawn,offsets.spottedState,stateAddress))
+        return false;
+
+    std::array<std::uint32_t,2> mask{};
+    if (!aimRead(memory,stateAddress,offsets.spottedByMask,mask))
+        return false;
+
+    // Owner-validated on the exact 2026-12-16 build:
+    // the local controller occupies spotted-mask bit (controller slot - 1).
+    visible=spottedMaskBit(mask,localControllerSlot-1);
+    return true;
+}
+
+inline bool applyAimRuntimeVisibility(
+    const flux::game::ReadOnlyMemory& memory,
+    const AimVisibilityOffsets& offsets,
+    AimRuntimeFrame& frame,
+    std::string& error) noexcept {
+    if (frame.localControllerSlot==0 ||
+        frame.localControllerSlot>kAimRuntimePlayerCap) {
+        error="local controller slot unavailable for visibility";
+        return false;
+    }
+
+    for (std::size_t i=0;i<frame.targetCount;++i) {
+        bool visible=false;
+        if (!readAimLocalVisibility(
+                memory,
+                offsets,
+                frame.localControllerSlot,
+                frame.targets[i].pawn,
+                visible)) {
+            frame.targets[i].visible=false;
+            continue;
+        }
+        frame.targets[i].visible=visible;
+    }
+
+    error.clear();
+    return true;
 }
 
 inline bool plausibleAimPosition(const SemanticVec3& value) noexcept {
@@ -327,7 +383,11 @@ inline bool acquireAimRuntimeFrame(const flux::game::GameContext& context,
     const std::uint32_t lastSlot=onlySlot?onlySlot:static_cast<std::uint32_t>(kAimRuntimePlayerCap);
     for(std::uint32_t slot=firstSlot;slot<=lastSlot;++slot){
         const auto otherController=resolve(slot);
-        if(!otherController||otherController==controller)continue;
+        if(!otherController)continue;
+        if(otherController==controller){
+            next.localControllerSlot=slot;
+            continue;
+        }
         std::uint32_t handle=0;if(!aimRead(memory,otherController,o.pawnHandle,handle))continue;
         const auto otherPawn=resolve(flux::game::research::handleToIndex(handle));
         if(!otherPawn||otherPawn==pawn)continue;
