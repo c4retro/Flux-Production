@@ -1343,3 +1343,14 @@ Add anything here freely. This file is intentionally allowed to be messy while i
   - v5 also repeatedly ran the expensive full acquisition scan when no eligible TEAM target could pass visibility;
   - stall hotfix branch `fix/aim-casual-filter-stall-v6` backs failed acquisition from 8 ms to 24 ms while preserving 8 ms locked-target tracking.
 
+## 2026-12-16 — Aimbot Team Select policy v7
+- Owner simplified Aimbot team selection:
+  - Casual: Team Select exposes ENEMY and TEAM only.
+  - Casual ALL is removed from the menu/runtime policy.
+  - Deathmatch: Team Select stays visible but greyed out with no displayed choice.
+  - Deathmatch runtime still automatically uses ALL-player semantics.
+- Legacy persisted Casual ALL collapses to ENEMY while Casual is active.
+- This policy change does not claim TEAM visibility/locking is fixed; teammate LOS remains separate work.
+- Stall hotfix remains 24 ms failed acquisition / 8 ms locked tracking.
+- Detailed policy: `docs/AIM_TEAM_SELECT_POLICY_V7.md`.
+
