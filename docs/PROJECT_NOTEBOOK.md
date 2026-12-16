@@ -1213,3 +1213,51 @@ Add anything here freely. This file is intentionally allowed to be messy while i
      against v4;
   6. deliberately move the mouse while locked and confirm v4 lock behavior remains;
   7. smoke-test the original FLUX features.
+
+## 2026-12-16 — Owner-proven game-mode identities and Aim Players policy
+### Runtime proof
+- F8 game-mode probe source: `d05cf049d1c96f4b1b61eae56e5d58900de91a03`.
+- Matching 84-entry Dumper profile: `c4retro/Cs2Dumper@d2267a22b6fa5bde3f625f8eae80a9bf74f4e638`.
+- Owner supplied in-game screenshots from the exact supported build:
+  - Deathmatch: `CLASS=DEATHMATCH`,
+    `VTABLE_RVA=0x1B04D28`,
+    `RTTI=.?AVCCSGameModeRules_Deathmatch@@`.
+  - Casual: `CLASS=NOOP`,
+    `VTABLE_RVA=0x1B04A98`,
+    `RTTI=.?AVCCSGameModeRules_Noop@@`.
+- These identities are now runtime-proven for the current supported build.
+- `NOOP` is specifically proven as Casual on this build; do not assume it represents
+  every possible team mode in future builds or custom servers.
+
+### Owner-approved Aim Players behavior
+- **Proven team mode**
+  - current proven mapping: Casual / `CLASS=NOOP`;
+  - disable `Aim Players` in the menu;
+  - force runtime target policy to `ENEMY`;
+  - do not let a persisted `ALL` continue operating under a disabled UI.
+- **Proven FFA mode**
+  - current proven mapping: Deathmatch / `CLASS=DEATHMATCH`;
+  - keep `Aim Players` enabled;
+  - allow `ENEMY` / `ALL`;
+  - preserve the user's selected value.
+- **Unknown/custom/workshop/unproven mode**
+  - keep `Aim Players` enabled;
+  - preserve and use the user's current `ENEMY` / `ALL` choice;
+  - do **not** default unknown to `ENEMY`, because unknown could be FFA.
+- Persisted preference should survive temporary team-mode forcing. Example:
+  `ALL` in Deathmatch -> Casual temporarily operates as `ENEMY` -> returning to
+  Deathmatch restores access to the user's `ALL` preference.
+
+### Implementation requirement
+- Apply the policy in both UI and runtime.
+- UI-only disabling is not sufficient; AimAssist must receive forced `ENEMY` when
+  the mode is positively identified as Casual/team mode.
+- Unknown must not be inferred from team IDs, teammate targetability, scoreboard layout,
+  or similar indirect behavior.
+- Detailed frozen policy: `docs/AIM_GAME_MODE_POLICY_V1.md`.
+
+### Scope guard
+- Do not alter v7 visibility behavior, v6 snap/acquisition performance, FOV 01..25,
+  acquisition-only FOV semantics, Head binding, MMB lock semantics, or unrelated
+  production features while implementing mode policy.
+
