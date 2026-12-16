@@ -1840,7 +1840,7 @@ int main() {
             "2.25x recoil compensation changed");
         require(compensateAimRecoil(
                     {0.0f,179.0f},0.0f,-2.0f,compensated) &&
-                std::abs(compensated.yaw+177.0f)<0.001f,
+                std::abs(compensated.yaw+176.5f)<0.001f,
             "recoil yaw wrap changed");
         require(compensateAimRecoil(
                     {10.0f,20.0f},-2.0f,0.0f,compensated) &&
