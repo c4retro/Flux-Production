@@ -320,7 +320,8 @@ struct Runtime {
         if(!menu.visible && !menu.settings.box && !menu.skittles &&
            !flux::features::aim::aimBoneSemanticProbeEnabled() &&
            !flux::features::aim::aimVisibilityProbeEnabled() &&
-           !flux::features::aim::aimGameModeProbeEnabled()) {
+           !flux::features::aim::aimGameModeProbeEnabled() &&
+           !flux::features::aim::aimTeamLosProbeEnabled()) {
             if(!menu.no_flash && !menu.no_smoke) return false;
             // Visual suppressions need no backbuffer target. Tick the DLL with
             // nonzero dimensions and avoid the overlay/context-state path.
