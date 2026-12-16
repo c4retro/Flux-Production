@@ -17,6 +17,35 @@
 namespace flux::features::aim {
 
 inline constexpr std::size_t kAimRuntimePlayerCap = 64;
+inline constexpr float kAimMaxAcquisitionDistance = 4096.0f;
+inline constexpr float kAimCoarseYawDegrees = 45.0f;
+
+struct AimRuntimePrefilter {
+    int aimPlayersMode = -1; // -1 disables team pruning; otherwise 0=ENEMY,1=ALL,2=TEAM.
+    float maxDistance = 0.0f; // <=0 disables distance pruning.
+    float maxYawDegrees = 180.0f;
+};
+
+inline bool coarseAimCandidateEligible(
+    Vec3 eye,Angles view,Vec3 target,
+    float maxDistance,float maxYawDegrees) noexcept {
+    if (!eye.finite() || !view.finite() || !target.finite() ||
+        !std::isfinite(maxDistance) || !std::isfinite(maxYawDegrees) ||
+        maxYawDegrees < 0.0f || maxYawDegrees > 180.0f)
+        return false;
+
+    if (maxDistance > 0.0f) {
+        float distance=0.0f;
+        if (!worldDistance(eye,target,distance) || distance > maxDistance)
+            return false;
+    }
+
+    Angles desired{},delta{};
+    if (!computeAimAngles(eye,target,desired) ||
+        !angularDelta(view,desired,delta))
+        return false;
+    return std::abs(delta.yaw) <= maxYawDegrees;
+}
 
 struct AimVisibilityOffsets {
     std::uint64_t controllerHandle=0;
@@ -287,7 +316,8 @@ inline bool acquireAimRuntimeFrame(const flux::game::GameContext& context,
     const flux::game::OffsetProfile& profile,
     std::span<const RuntimeModelBinding> modelBindings,
     AimRuntimeFrame& output,std::string& error,
-    std::uint32_t onlySlot=0) noexcept {
+    std::uint32_t onlySlot=0,
+    AimRuntimePrefilter prefilter={}) noexcept {
     if(!context.memory||modelBindings.empty()){
         error="aim-runtime memory or model-specific semantic bindings unavailable";return false;
     }
@@ -397,6 +427,18 @@ inline bool acquireAimRuntimeFrame(const flux::game::GameContext& context,
         std::uint64_t scene=0;SemanticVec3 origin{};
         if(!aimRead(memory,otherPawn,o.sceneNode,scene)||!aimPointerOkay(memory,scene)||
            !aimRead(memory,scene,o.absOrigin,origin)||!plausibleAimPosition(origin))continue;
+
+        // Cheap spatial/team pruning happens before model-name and bone reads.
+        // The final Head/FOV/visibility selection remains authoritative.
+        if((prefilter.aimPlayersMode==0 && team==localTeam) ||
+           (prefilter.aimPlayersMode==2 && team!=localTeam))
+            continue;
+        if(!coarseAimCandidateEligible(
+                next.eye,next.view,
+                Vec3{origin.x,origin.y,origin.z},
+                prefilter.maxDistance,prefilter.maxYawDegrees))
+            continue;
+
         std::uint64_t modelState=0,modelString=0,boneArrayAddress=0,boneArray=0;
         if(!flux::game::checkedAdd(scene,o.modelState,modelState)||
            !aimRead(memory,modelState,o.modelName,modelString)||
