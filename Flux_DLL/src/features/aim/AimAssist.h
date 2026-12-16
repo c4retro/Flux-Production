@@ -10,10 +10,12 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <condition_variable>
 #include <cstdint>
 #include <cstring>
 #include <filesystem>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <thread>
 
@@ -23,14 +25,16 @@ namespace flux::features::aim {
 //
 // Deliberately narrow:
 // - private/offline exact-build use only;
-// - temporary Aimkey is middle mouse while held;
+// - production Aim Key is selected by settings (LMB/MMB/CTRL);
 // - Head only;
 // - Phoenix + SAS exact model identities only;
 // - production acquisition FOV is normalized to 1..25;
 // - expensive target/model/bone acquisition runs on a dedicated worker, never
 //   in the render/input callback;
-// - FOV is acquisition-only: after a valid target is acquired, MMB holds that
-//   target until release or target/local state becomes invalid;
+// - while the key is UP, a read-only warm target is kept inside the current
+//   acquisition FOV and periodically refreshed; no view-angle write occurs;
+// - once the Aim Key is held, FOV becomes acquisition-only and the selected
+//   target persists until release or target/local state becomes invalid;
 // - full 64-slot selection runs only for acquisition/reacquisition;
 // - acquisition uses guarded in-process reads instead of cross-process
 //   VirtualQueryEx/ReadProcessMemory calls against our own process;
@@ -69,11 +73,13 @@ public:
     }
 
     ~AimAssist() {
+        warmRequested_.store(false,std::memory_order_release);
         requested_.store(false,std::memory_order_release);
         worker_.request_stop();
+        wake_.notify_all();
     }
 
-    void tick(bool focused,bool menuVisible,bool middleMouseHeld,
+    void tick(bool focused,bool menuVisible,bool activationHeld,
               int acquisitionFovDegrees,int aimPlayersMode,
               flux::win::Logger& log) noexcept {
         requestedFov_.store(
@@ -83,10 +89,16 @@ public:
             flux::normalizeAimPlayers(aimPlayersMode),
             std::memory_order_release);
 
-        const bool active=focused&&!menuVisible&&middleMouseHeld;
-        requested_.store(active,std::memory_order_release);
-        if (!active || workerStartFailed_)
+        const bool warm=focused&&!menuVisible;
+        const bool active=warm&&activationHeld;
+        const bool wasActive=requested_.exchange(active,std::memory_order_acq_rel);
+        warmRequested_.store(warm,std::memory_order_release);
+
+        if (!warm || workerStartFailed_) {
+            if (!warm)
+                wake_.notify_one();
             return;
+        }
 
         if (!worker_.joinable()) {
             try {
@@ -96,10 +108,18 @@ public:
                     });
             } catch (...) {
                 workerStartFailed_=true;
+                warmRequested_.store(false,std::memory_order_release);
                 requested_.store(false,std::memory_order_release);
-                log.write("Aim Lock v7 disabled: cannot start background acquisition worker");
+                log.write("Aim Lock v8 disabled: cannot start background acquisition worker");
+                return;
             }
         }
+
+        // Wake the warm worker immediately on a key edge. With a valid warm
+        // lock this skips the expensive 64-slot scan and goes straight to the
+        // validated fast-track reads + view-angle application.
+        if (active!=wasActive)
+            wake_.notify_one();
     }
 
 private:
@@ -192,15 +212,18 @@ private:
     void workerLoop(std::stop_token stop,flux::win::Logger& log) noexcept {
         using namespace std::chrono_literals;
         while (!stop.stop_requested()) {
-            if (!requested_.load(std::memory_order_acquire)) {
+            if (!warmRequested_.load(std::memory_order_acquire)) {
                 locked_={};
                 lastFailure_.clear();
-                std::this_thread::sleep_for(5ms);
+                lastWarmRefreshMs_=0;
+                std::unique_lock lock(wakeMutex_);
+                wake_.wait_for(lock,10ms);
                 continue;
             }
 
             if (!initialize(log)) {
-                std::this_thread::sleep_for(100ms);
+                std::unique_lock lock(wakeMutex_);
+                wake_.wait_for(lock,100ms);
                 continue;
             }
 
@@ -210,10 +233,12 @@ private:
                 requestedAimPlayers_.load(std::memory_order_acquire));
             sampleAndApply(fov,aimPlayers,log);
 
-            // Locked tracking stays at the owner-tested fast cadence. A failed
-            // acquisition performs the expensive bounded 64-slot scan, so do not
-            // hammer that path at 125 Hz when no eligible target exists.
-            std::this_thread::sleep_for(locked_ ? 8ms : 24ms);
+            const bool active=requested_.load(std::memory_order_acquire);
+            const auto delay=
+                active ? (locked_ ? 2ms : 8ms)
+                       : (locked_ ? 4ms : 12ms);
+            std::unique_lock lock(wakeMutex_);
+            wake_.wait_for(lock,delay);
         }
     }
 
@@ -305,7 +330,7 @@ private:
 
     bool trackLocked(
         int aimPlayersMode,Angles& desired,bool& writeNeeded,
-        std::string& error) noexcept {
+        float& angularErrorDegrees,std::string& error) noexcept {
         if (!locked_) {
             error="no locked target";
             return false;
@@ -414,10 +439,12 @@ private:
             error="locked angular delta invalid";
             return false;
         }
+        angularErrorDegrees=errorDegrees;
         writeNeeded=errorDegrees>0.01f;
 
-        // Deliberately no FOV test here. FOV controls acquisition only. Once
-        // MMB owns a target, ordinary mouse movement must not silently drop it.
+        // Active locks deliberately do not reapply FOV. Warm locks are handled
+        // by sampleAndApply and are allowed to exist only while still inside
+        // the current acquisition cone.
         error.clear();
         return true;
     }
@@ -431,10 +458,30 @@ private:
             std::string error;
             bool acquiredNow=false;
             bool writeNeeded=true;
+            float angularErrorDegrees=0.0f;
+            const bool active=requested_.load(std::memory_order_acquire);
+            const auto now=GetTickCount64();
 
             if (locked_) {
-                if (!trackLocked(aimPlayersMode,desired,writeNeeded,error))
+                if (!trackLocked(
+                        aimPlayersMode,desired,writeNeeded,
+                        angularErrorDegrees,error)) {
                     locked_={};
+                } else if (!active) {
+                    // A warm target is only useful while it remains inside the
+                    // current acquisition cone. Also refresh the best candidate
+                    // periodically so prewarm does not cling to a merely-valid
+                    // target while a better one moves under the crosshair.
+                    const bool outsideFov=
+                        angularErrorDegrees>
+                        static_cast<float>(acquisitionFovDegrees);
+                    const bool refreshDue=
+                        lastWarmRefreshMs_==0 ||
+                        now<lastWarmRefreshMs_ ||
+                        now-lastWarmRefreshMs_>=32;
+                    if (outsideFov || refreshDue)
+                        locked_={};
+                }
             }
 
             if (!locked_) {
@@ -444,14 +491,24 @@ private:
                         desired,
                         model,
                         error)) {
-                    noteFailure("acquire/lock: "+error,log);
+                    if (active)
+                        noteFailure("acquire/lock: "+error,log);
+                    else
+                        lastFailure_.clear();
                     return;
                 }
                 acquiredNow=true;
+                if (!active)
+                    lastWarmRefreshMs_=now;
             }
 
-            if (!requested_.load(std::memory_order_acquire))
+            // Warm mode is strictly read-only. The worker can acquire and track
+            // a validated visible Head target, but no view-angle write occurs
+            // until the selected Aim Key is actually held.
+            if (!requested_.load(std::memory_order_acquire)) {
+                lastFailure_.clear();
                 return;
+            }
 
             if (writeNeeded && !writeAngles(desired)) {
                 locked_={};
@@ -464,7 +521,7 @@ private:
             lastFailure_.clear();
             if (acquiredNow && !loggedFirstApplication_) {
                 log.write(
-                    "Aim Lock v7 active: MMB acquired visible persistent Head target; "
+                    "Aim Lock v8 active: warm/fast visible persistent Head target; "
                     "model="+model+" source_index=7 FOV="+
                     std::to_string(acquisitionFovDegrees)+" PLAYERS="+
                     (aimPlayersMode==0?"ENEMY":aimPlayersMode==2?"TEAM":"ALL"));
@@ -486,7 +543,7 @@ private:
 
         if (!profileReady_) {
             log.write(
-                "Aim Lock v7 disabled: exact owner-observed profile/bindings unavailable");
+                "Aim Lock v8 disabled: exact owner-observed profile/bindings unavailable");
             return false;
         }
 
@@ -497,7 +554,7 @@ private:
                     profile_.expectedVersion,
                     installed.version,
                     reason)!=flux::game::Compatibility::Exact) {
-                log.write("Aim Lock v7 disabled: generated profile mismatch: "+reason);
+                log.write("Aim Lock v8 disabled: generated profile mismatch: "+reason);
                 return false;
             }
 
@@ -510,7 +567,7 @@ private:
                 sizeof(std::array<float,3>)>
                     client->imageSize-offsets_.viewAngles) {
                 log.write(
-                    "Aim Lock v7 disabled: client.dll/view-angle bounds unavailable");
+                    "Aim Lock v8 disabled: client.dll/view-angle bounds unavailable");
                 return false;
             }
 
@@ -524,20 +581,20 @@ private:
                     viewAnglesAddress_,
                     sizeof(std::array<float,3>))) {
                 log.write(
-                    "Aim Lock v7 disabled: view-angle address is not writable");
+                    "Aim Lock v8 disabled: view-angle address is not writable");
                 return false;
             }
             permitted_=true;
             log.write(
-                "Aim Lock v7 ready: exact build/model/visibility gate passed; "
-                "FOV remains 1..25 acquisition-only; locked target drops when "
-                "owner-validated local visibility bit clears");
+                "Aim Lock v8 ready: exact build/model/visibility gate passed; "
+                "warm target is read-only until Aim Key; active tracking=2ms; "
+                "FOV remains acquisition-only after activation");
             return true;
         } catch (const std::exception& e) {
             log.write(
-                std::string("Aim Lock v7 disabled: initialization failed: ")+e.what());
+                std::string("Aim Lock v8 disabled: initialization failed: ")+e.what());
         } catch (...) {
-            log.write("Aim Lock v7 disabled: initialization failed");
+            log.write("Aim Lock v8 disabled: initialization failed");
         }
         return false;
     }
@@ -604,7 +661,7 @@ private:
             return;
         lastFailure_=std::move(failure);
         if (diagnosticsLogged_<16) {
-            log.write("Aim Lock v7 waiting: "+lastFailure_);
+            log.write("Aim Lock v8 waiting: "+lastFailure_);
             ++diagnosticsLogged_;
         }
     }
@@ -618,10 +675,14 @@ private:
     std::uint64_t clientBase_=0;
     std::uint64_t clientSize_=0;
     std::uint64_t viewAnglesAddress_=0;
+    std::atomic<bool> warmRequested_{false};
     std::atomic<bool> requested_{false};
     std::atomic<int> requestedFov_{5};
     std::atomic<int> requestedAimPlayers_{kMinAimPlayers};
     LockedTarget locked_{};
+    std::uint64_t lastWarmRefreshMs_=0;
+    std::mutex wakeMutex_;
+    std::condition_variable wake_;
     std::jthread worker_;
     bool workerStartFailed_=false;
     bool profileReady_=false;
