@@ -96,10 +96,13 @@ std::vector<DrawCommand> buildMenuLayout(const MenuModel& menu,const Settings& s
         const Color rowColor=
             row.selectable() && !menu.canSelect(i,settings) ? kDisabledText : kWhite;
         txt(x+24+static_cast<float>(row.indent)*24,textY,std::string(row.label),rowColor);
-        auto value=
-            row.capability==RowCapability::AimPlayers && menu.aimPlayersRuntimeLocked()
-                ? std::string("ALL")
-                : formatValue(row,settings);
+        const bool lockedAimPlayers=
+            row.capability==RowCapability::AimPlayers && menu.aimPlayersRuntimeLocked();
+        const bool lockedEspPlayers=
+            row.integer==&Settings::espPlayers && menu.espPlayersRuntimeLocked();
+        auto value=(lockedAimPlayers || lockedEspPlayers)
+            ? std::string("ALL")
+            : formatValue(row,settings);
         if(!value.empty()) {
             const float valueRight=x+w-24;
             txt(valueRight-static_cast<float>(value.size())*kGlyphWidth,textY,value,rowColor);
