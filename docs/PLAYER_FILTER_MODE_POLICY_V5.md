@@ -1,5 +1,7 @@
 # Player Filter Game-Mode Policy v5
 
+> **Historical/current split:** superseded for Aimbot Team Select by `docs/AIM_TEAM_SELECT_POLICY_V7.md`. The ESP policy in this document remains applicable unless a later ESP-specific policy supersedes it.
+
 Date: 2026-12-16
 
 ## Owner-approved final behavior
