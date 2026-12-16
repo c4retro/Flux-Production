@@ -79,7 +79,7 @@ public:
         wake_.notify_all();
     }
 
-    void tick(bool focused,bool menuVisible,bool activationHeld,
+    void tick(bool enabled,bool focused,bool menuVisible,bool activationHeld,
               int acquisitionFovDegrees,int aimPlayersMode,
               flux::win::Logger& log) noexcept {
         requestedFov_.store(
@@ -89,7 +89,7 @@ public:
             flux::normalizeAimPlayers(aimPlayersMode),
             std::memory_order_release);
 
-        const bool warm=focused&&!menuVisible;
+        const bool warm=enabled&&focused&&!menuVisible;
         const bool active=warm&&activationHeld;
         const bool wasActive=requested_.exchange(active,std::memory_order_acq_rel);
         warmRequested_.store(warm,std::memory_order_release);
@@ -110,7 +110,7 @@ public:
                 workerStartFailed_=true;
                 warmRequested_.store(false,std::memory_order_release);
                 requested_.store(false,std::memory_order_release);
-                log.write("Aim Lock v8 disabled: cannot start background acquisition worker");
+                log.write("Aim Lock v9 disabled: cannot start background acquisition worker");
                 return;
             }
         }
@@ -235,8 +235,8 @@ private:
 
             const bool active=requested_.load(std::memory_order_acquire);
             const auto delay=
-                active ? (locked_ ? 2ms : 8ms)
-                       : (locked_ ? 4ms : 12ms);
+                active ? (locked_ ? 1ms : 4ms)
+                       : (locked_ ? 3ms : 8ms);
             std::unique_lock lock(wakeMutex_);
             wake_.wait_for(lock,delay);
         }
@@ -281,13 +281,20 @@ private:
 
         flux::game::GameContext context{observedVersion_,memory_.get()};
         AimRuntimeFrame frame;
+        const AimRuntimePrefilter prefilter{
+            aimPlayersMode,
+            kAimMaxAcquisitionDistance,
+            kAimCoarseYawDegrees
+        };
         if (!acquireAimRuntimeFrame(
                 context,
                 profile_,
                 std::span<const RuntimeModelBinding>(
                     bindings_.data(),bindings_.size()),
                 frame,
-                error))
+                error,
+                0,
+                prefilter))
             return false;
 
         if (!applyAimRuntimeVisibility(
@@ -421,6 +428,15 @@ private:
             localOrigin.y+viewOffset.y,
             localOrigin.z+viewOffset.z
         };
+        float targetDistance=0.0f;
+        if (!worldDistance(
+                eye,
+                Vec3{targetOrigin.x,targetOrigin.y,targetOrigin.z},
+                targetDistance) ||
+            targetDistance>kAimMaxAcquisitionDistance) {
+            error="locked target exceeded maximum tracking distance";
+            return false;
+        }
         const Angles current{
             rawAngles[0],
             normalizeYaw(rawAngles[1])
@@ -478,7 +494,7 @@ private:
                     const bool refreshDue=
                         lastWarmRefreshMs_==0 ||
                         now<lastWarmRefreshMs_ ||
-                        now-lastWarmRefreshMs_>=32;
+                        now-lastWarmRefreshMs_>=16;
                     if (outsideFov || refreshDue)
                         locked_={};
                 }
@@ -521,7 +537,7 @@ private:
             lastFailure_.clear();
             if (acquiredNow && !loggedFirstApplication_) {
                 log.write(
-                    "Aim Lock v8 active: warm/fast visible persistent Head target; "
+                    "Aim Lock v9 active: warm/fast visible persistent Head target; "
                     "model="+model+" source_index=7 FOV="+
                     std::to_string(acquisitionFovDegrees)+" PLAYERS="+
                     (aimPlayersMode==0?"ENEMY":aimPlayersMode==2?"TEAM":"ALL"));
@@ -543,7 +559,7 @@ private:
 
         if (!profileReady_) {
             log.write(
-                "Aim Lock v8 disabled: exact owner-observed profile/bindings unavailable");
+                "Aim Lock v9 disabled: exact owner-observed profile/bindings unavailable");
             return false;
         }
 
@@ -554,7 +570,7 @@ private:
                     profile_.expectedVersion,
                     installed.version,
                     reason)!=flux::game::Compatibility::Exact) {
-                log.write("Aim Lock v8 disabled: generated profile mismatch: "+reason);
+                log.write("Aim Lock v9 disabled: generated profile mismatch: "+reason);
                 return false;
             }
 
@@ -567,7 +583,7 @@ private:
                 sizeof(std::array<float,3>)>
                     client->imageSize-offsets_.viewAngles) {
                 log.write(
-                    "Aim Lock v8 disabled: client.dll/view-angle bounds unavailable");
+                    "Aim Lock v9 disabled: client.dll/view-angle bounds unavailable");
                 return false;
             }
 
@@ -581,20 +597,20 @@ private:
                     viewAnglesAddress_,
                     sizeof(std::array<float,3>))) {
                 log.write(
-                    "Aim Lock v8 disabled: view-angle address is not writable");
+                    "Aim Lock v9 disabled: view-angle address is not writable");
                 return false;
             }
             permitted_=true;
             log.write(
-                "Aim Lock v8 ready: exact build/model/visibility gate passed; "
-                "warm target is read-only until Aim Key; active tracking=2ms; "
-                "FOV remains acquisition-only after activation");
+                "Aim Lock v9 ready: exact build/model/visibility gate passed; "
+                "warm target is read-only until Aim Key; active tracking=1ms; "
+                "coarse yaw/distance pruning precedes model/bone reads");
             return true;
         } catch (const std::exception& e) {
             log.write(
-                std::string("Aim Lock v8 disabled: initialization failed: ")+e.what());
+                std::string("Aim Lock v9 disabled: initialization failed: ")+e.what());
         } catch (...) {
-            log.write("Aim Lock v8 disabled: initialization failed");
+            log.write("Aim Lock v9 disabled: initialization failed");
         }
         return false;
     }
@@ -661,7 +677,7 @@ private:
             return;
         lastFailure_=std::move(failure);
         if (diagnosticsLogged_<16) {
-            log.write("Aim Lock v8 waiting: "+lastFailure_);
+            log.write("Aim Lock v9 waiting: "+lastFailure_);
             ++diagnosticsLogged_;
         }
     }
