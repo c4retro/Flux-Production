@@ -257,11 +257,11 @@ int main() {
         settings.aimPlayers=2;
         settings.espPlayers=1;
         menu.handle(Key::Insert,settings);
+        select(menu,settings,8);
         menu.setAimPlayersRuntimeLocked(true);
         menu.setEspPlayersRuntimeLocked(true);
         require(!menu.canSelect(8,settings) && !menu.canSelect(20,settings),
             "Deathmatch did not lock both player selectors");
-        select(menu,settings,8);
         require(menu.handle(Key::Right,settings)==MenuAction::None &&
                 settings.aimPlayers==2 && settings.espPlayers==1,
             "Deathmatch lock modified persisted player preferences");
