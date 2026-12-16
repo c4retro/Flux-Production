@@ -20,18 +20,28 @@
     "immutable": true
   },
   "active_research_candidate": {
-    "branch": "feature/aim-team-select-policy-v7",
-    "commit": "9a204f510edf0ec2d53c9daaa8946ed658d0184a",
-    "head_policy": "Current CI/build-validated aim-mode candidate. Owner-approved menu policy is Casual ENEMY/TEAM only and Deathmatch greyed Team Select with automatic ALL-player runtime semantics. Casual TEAM runtime remains blocked on teammate LOS proof.",
+    "branch": "fix/recoil-safe-cap-lock-v4",
+    "commit": "909f66c49e0f8b4a6282dd1a7105529901b5b6e3",
+    "head_policy": "Current CI/build-clean aim-quality research candidate. Owner runtime rejected due intermittent first-shot failure, chest bias, and generally inconsistent firing behavior. Do not promote or freeze before timing/spread/recoil/lock deep dive.",
+    "validation": {
+      "source_ui": "PASS",
+      "portable": "145/145 PASS",
+      "game_tests": "37/37 PASS",
+      "windows_release_x64": "PASS",
+      "exact_source_package": "PASS",
+      "github_actions_run": "49903643378",
+      "package_sha256": "9ebbdada75c69004403a1adaf495297d2c93d8548da37dc80597bba664bc96d5"
+    },
     "runtime_status": {
-      "Mode detection": "owner_runtime_proven",
-      "Deathmatch identity": "owner_runtime_proven_CCSGameModeRules_Deathmatch",
-      "Casual identity": "owner_runtime_proven_CCSGameModeRules_Noop",
-      "Aimbot Team Select menu policy": "ci_validated_owner_menu_test_pending",
+      "Head semantic binding": "owner_runtime_proven_source_index_7",
+      "First live Aim Head v1": "owner_runtime_proven",
       "Enemy visibility mapping": "owner_runtime_proven",
-      "Casual teammate visibility via spotted state": "owner_runtime_disproven",
-      "Casual TEAM targeting": "blocked_pending_teammate_LOS",
-      "Failed-acquisition stall backoff": "ci_validated_owner_runtime_retest_pending"
+      "Aim Key LMB MMB CTRL": "owner_runtime_proven_controls_but_LMB_exposed_timing_problem",
+      "Closest-first/spatial pruning": "ci_build_validated",
+      "Aim Lock v12": "owner_runtime_rejected_quality_pending_deep_dive",
+      "No Recoil v4": "owner_runtime_rejected_quality_pending_deep_dive",
+      "No Spread": "owner_runtime_failed_v1_and_currently_fail_closed",
+      "Casual TEAM targeting": "parked_pending_teammate_LOS"
     }
   },
   "dumper": {
@@ -44,7 +54,11 @@
     "max_capture": "output/snapshot",
     "recovery_contract": "docs/RECOVERY_CONTRACT.json",
     "rule": "Capture broadly, promote narrowly.",
-    "commit": "d2267a22b6fa5bde3f625f8eae80a9bf74f4e638"
+    "commit": "d2267a22b6fa5bde3f625f8eae80a9bf74f4e638",
+    "tracked_root_profile_entries": 70,
+    "current_aim_runtime_profile_expected_entries": 84,
+    "current_aim_runtime_profile_commit": "d2267a22b6fa5bde3f625f8eae80a9bf74f4e638",
+    "profile_note": "Tracked root offsets.json remains the older stable 70-entry baseline. Current aim-mode/runtime testing uses the separately generated 84-entry strict profile. The 87-entry teammate-LOS trace profile was experimental and is parked."
   },
   "feature_ceiling": {
     "Aimbot": [
@@ -113,9 +127,9 @@
   "recovery_read_order": [
     "docs/PROJECT_STATE.json",
     "docs/OPERATING_PROTOCOL.md",
+    "docs/HANDOFF_2026-12-16_FULL_PROJECT_STATE.md",
+    "docs/RECOIL_SAFE_CAP_LOCK_V4.md",
     "docs/HANDOFF_2026-12-16_AIM_MODE_TEAM_SELECT.md",
-    "docs/AIM_TEAM_SELECT_POLICY_V7.md",
-    "docs/RECOVERY_CAPSULE.md",
     "docs/HANDOFF_2026-12-13_ROCK_SOLID.md",
     "docs/PROJECT_NOTEBOOK.md",
     "AGENTS.md",
@@ -214,7 +228,7 @@
       "profile_entries": 80
     }
   },
-  "current_handoff": "docs/HANDOFF_2026-12-16_AIM_MODE_TEAM_SELECT.md",
+  "current_handoff": "docs/HANDOFF_2026-12-16_FULL_PROJECT_STATE.md",
   "current_aim_mode_workstream": {
     "date": "2026-12-16",
     "flux_candidate": {
@@ -258,5 +272,61 @@
       "locked": 8,
       "failed_acquisition": 24
     }
+  },
+  "current_aim_quality_workstream": {
+    "date": "2026-12-16",
+    "current_candidate": {
+      "branch": "fix/recoil-safe-cap-lock-v4",
+      "commit": "909f66c49e0f8b4a6282dd1a7105529901b5b6e3",
+      "evidence_level": "ci_or_build_validated_but_owner_runtime_rejected",
+      "current_owner_observations": [
+        "first shot does not always snap to the target",
+        "some shots/locks bias toward chest instead of Head",
+        "overall firing behavior is inconsistent and unacceptable",
+        "deep dive requested before further tuning"
+      ]
+    },
+    "known_good_anchors": {
+      "frozen_baseline": "8e2262bd745d9e2c66c221a5d5aad57d20cad8d8",
+      "diagnostic_regression": "fab4d8f8515aab4d338447586fb10fc295616161",
+      "first_live_aim_head_owner_pass": "1c318d9175100d3059c579ce172f721cffc9824b",
+      "head_source_index": 7,
+      "enemy_visibility": "controller_slot_minus_one_spotted_mask_owner_proven"
+    },
+    "current_runtime_design": {
+      "aim_key": [
+        "LMB",
+        "MMB",
+        "CTRL"
+      ],
+      "default_aim_key": "LMB",
+      "aimbot_master_default": 1,
+      "fov_range": "01..25",
+      "target_ranking": "closest valid target first, angular error tie-break",
+      "max_acquisition_distance": 4096,
+      "coarse_yaw_degrees": 45,
+      "active_locked_cadence_ms": 1,
+      "active_reacquire_cadence_ms": 4,
+      "warm_locked_cadence_ms": 3,
+      "warm_acquire_cadence_ms": 8,
+      "warm_refresh_ms": 16,
+      "visibility_write_grace_ms": 120,
+      "visibility_retain_ms": 400,
+      "no_recoil": {
+        "scale": 2.35,
+        "vertical_negative": "ignored",
+        "vertical_cap_degrees": 4,
+        "yaw_cap_degrees": 4,
+        "sample_plausibility_degrees": 10
+      },
+      "no_spread": "fail_closed_noninteractive"
+    },
+    "next_phase": "Instrument first-shot timing, target/sample age, fire/shot transition, recoil source timing, final angle application, spread/inaccuracy state, and lock transitions before further tuning."
+  },
+  "documentation_status": {
+    "refreshed": "2026-12-16",
+    "canonical_full_handoff": "docs/HANDOFF_2026-12-16_FULL_PROJECT_STATE.md",
+    "prior_team_select_handoff": "historical/current-mode-policy reference only",
+    "note": "PROJECT_STATE was previously anchored to Team Select v7 and is now refreshed to the current aim-quality workstream."
   }
 }
