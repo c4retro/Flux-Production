@@ -8,7 +8,7 @@
 
 namespace flux {
 enum class RowKind { Boolean, Numeric, Heading, Separator, Save, Load };
-enum class RowCapability { Always, Aimbot, AimKey, AimFov, AimPlayers, Box, Glow, Health, Armor, PlayerName, Weapon, Resolver, AntiAim, Radar, Tools };
+enum class RowCapability { Always, Aimbot, AimEnable, AimKey, AimFov, AimPlayers, Box, Glow, Health, Armor, PlayerName, Weapon, Resolver, AntiAim, Radar, Tools };
 struct MenuRow {
     std::string_view label;
     RowKind kind;
@@ -25,6 +25,7 @@ struct MenuRow {
 // it does not implement or activate missing gameplay features.
 struct MenuCapabilities {
     bool aimbot = false;
+    bool aimEnable = false;
     bool aimKey = false;
     bool aimFov = false;
     bool aimPlayers = false;
@@ -38,7 +39,7 @@ struct MenuCapabilities {
     bool radar = false;
     static constexpr MenuCapabilities uiTest() noexcept {
         MenuCapabilities c{};
-        c.aimbot=true;c.aimKey=true;c.aimFov=true;c.aimPlayers=true;c.glow=true;
+        c.aimbot=true;c.aimEnable=true;c.aimKey=true;c.aimFov=true;c.aimPlayers=true;c.glow=true;
         c.espHealth=true;c.espArmor=true;c.espName=true;c.espWeapon=true;
         c.resolver=true;c.antiAim=true;c.radar=true;
         return c;
@@ -50,6 +51,7 @@ struct MenuCapabilities {
     }
     static constexpr MenuCapabilities production() noexcept {
         auto c=espVisuals();
+        c.aimEnable=true;
         c.aimKey=true;
         c.aimFov=true;
         c.aimPlayers=true;
@@ -62,8 +64,8 @@ enum class MenuAction { None, Changed, Save, Load, Shutdown, Visibility };
 class MenuModel {
 public:
     explicit MenuModel(MenuCapabilities capabilities = {}) : capabilities_(capabilities) {
-        // Start on the first available interactive row. In UI-test mode,
-        // that is Aimbot > Bone; with Aimbot greyed out it is ESP > Box.
+        // Start on the first available interactive row. Production now starts
+        // on the live Aimbot master switch; UI-test mode does the same.
         const Settings defaults{};
         for (std::size_t i = 0; i < menuRows().size(); ++i) {
             if (canSelect(i, defaults)) {
