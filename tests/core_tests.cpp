@@ -255,16 +255,16 @@ int main() {
         require(menu.handle(Key::Right,settings)==MenuAction::None && settings.aimPlayers==1,
             "Deathmatch lock modified persisted Aim Players preference");
         const auto layout=buildMenuLayout(menu,settings,false);
-        bool disabledLabel=false,disabledEnemy=false;
+        bool disabledLabel=false,disabledAll=false;
         for(const auto& command:layout) {
             if(command.kind!=DrawCommand::Kind::Text) continue;
             if(command.text=="Aim Players" && command.color==kDisabledText) disabledLabel=true;
-            if(command.text=="ENEMY" && command.color==kDisabledText) disabledEnemy=true;
+            if(command.text=="ALL" && command.color==kDisabledText) disabledAll=true;
         }
-        require(disabledLabel && disabledEnemy,
-            "Deathmatch lock did not render disabled ENEMY selector state");
+        require(disabledLabel && disabledAll,
+            "Deathmatch lock did not render disabled ALL selector state");
         require(settings.aimPlayers==1,
-            "rendering Deathmatch ENEMY destroyed persisted ALL preference");
+            "rendering Deathmatch ALL destroyed persisted ALL preference");
         menu.setAimPlayersRuntimeLocked(false);
         require(menu.canSelect(8,settings) && formatValue(menuRows()[8],settings)=="ALL",
             "leaving Deathmatch did not restore persisted Aim Players preference");
