@@ -1322,3 +1322,24 @@ Add anything here freely. This file is intentionally allowed to be messy while i
 - Deathmatch overrides never overwrite stored Casual/unknown preferences.
 - Detailed current policy: `docs/PLAYER_FILTER_MODE_POLICY_V5.md`.
 
+## 2026-12-16 — Casual teammate visibility proof
+- Owner tested F7 visibility probe on the same Casual teammate in two states:
+  - teammate clearly visible;
+  - same teammate occluded behind a solid wall.
+- Both states reported the same values:
+  ```text
+  T=4 L=1 SPOTTED=0 MASK=00000000:00000000 BIT[L]=0 BIT[L-1]=0
+  ```
+- Conclusion:
+  - `C_CSPlayerPawn.m_entitySpottedState` is not a usable local teammate line-of-sight signal in Casual.
+  - `m_bSpotted` does not distinguish visible vs occluded teammate.
+  - `m_bSpottedByMask` local-controller bits do not distinguish visible vs occluded teammate.
+- This explains the observed v5 behavior:
+  - TEAM acquisition rejects teammates at the visibility gate;
+  - ALL effectively collapses toward enemy-only targets because enemies use the owner-proven spotted-mask path.
+- Do not solve this by disabling teammate wall visibility checks.
+- Next required work: add a separately proven direct line-of-sight mechanism for teammate targets.
+- Performance note:
+  - v5 also repeatedly ran the expensive full acquisition scan when no eligible TEAM target could pass visibility;
+  - stall hotfix branch `fix/aim-casual-filter-stall-v6` backs failed acquisition from 8 ms to 24 ms while preserving 8 ms locked-target tracking.
+
