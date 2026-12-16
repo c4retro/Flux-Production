@@ -25,12 +25,25 @@ inline constexpr bool aimPlayersSelectorLocked(
     return policy == AimGameModePolicy::FreeForAll;
 }
 
+inline constexpr bool espPlayersSelectorLocked(
+    AimGameModePolicy policy) noexcept {
+    return policy == AimGameModePolicy::FreeForAll;
+}
+
 inline constexpr int effectiveAimPlayers(
     AimGameModePolicy policy,
     int persistedSelection) noexcept {
     if (policy == AimGameModePolicy::FreeForAll)
-        return flux::kMaxAimPlayers;
+        return flux::kAimPlayersAll;
     return flux::normalizeAimPlayers(persistedSelection);
+}
+
+inline constexpr int effectiveEspPlayers(
+    AimGameModePolicy policy,
+    int persistedSelection) noexcept {
+    if (policy == AimGameModePolicy::FreeForAll)
+        return flux::kEspPlayersAll;
+    return flux::normalizeEspPlayers(persistedSelection);
 }
 
 } // namespace flux::features::aim
