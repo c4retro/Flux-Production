@@ -1,0 +1,66 @@
+name: Validate Aim Shot Timeline v1
+
+on:
+  push:
+    branches:
+      - research/aim-shot-timeline-v1
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source-integrity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tests/audit_projects.py
+      - run: python3 tests/audit_repository_hygiene.py
+      - run: python3 tools/check_ui_lock.py
+
+  portable-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tests/run_portable.py release
+
+  windows-release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: microsoft/setup-msbuild@v2
+      - name: Build FLUX Aim Shot Timeline v1 Release x64
+        shell: pwsh
+        run: msbuild FLUX.sln /m /p:Configuration=Release /p:Platform=x64
+
+  package:
+    runs-on: ubuntu-latest
+    needs: [source-integrity, portable-core, windows-release]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Package exact passing source
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/flux-shot-timeline
+          mkdir -p /tmp/flux-shot-timeline/FLUX-aim-shot-timeline-v1-source
+          git archive --format=tar HEAD | tar -xf - -C /tmp/flux-shot-timeline/FLUX-aim-shot-timeline-v1-source
+          {
+            echo "repository=c4retro/Flux-Production"
+            echo "commit=${GITHUB_SHA}"
+            echo "branch=research/aim-shot-timeline-v1"
+            echo "base=909f66c49e0f8b4a6282dd1a7105529901b5b6e3"
+            echo "diagnostic=F10_log_only"
+            echo "runtime_behavior_changes=none_intended"
+            echo "required_dumper_profile_entries=89"
+          } > /tmp/flux-shot-timeline/FLUX-aim-shot-timeline-v1-source/SOURCE_PROVENANCE.txt
+          cd /tmp/flux-shot-timeline
+          zip -qr "FLUX-aim-shot-timeline-v1-${GITHUB_SHA}.zip" FLUX-aim-shot-timeline-v1-source
+          sha256sum "FLUX-aim-shot-timeline-v1-${GITHUB_SHA}.zip" > "FLUX-aim-shot-timeline-v1-${GITHUB_SHA}.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FLUX-aim-shot-timeline-v1-${{ github.sha }}
+          path: |
+            /tmp/flux-shot-timeline/FLUX-aim-shot-timeline-v1-${{ github.sha }}.zip
+            /tmp/flux-shot-timeline/FLUX-aim-shot-timeline-v1-${{ github.sha }}.sha256
+          compression-level: 0
