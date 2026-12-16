@@ -1305,3 +1305,21 @@ Add anything here freely. This file is intentionally allowed to be messy while i
 - Deathmatch lock does not overwrite the stored preference used by Casual/unknown modes.
 - Detailed policy: `docs/AIM_GAME_MODE_POLICY_V4.md`.
 
+## 2026-12-16 — Combined Aim + ESP player-mode policy v5
+- Owner clarified the final desired behavior for both player selectors.
+- Deathmatch / proven FFA:
+  - Aim Players = ALL, greyed/non-selectable.
+  - ESP Players = ALL, greyed/non-selectable.
+  - runtime forces ALL for both without overwriting stored preferences.
+- Casual / proven NOOP team mode:
+  - Aim Players selectable: ALL / TEAM / ENEMY.
+  - ESP Players selectable: ALL / TEAM / ENEMY.
+  - default remains ENEMY.
+- Unknown/custom:
+  - both selectors remain three-way selectable.
+- Aim gains a real TEAM-only runtime mode.
+- Aim persisted compatibility is preserved:
+  - 0=ENEMY, 1=ALL, new 2=TEAM.
+- ESP persisted mapping remains 0=ALL, 1=ENEMY, 2=TEAM.
+- Detailed policy: `docs/PLAYER_MODE_POLICY_V5.md`.
+
