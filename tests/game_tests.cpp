@@ -304,6 +304,30 @@ std::pair<int,int> runGameTests(){
             selected.stableId==9,
             "10-degree FOV rejected a roughly 5.7-degree target");
     });
+    test("aim_players_all_accepts_same_team_without_accepting_dead_targets",[]{
+        using namespace flux::features;
+        using namespace flux::features::aim;
+        AimRuntimeFrame frame;
+        frame.eye={0.0f,0.0f,0.0f};
+        frame.view={0.0f,0.0f};
+        frame.localTeam=2;
+        frame.targetCount=1;
+        frame.targets[0].stableId=11;
+        frame.targets[0].team=2;
+        frame.targets[0].enemy=false;
+        require(frame.targets[0].skeleton.set(
+            SemanticBone::Head,7,{100.0f,0.0f,0.0f}),
+            "same-team Aim Players fixture failed");
+
+        TargetSelection selected;
+        require(!selectFromAimRuntimeFrame(
+            frame,{SemanticBone::Head,25.0f,true,false},selected),
+            "ENEMY policy accepted same-team target");
+        require(selectFromAimRuntimeFrame(
+            frame,{SemanticBone::Head,25.0f,false,false},selected) &&
+            selected.stableId==11,
+            "ALL policy rejected same-team target");
+    });
     test("aim_runtime_slot_filter_rejects_out_of_range_before_scan",[]{
         using namespace flux::features::aim;
         struct DummyMemory final : flux::game::ReadOnlyMemory {

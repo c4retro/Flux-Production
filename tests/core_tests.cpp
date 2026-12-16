@@ -65,7 +65,8 @@ int main() {
     };
     test("default_schema_and_round_trip", [] {
         const Settings defaults;
-        require(defaults.smoothing == 5 && defaults.fov == 5 && !defaults.aimbot && !defaults.esp, "wrong defaults");
+        require(defaults.smoothing == 5 && defaults.fov == 5 && defaults.aimPlayers == 0 &&
+                !defaults.aimbot && !defaults.esp, "wrong defaults");
         Settings restored; restored.fov = 12;
         std::string error;
         require(deserialize(serialize(defaults), restored, error) && restored == defaults, "default round trip");
@@ -82,6 +83,7 @@ int main() {
             original.smoothing = static_cast<int>(random() % 30U) + 1;
             original.accentColor = static_cast<int>(random() % 7U);
             original.boneTarget = static_cast<int>(random() % 4U);
+            original.aimPlayers = static_cast<int>(random() % 2U);
             // Only one firing mode may be active in any valid profile.
             if (original.autoFire) {
                 original.triggerbot = false;
@@ -99,7 +101,9 @@ int main() {
         Settings restored; restored.fov = 1; restored.esp = true;
         std::string error;
         require(deserialize("{\"schema_version\":1,\"auto_aim\":true}", restored, error), "partial document rejected");
-        require(restored.autoAim && !restored.esp && restored.fov == 5 && restored.smoothing == 5, "missing fields were stale");
+        require(restored.autoAim && !restored.esp && restored.fov == 5 &&
+                restored.smoothing == 5 && restored.aimPlayers == 0,
+                "missing fields were stale");
     });
     test("escaped_ascii_property_and_json_whitespace", [] {
         Settings s; std::string error;
@@ -146,19 +150,20 @@ int main() {
     });
     test("menu_preserves_feature_rows_without_theme", [] {
         const auto& rows = menuRows();
-        const std::array<std::string_view, 33> names{{
-            "Aimbot", "Bone", "Fire Key", "Auto Fire", "Triggerbot", "No Spread", "No Recoil", "FOV", "Smoothing", "",
+        const std::array<std::string_view, 34> names{{
+            "Aimbot", "Bone", "Fire Key", "Auto Fire", "Triggerbot", "No Spread", "No Recoil", "FOV", "Aim Players", "Smoothing", "",
             "ESP", "Box", "X-Ray", "Glow", "Health", "Armor", "Player Name", "Weapon", "Range", "Players", "", "Tools", "Radar", "Anti-Aim", "Resolver", "",
             "Misc", "Bunny Hop", "Skittles", "No Flash", "No Smoke", "Save", "Load"
         }};
         require(rows.size() == names.size(), "unexpected menu size");
         for (std::size_t i = 0; i < names.size(); ++i) require(rows[i].label == names[i], "menu order or label changed");
-        for (auto index : {0U, 10U, 21U, 26U}) require(rows[index].kind == RowKind::Heading && !rows[index].selectable(), "heading selectable");
-        for (auto index : {9U, 20U, 25U}) require(rows[index].kind == RowKind::Separator && !rows[index].selectable(), "blank row missing");
+        for (auto index : {0U, 11U, 22U, 27U}) require(rows[index].kind == RowKind::Heading && !rows[index].selectable(), "heading selectable");
+        for (auto index : {10U, 21U, 26U}) require(rows[index].kind == RowKind::Separator && !rows[index].selectable(), "blank row missing");
         const Settings defaults;
         require(formatValue(rows[2], defaults) == "NONE", "default Fire Key wrong");
         require(formatValue(rows[1], defaults) == "Head", "default Bone wrong");
-        require(formatValue(rows[8], defaults) == "05" && formatValue(rows[7], defaults) == "05", "numeric formatting changed");
+        require(formatValue(rows[9], defaults) == "05" && formatValue(rows[7], defaults) == "05", "numeric formatting changed");
+        require(formatValue(rows[8], defaults) == "ENEMY", "default Aim Players wrong");
         Settings selected = defaults;
         for (int n = 0; n < 4; ++n) {
             selected.fireKey = n;
@@ -168,9 +173,11 @@ int main() {
         }
         selected.fov = 3;
         require(formatValue(rows[7], selected) == "03", "FOV should use two digits");
+        selected.aimPlayers = 1;
+        require(formatValue(rows[8], selected) == "ALL", "Aim Players ALL label wrong");
         for(const auto& row:rows) require(row.label!="Theme","Theme row reappeared");
     });
-    test("production_aim_fov_exposes_only_proven_aim_control", [] {
+    test("production_aim_controls_expose_fov_and_players_only", [] {
         MenuModel menu(MenuCapabilities::production()); Settings settings;
         auto indexOf=[](std::string_view label)->std::size_t {
             const auto& rows=menuRows();
@@ -180,6 +187,11 @@ int main() {
         };
         require(menu.canSelect(indexOf("FOV"),settings),
             "production FOV control is not selectable");
+        require(menu.canSelect(indexOf("Aim Players"),settings),
+            "production Aim Players control is not selectable");
+        require(normalizeAimPlayers(-5)==0 && normalizeAimPlayers(0)==0 &&
+                normalizeAimPlayers(1)==1 && normalizeAimPlayers(99)==1,
+            "Aim Players normalization changed");
         const auto fovIndex=indexOf("FOV");
         require(menuRows()[fovIndex].minimum==kMinAimFov &&
                 menuRows()[fovIndex].maximum==kMaxAimFov,
@@ -193,17 +205,18 @@ int main() {
 
         menu.handle(Key::Insert,settings);
         const auto layout=buildMenuLayout(menu,settings,false);
-        bool sawAimbot=false,sawFov=false;
+        bool sawAimbot=false,sawFov=false,sawAimPlayers=false;
         for(const auto& command:layout){
             if(command.kind!=DrawCommand::Kind::Text)continue;
             sawAimbot|=command.text=="Aimbot";
             sawFov|=command.text=="FOV";
+            sawAimPlayers|=command.text=="Aim Players";
             for(auto hidden:{"Bone","Fire Key","Auto Fire","Triggerbot","No Spread","No Recoil","Smoothing"})
                 require(command.text!=hidden,
                     "unfinished Aimbot control rendered in production");
         }
-        require(sawAimbot&&sawFov,
-            "production Aimbot heading/FOV control missing");
+        require(sawAimbot&&sawFov&&sawAimPlayers,
+            "production Aimbot heading/FOV/Aim Players control missing");
     });
     test("production_esp_visual_capabilities_enable_only_implemented_layers", [] {
         MenuModel menu(MenuCapabilities::espVisuals()); Settings settings;
@@ -1267,9 +1280,11 @@ int main() {
     test("new_menu_settings_preserve_old_schema_and_reject_conflicts", [] {
         Settings s; std::string error;
         require(deserialize("{\"schema_version\":1,\"box\":true,\"accent_color\":4}", s, error), "old profile rejected");
-        require(s.box && s.accentColor==4 && s.fireKey==0 && s.boneTarget==0, "old profile defaults incorrect");
+        require(s.box && s.accentColor==4 && s.fireKey==0 && s.boneTarget==0 &&
+                s.aimPlayers==0, "old profile defaults incorrect");
         Settings added = s;
-        added.fireKey = 3; added.boneTarget = 2; added.glow = true; added.radar = true;
+        added.fireKey = 3; added.boneTarget = 2; added.aimPlayers = 1;
+        added.glow = true; added.radar = true;
         added.resolver = true; added.antiAim = true;
         Settings roundtrip;
         require(deserialize(serialize(added), roundtrip, error) && roundtrip==added, "new keys not persisted");
@@ -1283,6 +1298,10 @@ int main() {
             require(!validate(input, error), "out-of-range Fire Key accepted");
             input = s; input.boneTarget = bad;
             require(!validate(input, error), "out-of-range Bone accepted");
+        }
+        for (int bad : {-1,2}) {
+            Settings input = s; input.aimPlayers = bad;
+            require(!validate(input, error), "out-of-range Aim Players accepted");
         }
     });
     test("filesystem_save_replace_and_load_unicode_path", [] {

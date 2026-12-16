@@ -1158,3 +1158,58 @@ Add anything here freely. This file is intentionally allowed to be messy while i
 8. Kill/respawn the target or local player and verify FLUX can reacquire instead
    of retaining a stale pointer.
 9. Smoke-test Box/ESP, Bunny Hop, Skittles, No Flash and No Smoke.
+
+
+## 2026-12-16 — Aim Players + held-aim performance v5
+### Owner validation of v4
+- Exact v4 source: `f41b71465801ea6565ff4a29f137855cd3d2bc54`.
+- Owner runtime result:
+  - persistent MMB target lock: PASS;
+  - FOV 01..25: PASS / acceptable, leave unchanged;
+  - original FLUX features: PASS;
+  - same-team bots in Deathmatch still rejected;
+  - held-MMB runtime still feels slow.
+- Interpretation:
+  - lock semantics are now proven and should be preserved;
+  - same-team Deathmatch behavior is the explicit `enemyOnly=true` policy;
+  - remaining performance pressure is likely dominated by the 5 ms (~200 Hz)
+    locked read/write loop rather than target reacquisition.
+
+### v5 changes
+- Branch: `feature/aim-players-performance-v5`.
+- FOV is unchanged:
+  - 01..25;
+  - default 05;
+  - acquisition-only semantics preserved.
+- Lock behavior is unchanged:
+  - acquired target stays locked until MMB release or target/local invalidation.
+- New production control:
+  - `Aim Players = ENEMY / ALL`;
+  - default is ENEMY;
+  - ALL permits same-team pawns for private Deathmatch/FFA-style testing;
+  - acquisition still excludes the local pawn;
+  - switching back to ENEMY invalidates a same-team lock on its next validation.
+- Persistence/API:
+  - new schema-v1 optional key `aim_players`, default ENEMY when absent;
+  - additive `FluxStateV1.aim_players` transports the setting to integration;
+  - old profiles remain readable because missing fields use defaults.
+- Performance:
+  - locked update cadence reduced from 5 ms (~200 Hz) to 8 ms (~125 Hz);
+  - locked tracking computes angular delta after each valid sample;
+  - if the view is already within 0.01 degree of the desired Head angle,
+    the redundant view-angle write is skipped;
+  - full 64-slot acquisition remains absent from the healthy locked hot path.
+- Known limitations unchanged:
+  - visibility remains unknown, therefore through-wall aim is still possible;
+  - no smoothing yet;
+  - no sniper crosshair yet;
+  - no Auto Fire / Triggerbot / recoil / spread changes.
+- Owner test:
+  1. verify menu shows `FOV` and `Aim Players` under Aimbot;
+  2. leave FOV at the already accepted value;
+  3. ENEMY mode must ignore same-team Deathmatch bots;
+  4. ALL mode must acquire same-team Deathmatch bots but never the local pawn;
+  5. hold MMB on a target for several seconds and compare game/input smoothness
+     against v4;
+  6. deliberately move the mouse while locked and confirm v4 lock behavior remains;
+  7. smoke-test the original FLUX features.
