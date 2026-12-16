@@ -199,7 +199,12 @@ void AimTeamLosProbe::resetForToggle() noexcept {
     lockedPawn_=0;
     lockedControllerSlot_=0;
     lastRefresh_={};
-    status_="TEAM LOS / aim near one living teammate; compare open vs wall";
+    // Never hide the reason a strict diagnostic rejected initialization.
+    // F9 may reset the observation state, but a rejected probe must continue
+    // to report the exact failure until the process is restarted with a
+    // matching generated profile/build.
+    if(state_!=State::Rejected)
+        status_="TEAM LOS / aim near one living teammate; compare open vs wall";
 }
 
 void AimTeamLosProbe::initialize() noexcept {
