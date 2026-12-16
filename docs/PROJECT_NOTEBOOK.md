@@ -1278,3 +1278,21 @@ Add anything here freely. This file is intentionally allowed to be messy while i
 - Known-mode locking must not overwrite the stored preference.
 - Detailed policy: `docs/AIM_GAME_MODE_POLICY_V2.md`.
 
+## 2026-12-16 — Aim Players mode-policy correction v3
+- Owner clarified the intended asymmetry after the v2 interpretation:
+  - Deathmatch should NOT be selectable.
+  - Casual SHOULD remain selectable.
+- Proven Deathmatch / FFA:
+  - display `ENEMY` only;
+  - lock the Aim Players row;
+  - internally use ALL semantics because every non-local player is hostile.
+- Proven Casual / team:
+  - keep `ENEMY / ALL` selectable;
+  - default remains ENEMY;
+  - honor owner selection.
+- Unknown/custom:
+  - keep `ENEMY / ALL` selectable;
+  - honor persisted owner selection.
+- Deathmatch locking must not overwrite the stored preference.
+- Detailed policy: `docs/AIM_GAME_MODE_POLICY_V3.md`.
+
