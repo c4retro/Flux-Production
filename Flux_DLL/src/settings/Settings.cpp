@@ -17,6 +17,7 @@ constexpr std::array fields{
     Field{"aimbot", &Settings::aimbot, nullptr},
     Field{"auto_aim", &Settings::autoAim, nullptr},
     Field{"fire_key", nullptr, &Settings::fireKey},
+    Field{"aim_key", nullptr, &Settings::aimKey},
     Field{"bone_target", nullptr, &Settings::boneTarget},
     Field{"smoothing", nullptr, &Settings::smoothing},
     Field{"auto_fire", &Settings::autoFire, nullptr},
@@ -153,6 +154,10 @@ private:
 bool validate(const Settings& s, std::string& error) {
     if (s.fireKey < kMinFireKey || s.fireKey > kMaxFireKey) {
         error = "fire_key must be 0 (NONE) through 3 (SHIFT)";
+        return false;
+    }
+    if (s.aimKey < kMinAimKey || s.aimKey > kMaxAimKey) {
+        error = "aim_key must be 0 (LMB), 1 (MMB), or 2 (CTRL)";
         return false;
     }
     if (s.boneTarget < kMinBoneTarget || s.boneTarget > kMaxBoneTarget) {
