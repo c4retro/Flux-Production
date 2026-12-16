@@ -77,6 +77,7 @@
     <ClInclude Include="src\features\aim\AimBoneSemanticProbe.h" />
     <ClInclude Include="src\features\aim\AimVisibilityProbe.h" />
     <ClInclude Include="src\features\aim\AimGameModeProbe.h" />
+    <ClInclude Include="src\features\aim\AimGameModePolicy.h" />
     <ClInclude Include="src\features\misc\Skittles.h" />
     <ClInclude Include="src\features\misc\SkittlesPalette.h" />
     <ClInclude Include="src\features\misc\VisualSuppressions.h" />
