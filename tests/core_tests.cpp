@@ -84,7 +84,7 @@ int main() {
             original.smoothing = static_cast<int>(random() % 30U) + 1;
             original.accentColor = static_cast<int>(random() % 7U);
             original.boneTarget = static_cast<int>(random() % 4U);
-            original.aimPlayers = static_cast<int>(random() % 2U);
+            original.aimPlayers = static_cast<int>(random() % 3U);
             // Only one firing mode may be active in any valid profile.
             if (original.autoFire) {
                 original.triggerbot = false;
@@ -174,8 +174,10 @@ int main() {
         }
         selected.fov = 3;
         require(formatValue(rows[7], selected) == "03", "FOV should use two digits");
-        selected.aimPlayers = 1;
+        selected.aimPlayers = kAimPlayersAll;
         require(formatValue(rows[8], selected) == "ALL", "Aim Players ALL label wrong");
+        selected.aimPlayers = kAimPlayersTeam;
+        require(formatValue(rows[8], selected) == "TEAM", "Aim Players TEAM label wrong");
         for(const auto& row:rows) require(row.label!="Theme","Theme row reappeared");
     });
     test("production_aim_controls_expose_fov_and_players_only", [] {
@@ -190,8 +192,11 @@ int main() {
             "production FOV control is not selectable");
         require(menu.canSelect(indexOf("Aim Players"),settings),
             "production Aim Players control is not selectable");
-        require(normalizeAimPlayers(-5)==0 && normalizeAimPlayers(0)==0 &&
-                normalizeAimPlayers(1)==1 && normalizeAimPlayers(99)==1,
+        require(normalizeAimPlayers(-5)==kAimPlayersEnemy &&
+                normalizeAimPlayers(kAimPlayersEnemy)==kAimPlayersEnemy &&
+                normalizeAimPlayers(kAimPlayersAll)==kAimPlayersAll &&
+                normalizeAimPlayers(kAimPlayersTeam)==kAimPlayersTeam &&
+                normalizeAimPlayers(99)==kAimPlayersTeam,
             "Aim Players normalization changed");
         const auto fovIndex=indexOf("FOV");
         require(menuRows()[fovIndex].minimum==kMinAimFov &&
@@ -227,47 +232,74 @@ int main() {
             "owner-proven Casual NOOP RTTI was not classified team mode");
         require(classifyAimGameModeRtti(".?AVCCSGameModeRules_ArmsRace@@")==AimGameModePolicy::Unknown,
             "unproven mode was classified instead of remaining unknown");
-        require(!aimPlayersSelectorLocked(AimGameModePolicy::Team),
-            "proven team mode incorrectly locked Aim Players selector");
-        require(aimPlayersSelectorLocked(AimGameModePolicy::FreeForAll),
-            "proven FFA did not lock Aim Players selector");
-        require(!aimPlayersSelectorLocked(AimGameModePolicy::Unknown),
-            "unknown mode incorrectly locked Aim Players selector");
-        require(effectiveAimPlayers(AimGameModePolicy::Team,0)==0 &&
-                effectiveAimPlayers(AimGameModePolicy::Team,1)==1,
-            "proven team mode did not preserve selectable ENEMY/ALL policy");
-        require(effectiveAimPlayers(AimGameModePolicy::FreeForAll,0)==1 &&
-                effectiveAimPlayers(AimGameModePolicy::FreeForAll,1)==1,
-            "proven FFA did not treat all non-local players as hostile");
-        require(effectiveAimPlayers(AimGameModePolicy::Unknown,1)==1 &&
-                effectiveAimPlayers(AimGameModePolicy::Unknown,0)==0,
-            "unknown mode did not preserve user selection");
+        require(!aimPlayersSelectorLocked(AimGameModePolicy::Team) &&
+                !espPlayersSelectorLocked(AimGameModePolicy::Team),
+            "Casual/team mode incorrectly locked a player selector");
+        require(aimPlayersSelectorLocked(AimGameModePolicy::FreeForAll) &&
+                espPlayersSelectorLocked(AimGameModePolicy::FreeForAll),
+            "Deathmatch/FFA did not lock both player selectors");
+        require(!aimPlayersSelectorLocked(AimGameModePolicy::Unknown) &&
+                !espPlayersSelectorLocked(AimGameModePolicy::Unknown),
+            "unknown mode incorrectly locked a player selector");
+
+        for (int stored : {kAimPlayersEnemy,kAimPlayersAll,kAimPlayersTeam})
+            require(effectiveAimPlayers(AimGameModePolicy::Team,stored)==stored,
+                "Casual/team mode did not preserve Aim Players choice");
+        for (int stored : {kEspPlayersAll,kEspPlayersEnemy,kEspPlayersTeam})
+            require(effectiveEspPlayers(AimGameModePolicy::Team,stored)==stored,
+                "Casual/team mode did not preserve ESP Players choice");
+
+        require(effectiveAimPlayers(AimGameModePolicy::FreeForAll,kAimPlayersEnemy)==kAimPlayersAll &&
+                effectiveAimPlayers(AimGameModePolicy::FreeForAll,kAimPlayersTeam)==kAimPlayersAll,
+            "Deathmatch/FFA did not force Aim Players ALL");
+        require(effectiveEspPlayers(AimGameModePolicy::FreeForAll,kEspPlayersEnemy)==kEspPlayersAll &&
+                effectiveEspPlayers(AimGameModePolicy::FreeForAll,kEspPlayersTeam)==kEspPlayersAll,
+            "Deathmatch/FFA did not force ESP Players ALL");
+
+        require(effectiveAimPlayers(AimGameModePolicy::Unknown,kAimPlayersTeam)==kAimPlayersTeam &&
+                effectiveEspPlayers(AimGameModePolicy::Unknown,kEspPlayersTeam)==kEspPlayersTeam,
+            "unknown mode did not preserve player-filter choices");
     });
-    test("deathmatch_lock_disables_selector_without_destroying_preference", [] {
+    test("deathmatch_locks_aim_and_esp_to_all_without_destroying_casual_preferences", [] {
         MenuModel menu(MenuCapabilities::production());
         Settings settings;
-        settings.aimPlayers=1;
+        settings.aimPlayers=kAimPlayersTeam;
+        settings.espPlayers=kEspPlayersEnemy;
         menu.handle(Key::Insert,settings);
-        select(menu,settings,8);
+
         menu.setAimPlayersRuntimeLocked(true);
-        require(!menu.canSelect(8,settings),
-            "Aim Players remained selectable while Deathmatch lock was active");
-        require(menu.handle(Key::Right,settings)==MenuAction::None && settings.aimPlayers==1,
-            "Deathmatch lock modified persisted Aim Players preference");
+        menu.setEspPlayersRuntimeLocked(true);
+        require(!menu.canSelect(8,settings) && !menu.canSelect(20,settings),
+            "Deathmatch left a player selector selectable");
+
+        const auto aimBefore=settings.aimPlayers;
+        const auto espBefore=settings.espPlayers;
+        select(menu,settings,7);
+        require(menu.handle(Key::Down,settings)==MenuAction::Changed &&
+                menu.selected()!=8 && menu.selected()!=20,
+            "navigation entered a Deathmatch-locked player selector");
+        require(settings.aimPlayers==aimBefore && settings.espPlayers==espBefore,
+            "Deathmatch lock modified persisted player preferences");
+
         const auto layout=buildMenuLayout(menu,settings,false);
-        bool disabledLabel=false,disabledAll=false;
+        bool disabledAimLabel=false,disabledEspLabel=false;
+        int disabledAllValues=0;
         for(const auto& command:layout) {
             if(command.kind!=DrawCommand::Kind::Text) continue;
-            if(command.text=="Aim Players" && command.color==kDisabledText) disabledLabel=true;
-            if(command.text=="ALL" && command.color==kDisabledText) disabledAll=true;
+            if(command.text=="Aim Players" && command.color==kDisabledText) disabledAimLabel=true;
+            if(command.text=="Players" && command.color==kDisabledText) disabledEspLabel=true;
+            if(command.text=="ALL" && command.color==kDisabledText) ++disabledAllValues;
         }
-        require(disabledLabel && disabledAll,
-            "Deathmatch lock did not render disabled ALL selector state");
-        require(settings.aimPlayers==1,
-            "rendering Deathmatch ALL destroyed persisted ALL preference");
+        require(disabledAimLabel && disabledEspLabel && disabledAllValues>=2,
+            "Deathmatch did not render both player selectors as locked ALL");
+
         menu.setAimPlayersRuntimeLocked(false);
-        require(menu.canSelect(8,settings) && formatValue(menuRows()[8],settings)=="ALL",
-            "leaving Deathmatch did not restore persisted Aim Players preference");
+        menu.setEspPlayersRuntimeLocked(false);
+        require(menu.canSelect(8,settings) && menu.canSelect(20,settings),
+            "Casual did not unlock both player selectors");
+        require(formatValue(menuRows()[8],settings)=="TEAM" &&
+                formatValue(menuRows()[20],settings)=="ENEMY",
+            "leaving Deathmatch did not restore Casual player preferences");
     });
     test("production_esp_visual_capabilities_enable_only_implemented_layers", [] {
         MenuModel menu(MenuCapabilities::espVisuals()); Settings settings;
@@ -676,6 +708,19 @@ int main() {
             }
         }
         require(formatValue(menuRows()[2], s) == "NONE", "Fire Key label after wrap incorrect");
+        select(menu, s, 8);
+        s.aimPlayers=kAimPlayersAll;
+        for (int next : {kAimPlayersTeam,kAimPlayersEnemy,kAimPlayersAll,kAimPlayersTeam}) {
+            require(menu.handle(Key::Right, s)==MenuAction::Changed && s.aimPlayers==next,
+                    "Aim Players RIGHT must cycle ALL, TEAM, ENEMY, ALL");
+        }
+        for (int next : {kAimPlayersAll,kAimPlayersEnemy,kAimPlayersTeam,kAimPlayersAll}) {
+            require(menu.handle(Key::Left, s)==MenuAction::Changed && s.aimPlayers==next,
+                    "Aim Players LEFT must reverse ALL, ENEMY, TEAM, ALL");
+        }
+        require(formatValue(menuRows()[8], s) == "ALL",
+                "Aim Players label after wrap incorrect");
+
         select(menu, s, 20);
         s.espPlayers=0;
         for (int next : {2, 1, 0, 2}) {
@@ -1350,7 +1395,7 @@ int main() {
             input = s; input.boneTarget = bad;
             require(!validate(input, error), "out-of-range Bone accepted");
         }
-        for (int bad : {-1,2}) {
+        for (int bad : {-1,3}) {
             Settings input = s; input.aimPlayers = bad;
             require(!validate(input, error), "out-of-range Aim Players accepted");
         }
