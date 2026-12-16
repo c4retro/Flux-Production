@@ -95,7 +95,9 @@ struct Runtime {
     flux::KeyGate keys;flux::BunnyHop bunnyHop;
     flux::features::aim::AimAssist aimAssist;
     flux::features::aim::NoSpreadCvar noSpread;
-    bool hadFocus=false;bool aimProbeHotkeyHeld=false;bool visibilityProbeHotkeyHeld=false;bool modeProbeHotkeyHeld=false;bool hooksInitialized=false;FluxDxgiMethods methods{};
+    bool hadFocus=false;bool aimProbeHotkeyHeld=false;bool visibilityProbeHotkeyHeld=false;
+    bool modeProbeHotkeyHeld=false;bool shotTimelineHotkeyHeld=false;
+    bool shotTimelineEnabled=false;bool hooksInitialized=false;FluxDxgiMethods methods{};
     std::atomic<bool> captureGameInput{false};
     std::atomic<bool> noSpreadRequested{false};
     HWND inputWindow=nullptr;WNDPROC originalWindowProc=nullptr;bool inputCaptureInstalled=false;
@@ -119,7 +121,8 @@ struct Runtime {
         const bool keyMessage=message==WM_KEYDOWN||message==WM_KEYUP||message==WM_SYSKEYDOWN||message==WM_SYSKEYUP;
         // Insert belongs to FLUX even while the menu is closed. Do not let the
         // game bind react to the same key that opens/closes the menu.
-        if(keyMessage && (wParam==VK_INSERT || wParam==VK_F6 || wParam==VK_F7 || wParam==VK_F8))return 0;
+        if(keyMessage && (wParam==VK_INSERT || wParam==VK_F6 || wParam==VK_F7 ||
+                          wParam==VK_F8 || wParam==VK_F10))return 0;
 
         if(captureGameInput.load(std::memory_order_acquire)) {
             switch(message) {
@@ -192,7 +195,9 @@ struct Runtime {
         const auto down=[](int vk){return (GetAsyncKeyState(vk)&0x8000)!=0;};
         const auto navigationDown=[&](std::size_t i){return down(codes[i])||(numpad[i]!=0&&down(numpad[i]));};
         const auto quitChord=[&]{return flux::shutdownShortcutActive(down(VK_CONTROL),down(VK_SHIFT),down(VK_F12));};
-        if(!focused){captureGameInput.store(false,std::memory_order_release);bunnyHop.reset();keys.reset();aimProbeHotkeyHeld=false;visibilityProbeHotkeyHeld=false;modeProbeHotkeyHeld=false;hadFocus=false;return;}
+        if(!focused){captureGameInput.store(false,std::memory_order_release);bunnyHop.reset();keys.reset();
+            aimProbeHotkeyHeld=false;visibilityProbeHotkeyHeld=false;modeProbeHotkeyHeld=false;
+            shotTimelineHotkeyHeld=false;hadFocus=false;return;}
         if(!hadFocus){
             keys.reset();
             for(std::size_t i=0;i<codes.size();++i)if(navigationDown(i))keys.prime(static_cast<flux::Key>(i));
@@ -205,6 +210,7 @@ struct Runtime {
             aimProbeHotkeyHeld=down(VK_F6);
             visibilityProbeHotkeyHeld=down(VK_F7);
             modeProbeHotkeyHeld=down(VK_F8);
+            shotTimelineHotkeyHeld=down(VK_F10);
             bunnyHop.reset();hadFocus=true;return;
         }
         const bool probeKeyDown=down(VK_F6);
@@ -236,6 +242,18 @@ struct Runtime {
             flux::features::aim::setAimGameModeProbeEnabled(next);
             log.write(next ? "Aim game-mode probe enabled by F8"
                            : "Aim game-mode probe disabled by F8");
+        }
+        const bool shotTimelineKeyDown=down(VK_F10);
+        if(!shotTimelineKeyDown) {
+            shotTimelineHotkeyHeld=false;
+        } else if(!shotTimelineHotkeyHeld) {
+            shotTimelineHotkeyHeld=true;
+            shotTimelineEnabled=!shotTimelineEnabled;
+            aimAssist.setShotTimelineEnabled(shotTimelineEnabled);
+            log.write(
+                shotTimelineEnabled
+                    ? "Aim shot timeline enabled by F10"
+                    : "Aim shot timeline disabled by F10");
         }
         for(std::size_t i=0;i<codes.size();++i){
             const auto key=static_cast<flux::Key>(i);
