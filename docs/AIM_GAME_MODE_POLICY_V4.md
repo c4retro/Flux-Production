@@ -1,5 +1,7 @@
 # Aim Players Game-Mode Policy v4
 
+> Superseded on 2026-12-16 by `docs/PLAYER_FILTER_MODE_POLICY_V5.md`. Kept as historical decision record.
+
 Date: 2026-12-16
 
 ## Final owner clarification
