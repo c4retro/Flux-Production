@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdint>
 #include <string>
 #include <string_view>
 
@@ -16,7 +17,7 @@ struct Settings {
     bool noRecoil = false;
     bool noSpread = false;
     int fov = 5;
-    int aimPlayers = 0; // 0=ENEMY, 1=ALL. ALL still excludes the local pawn.
+    int aimPlayers = 0; // 0=ENEMY, 1=ALL, 2=TEAM. ALL still excludes the local pawn.
     bool esp = false; // Legacy profile key; ESP is now a heading, not an interactive toggle.
     bool box = false;
     bool glow = false;
@@ -53,10 +54,33 @@ inline constexpr int normalizeAimFov(int value) noexcept {
     return value < kMinAimFov ? kMinAimFov :
         (value > kMaxAimFov ? kMaxAimFov : value);
 }
-inline constexpr int kMinAimPlayers = 0;
-inline constexpr int kMaxAimPlayers = 1;
+inline constexpr int kAimPlayersEnemy = 0;
+inline constexpr int kAimPlayersAll = 1;
+inline constexpr int kAimPlayersTeam = 2;
+inline constexpr int kMinAimPlayers = kAimPlayersEnemy;
+inline constexpr int kMaxAimPlayers = kAimPlayersTeam;
 inline constexpr int normalizeAimPlayers(int value) noexcept {
-    return value <= kMinAimPlayers ? kMinAimPlayers : kMaxAimPlayers;
+    return value < kMinAimPlayers ? kMinAimPlayers :
+        (value > kMaxAimPlayers ? kMaxAimPlayers : value);
+}
+inline constexpr bool aimPlayerIncluded(
+    int mode, std::uint8_t localTeam, std::uint8_t otherTeam) noexcept {
+    if ((localTeam != 2 && localTeam != 3) ||
+        (otherTeam != 2 && otherTeam != 3))
+        return false;
+    if (mode == kAimPlayersEnemy) return otherTeam != localTeam;
+    if (mode == kAimPlayersAll) return true;
+    if (mode == kAimPlayersTeam) return otherTeam == localTeam;
+    return false;
+}
+inline constexpr int kEspPlayersAll = 0;
+inline constexpr int kEspPlayersEnemy = 1;
+inline constexpr int kEspPlayersTeam = 2;
+inline constexpr int kMinEspPlayers = kEspPlayersAll;
+inline constexpr int kMaxEspPlayers = kEspPlayersTeam;
+inline constexpr int normalizeEspPlayers(int value) noexcept {
+    return value < kMinEspPlayers ? kMinEspPlayers :
+        (value > kMaxEspPlayers ? kMaxEspPlayers : value);
 }
 inline constexpr int kMinFireKey = 0;
 inline constexpr int kMaxFireKey = 3;
