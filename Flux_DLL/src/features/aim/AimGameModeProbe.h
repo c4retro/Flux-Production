@@ -16,9 +16,9 @@ namespace flux::features::aim {
 bool aimGameModeProbeEnabled() noexcept;
 void setAimGameModeProbeEnabled(bool enabled) noexcept;
 
-// Read-only exact-build mode-rules proof. F8 reports the concrete
-// C_CSGameRules.m_pGameModeRules RTTI identity when available and always
-// reports the client.dll-relative vtable RVA as a fallback diagnostic.
+// Exact-build mode-rules reader. policy() samples continuously for production
+// Aim Players behavior; F8 only controls the diagnostic overlay. The overlay
+// reports concrete RTTI identity plus client.dll-relative vtable RVA.
 class AimGameModeProbe {
 public:
     explicit AimGameModeProbe(const std::filesystem::path& offsetPath) noexcept;
