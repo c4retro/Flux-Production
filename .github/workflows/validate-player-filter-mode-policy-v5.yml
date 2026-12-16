@@ -1,0 +1,63 @@
+name: Validate Player Filter Mode Policy v5
+
+on:
+  push:
+    branches:
+      - feature/aim-mode-policy-v5
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source-integrity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tests/audit_projects.py
+      - run: python3 tests/audit_repository_hygiene.py
+      - run: python3 tools/check_ui_lock.py
+
+  portable-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Portable release regression
+        run: python3 tests/run_portable.py release
+
+  windows-release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: microsoft/setup-msbuild@v2
+      - name: Build FLUX Player Filter Policy v5 Release x64
+        shell: pwsh
+        run: msbuild FLUX.sln /m /p:Configuration=Release /p:Platform=x64
+
+  package:
+    runs-on: ubuntu-latest
+    needs: [source-integrity, portable-core, windows-release]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Package exact passing source
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/flux-player-filter-v5-package
+          mkdir -p /tmp/flux-player-filter-v5-package/FLUX-player-filter-mode-policy-v5-source
+          git archive --format=tar HEAD | tar -xf - -C /tmp/flux-player-filter-v5-package/FLUX-player-filter-mode-policy-v5-source
+          {
+            echo "repository=c4retro/Flux-Production"
+            echo "commit=${GITHUB_SHA}"
+            echo "branch=feature/aim-mode-policy-v5"
+          } > /tmp/flux-player-filter-v5-package/FLUX-player-filter-mode-policy-v5-source/SOURCE_PROVENANCE.txt
+          cd /tmp/flux-player-filter-v5-package
+          zip -qr "FLUX-player-filter-mode-policy-v5-${GITHUB_SHA}.zip" FLUX-player-filter-mode-policy-v5-source
+          sha256sum "FLUX-player-filter-mode-policy-v5-${GITHUB_SHA}.zip" > "FLUX-player-filter-mode-policy-v5-${GITHUB_SHA}.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FLUX-player-filter-mode-policy-v5-${{ github.sha }}
+          path: |
+            /tmp/flux-player-filter-v5-package/FLUX-player-filter-mode-policy-v5-${{ github.sha }}.zip
+            /tmp/flux-player-filter-v5-package/FLUX-player-filter-mode-policy-v5-${{ github.sha }}.sha256
+          compression-level: 0
