@@ -135,7 +135,7 @@ bool AimGameModeProbe::inClientImage(
 bool AimGameModeProbe::rttiNameFromVtable(
     std::uint64_t vtable,std::string& name) const noexcept {
     if(!memory_ || !inClientImage(vtable,sizeof(std::uint64_t)) ||
-       vtable<clientBase_+sizeof(std::uint64_t)))
+       vtable<clientBase_+sizeof(std::uint64_t))
         return false;
 
     std::uint64_t locatorAddress=0;
