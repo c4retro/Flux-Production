@@ -152,7 +152,7 @@ int main() {
     test("menu_preserves_feature_rows_without_theme", [] {
         const auto& rows = menuRows();
         const std::array<std::string_view, 34> names{{
-            "Aimbot", "Bone", "Fire Key", "Auto Fire", "Triggerbot", "No Spread", "No Recoil", "FOV", "Aim Players", "Smoothing", "",
+            "Aimbot", "Bone", "Fire Key", "Auto Fire", "Triggerbot", "No Spread", "No Recoil", "FOV", "Team Select", "Smoothing", "",
             "ESP", "Box", "X-Ray", "Glow", "Health", "Armor", "Player Name", "Weapon", "Range", "Players", "", "Tools", "Radar", "Anti-Aim", "Resolver", "",
             "Misc", "Bunny Hop", "Skittles", "No Flash", "No Smoke", "Save", "Load"
         }};
@@ -190,7 +190,7 @@ int main() {
         };
         require(menu.canSelect(indexOf("FOV"),settings),
             "production FOV control is not selectable");
-        require(menu.canSelect(indexOf("Aim Players"),settings),
+        require(menu.canSelect(indexOf("Team Select"),settings),
             "production Aim Players control is not selectable");
         require(normalizeAimPlayers(-5)==0 && normalizeAimPlayers(0)==0 &&
                 normalizeAimPlayers(1)==1 && normalizeAimPlayers(2)==2 &&
@@ -214,7 +214,7 @@ int main() {
             if(command.kind!=DrawCommand::Kind::Text)continue;
             sawAimbot|=command.text=="Aimbot";
             sawFov|=command.text=="FOV";
-            sawAimPlayers|=command.text=="Aim Players";
+            sawAimPlayers|=command.text=="Team Select";
             for(auto hidden:{"Bone","Fire Key","Auto Fire","Triggerbot","No Spread","No Recoil","Smoothing"})
                 require(command.text!=hidden,
                     "unfinished Aimbot control rendered in production");
@@ -237,9 +237,13 @@ int main() {
         require(!aimPlayersSelectorLocked(AimGameModePolicy::Unknown),
             "unknown mode incorrectly locked Aim Players selector");
         require(effectiveAimPlayers(AimGameModePolicy::Team,0)==0 &&
-                effectiveAimPlayers(AimGameModePolicy::Team,1)==1 &&
+                effectiveAimPlayers(AimGameModePolicy::Team,1)==0 &&
                 effectiveAimPlayers(AimGameModePolicy::Team,2)==2,
-            "proven team mode did not preserve selectable ENEMY/ALL/TEAM policy");
+            "Casual did not restrict Team Select to ENEMY/TEAM");
+        require(aimPlayersCasualRestricted(AimGameModePolicy::Team) &&
+                !aimPlayersCasualRestricted(AimGameModePolicy::FreeForAll) &&
+                !aimPlayersCasualRestricted(AimGameModePolicy::Unknown),
+            "Casual Team Select restriction classification changed");
         require(effectiveAimPlayers(AimGameModePolicy::FreeForAll,0)==1 &&
                 effectiveAimPlayers(AimGameModePolicy::FreeForAll,1)==1 &&
                 effectiveAimPlayers(AimGameModePolicy::FreeForAll,2)==1,
@@ -270,7 +274,7 @@ int main() {
         int disabledAll=0;
         for(const auto& command:layout) {
             if(command.kind!=DrawCommand::Kind::Text) continue;
-            if(command.text=="Aim Players" && command.color==kDisabledText) disabledAim=true;
+            if(command.text=="Team Select" && command.color==kDisabledText) disabledAim=true;
             if(command.text=="Players" && command.color==kDisabledText) disabledEsp=true;
             if(command.text=="ALL" && command.color==kDisabledText) ++disabledAll;
         }
@@ -282,6 +286,47 @@ int main() {
                 formatValue(menuRows()[8],settings)=="TEAM" &&
                 formatValue(menuRows()[20],settings)=="ENEMY",
             "leaving Deathmatch did not restore Casual player preferences");
+    });
+    test("casual_team_select_cycles_enemy_and_team_only", [] {
+        MenuModel menu(MenuCapabilities::production());
+        Settings settings;
+        settings.aimPlayers=1; // Old ALL profile must collapse to ENEMY in Casual.
+        menu.handle(Key::Insert,settings);
+        menu.setAimPlayersCasualRestricted(true);
+        select(menu,settings,8);
+        auto layout=buildMenuLayout(menu,settings,false);
+        bool sawEnemy=false;
+        for(const auto& command:layout)
+            if(command.kind==DrawCommand::Kind::Text && command.text=="ENEMY")
+                sawEnemy=true;
+        require(sawEnemy,"Casual legacy ALL did not display as ENEMY");
+        require(menu.handle(Key::Right,settings)==MenuAction::Changed &&
+                settings.aimPlayers==2,
+            "Casual Team Select did not move ENEMY -> TEAM");
+        require(menu.handle(Key::Right,settings)==MenuAction::Changed &&
+                settings.aimPlayers==0,
+            "Casual Team Select did not move TEAM -> ENEMY");
+    });
+    test("deathmatch_team_select_is_greyed_without_value", [] {
+        MenuModel menu(MenuCapabilities::production());
+        Settings settings;
+        menu.handle(Key::Insert,settings);
+        menu.setAimPlayersRuntimeLocked(true);
+        const auto layout=buildMenuLayout(menu,settings,false);
+        bool disabledLabel=false;
+        bool sawLockedValue=false;
+        for(const auto& command:layout) {
+            if(command.kind!=DrawCommand::Kind::Text) continue;
+            if(command.text=="Team Select" && command.color==kDisabledText)
+                disabledLabel=true;
+            if((command.text=="ENEMY" || command.text=="TEAM" || command.text=="ALL") &&
+               command.color==kDisabledText)
+                sawLockedValue=true;
+        }
+        require(disabledLabel,"Deathmatch Team Select was not greyed");
+        require(!sawLockedValue,"Deathmatch Team Select exposed a value");
+        require(!menu.canSelect(8,settings),
+            "Deathmatch Team Select remained selectable");
     });
     test("production_esp_visual_capabilities_enable_only_implemented_layers", [] {
         MenuModel menu(MenuCapabilities::espVisuals()); Settings settings;
@@ -476,7 +521,7 @@ int main() {
         };
         for(auto label:{"ESP","Box","Health","Armor","Player Name","Weapon","Players","ENEMY","Misc","Bunny Hop","Skittles","No Flash","No Smoke","Save","Load"})
             require(hasText(label),"implemented production option is missing");
-        for(auto label:{"Aimbot","Bone","Fire Key","Auto Fire","Triggerbot","No Spread","No Recoil","FOV","Aim Players","Smoothing",
+        for(auto label:{"Aimbot","Bone","Fire Key","Auto Fire","Triggerbot","No Spread","No Recoil","FOV","Team Select","Smoothing",
                         "X-Ray","Glow","Range","Tools","Radar","Anti-Aim","Resolver","Theme","1000"})
             require(!hasText(label),"unfinished option rendered in production menu");
         for(const auto& cmd:layout)
