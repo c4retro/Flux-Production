@@ -272,9 +272,7 @@ struct Runtime {
         captureGameInput.store(state.visible!=0,std::memory_order_release);
         // Do not call into ICvar from the Present/input callback. The worker
         // thread applies this request outside the render path.
-        noSpreadRequested.store(
-            state.settings.no_spread!=0,
-            std::memory_order_release);
+        noSpreadRequested.store(false,std::memory_order_release);
         if(state.shutdown_requested) {captureGameInput.store(false,std::memory_order_release);bunnyHop.reset();requestStop();return;}
         // Aim activation is a persisted production choice. The menu still
         // fail-closes AimAssist while visible, so selecting LMB cannot make
@@ -430,9 +428,7 @@ struct Runtime {
             while(WaitForSingleObject(stop.get(),16)==WAIT_TIMEOUT){
                 // Engine CVar mutations are kept off the Present/render callback.
                 // This worker is the only thread allowed to apply No Spread.
-                noSpread.tick(
-                    noSpreadRequested.load(std::memory_order_acquire),
-                    log);
+                noSpread.tick(false,log);
 
                 // Renderer setup must complete, but an invisible menu and disabled Box
                 // legitimately submit no overlay frames. Do not kill a healthy DLL.
