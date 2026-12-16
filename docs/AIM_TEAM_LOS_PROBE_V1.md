@@ -183,3 +183,60 @@ TEAM LOS / strict trace dependencies unavailable
 The screenshots establish the display correction only. They do not establish the cause of the dependency rejection, validate LOS behavior, or demonstrate a successful trace. No in-match or open-versus-obstructed test is recorded. Preserve the tested source commit as a diagnostic UI checkpoint, not a functional LOS milestone. The remaining initialization failure is unresolved.
 
 This entry is documentation only; it does not change runtime code or promote the diagnostic to production.
+
+
+## Trace ABI correction v3 — 2026-12-16
+
+Branch:
+
+`fix/aim-team-los-trace-abi-v3`
+
+The first F9 implementation had two ABI hazards that should be corrected before
+functional LOS testing:
+
+- the generated `Research.InitTraceEntitiesOnly` candidate was invoked as though it
+  returned a filter pointer; maintained Source 2 trace callers use a `void`
+  initializer that mutates the caller-owned filter;
+- the diagnostic trace-result scratch buffer was only `0xE0` bytes, while observed
+  current `CGameTrace` layouts extend beyond that range.
+
+v3 therefore:
+
+- treats the filter initializer as `void` and always passes the caller-owned filter
+  buffer into `TraceShape`;
+- uses the current observed ordinary visibility mask `0x1C3003` and initializer
+  parameters `4, 7` for this diagnostic only;
+- expands the filter scratch buffer to `0x100` and trace-result scratch buffer to
+  `0x200`;
+- passes start/end vectors by pointer, matching the observed x64 trace ABI shape;
+- validates both generated function addresses are executable before invocation;
+- preserves Windows SEH around the engine call;
+- reports `SOLID=0/1` in the F9 line;
+- reports the loaded profile entry count and exact missing LOS dependency when the
+  strict trace profile is absent.
+
+### Initialization diagnosis from the first owner screenshots
+
+The prior observed line:
+
+`TEAM LOS / strict trace dependencies unavailable`
+
+is reached only after the normal aim-runtime profile dependencies have already parsed.
+It therefore does **not** match the tracked 70-entry root profile's failure path. It is
+consistent with using the earlier 84-entry mode profile, which contains the aim/mode
+dependencies but not the three new LOS entries.
+
+The matching LOS probe requires a freshly generated **87-entry** profile from:
+
+- repository: `c4retro/Cs2Dumper`
+- branch: `feature/aim-team-los-profile-v1`
+- exact source: `7e2da17791da214e7abe645542a0a20a1fa5d1a2`
+
+Copy `output\flux\offsets.json` to the FLUX repository root **before** building.
+The FLUX project intentionally copies the root `offsets.json` into the build output
+after every build, so copying only into `bin\x64\Release` before a rebuild is not
+sufficient.
+
+This remains a diagnostic candidate. Successful CI/build validation does not promote
+the trace ABI or teammate LOS semantics; visible-versus-wall owner runtime proof is
+still required.
