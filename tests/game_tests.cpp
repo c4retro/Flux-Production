@@ -196,11 +196,26 @@ std::pair<int,int> runGameTests(){
         add("CModelState.bone_array","field_offset","opaque","0x80");
         add("CModelState.bone_joint_stride","layout_constant","uint32","0x20");
         add("CModelState.bone_joint_position_offset","layout_constant","uint32","0x0");
+        add("C_BasePlayerPawn.m_hController","field_offset","handle32","0x1338");
+        add("C_CSPlayerPawn.m_entitySpottedState","field_offset","opaque","0x22d8");
+        add("EntitySpottedState_t.m_bSpotted","field_offset","uint8","0x8");
+        add("EntitySpottedState_t.m_bSpottedByMask","field_offset","uint32[2]","0xc");
         auto profile=parse(j);AimRuntimeOffsets out;std::string error;
         require(extractAimRuntimeOffsets(profile,out,error),error.c_str());
         require(out.boneStride==0x20&&out.bonePositionOffset==0,"aim runtime layout constants changed");
         auto broken=profile;for(auto& e:broken.offsets)if(e.name=="CModelState.bone_joint_stride")e.value.reset();
         const auto before=out;require(!extractAimRuntimeOffsets(broken,out,error),"missing bone stride was accepted");
+        AimVisibilityOffsets visibility;
+        require(extractAimVisibilityOffsets(profile,visibility,error),error.c_str());
+        require(visibility.controllerHandle==0x1338 && visibility.spottedState==0x22d8 &&
+                visibility.spotted==0x8 && visibility.spottedByMask==0xc,
+                "visibility offsets parsed incorrectly");
+        const std::array<std::uint32_t,2> mask{0x80000002u,0x00000004u};
+        require(spottedMaskBit(mask,1),"low-word spotted bit missing");
+        require(spottedMaskBit(mask,31),"low-word high spotted bit missing");
+        require(spottedMaskBit(mask,34),"high-word spotted bit missing");
+        require(!spottedMaskBit(mask,33),"unset spotted bit reported set");
+        require(!spottedMaskBit(mask,64),"out-of-range spotted bit accepted");
         require(out.boneStride==before.boneStride,"failed extraction partially modified output");
     });
     test("aim_runtime_bone_reader_materializes_only_explicit_binding",[]{
