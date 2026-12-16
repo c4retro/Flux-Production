@@ -1835,17 +1835,22 @@ int main() {
         require(compensateAimRecoil(
                     {10.0f,20.0f},1.0f,-2.0f,compensated),
             "valid recoil sample rejected");
-        require(std::abs(compensated.pitch-7.75f)<0.001f &&
-                std::abs(compensated.yaw-24.5f)<0.001f,
-            "2.25x recoil compensation changed");
+        require(std::abs(compensated.pitch-7.65f)<0.001f &&
+                std::abs(compensated.yaw-24.0f)<0.001f,
+            "2.35x capped recoil compensation changed");
         require(compensateAimRecoil(
                     {0.0f,179.0f},0.0f,-2.0f,compensated) &&
-                std::abs(compensated.yaw+176.5f)<0.001f,
-            "recoil yaw wrap changed");
+                std::abs(compensated.yaw+177.0f)<0.001f,
+            "recoil yaw wrap/cap changed");
         require(compensateAimRecoil(
                     {10.0f,20.0f},-2.0f,0.0f,compensated) &&
-                compensated.pitch < 10.0f,
-            "negative punch sign dragged compensation below Head pitch");
+                std::abs(compensated.pitch-10.0f)<0.001f,
+            "negative punch pitch was mirrored into an upward correction");
+        require(compensateAimRecoil(
+                    {10.0f,20.0f},3.0f,3.0f,compensated) &&
+                std::abs(compensated.pitch-6.0f)<0.001f &&
+                std::abs(compensated.yaw-16.0f)<0.001f,
+            "4-degree recoil safety cap changed");
         require(compensated.pitch <= 10.0f,
             "recoil compensation violated Head pitch floor");
         const auto before=compensated;
