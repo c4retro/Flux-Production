@@ -77,6 +77,9 @@ Fields include:
 - weapon recoil index;
 - interpolated inaccuracy;
 - accuracy penalty;
+- camera view-punch pitch/yaw;
+- predictable AimPunch pitch/yaw;
+- unpredictable AimPunch pitch/yaw;
 - AimPunch predictable tick/interpolation amount.
 
 ### EDGE_MISS
