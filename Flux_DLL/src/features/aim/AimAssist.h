@@ -210,10 +210,10 @@ private:
                 requestedAimPlayers_.load(std::memory_order_acquire));
             sampleAndApply(fov,aimPlayers,log);
 
-            // Locked tracking is now a handful of guarded in-process reads and
-            // aim math. Keep it responsive enough to win against ordinary mouse
-            // movement without bringing the 64-slot scan back into the hot path.
-            std::this_thread::sleep_for(8ms);
+            // Locked tracking stays at the owner-tested fast cadence. A failed
+            // acquisition performs the expensive bounded 64-slot scan, so do not
+            // hammer that path at 125 Hz when no eligible target exists.
+            std::this_thread::sleep_for(locked_ ? 8ms : 24ms);
         }
     }
 
