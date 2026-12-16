@@ -35,8 +35,9 @@ namespace flux::features::aim {
 // - acquisition uses guarded in-process reads instead of cross-process
 //   VirtualQueryEx/ReadProcessMemory calls against our own process;
 // - locked tracking uses a minimal in-process validated read path;
-// - no smoothing, autofire, triggerbot, recoil/spread changes, visibility
-//   inference or anti-cheat behavior.
+// - owner-validated spotted-mask visibility is required for acquisition and
+//   retained lock; local-controller bit uses the observed (slot - 1) mapping;
+// - no smoothing, autofire, triggerbot, recoil/spread changes or anti-cheat behavior.
 class AimAssist {
 public:
     explicit AimAssist(const std::filesystem::path& offsetPath) noexcept {
@@ -45,6 +46,8 @@ public:
             if (!flux::game::loadOffsets(offsetPath,profile_,error))
                 return;
             if (!extractAimRuntimeOffsets(profile_,offsets_,error))
+                return;
+            if (!extractAimVisibilityOffsets(profile_,visibility_,error))
                 return;
             std::array<RuntimeModelBinding,2> observed{};
             if (!buildOwnerObservedAimBindings(profile_,observed,error))
@@ -94,7 +97,7 @@ public:
             } catch (...) {
                 workerStartFailed_=true;
                 requested_.store(false,std::memory_order_release);
-                log.write("Aim Lock v6 disabled: cannot start background acquisition worker");
+                log.write("Aim Lock v7 disabled: cannot start background acquisition worker");
             }
         }
     }
@@ -107,12 +110,14 @@ private:
         std::uint64_t targetPawn=0;
         std::uint64_t targetScene=0;
         std::uint64_t headAddress=0;
+        std::uint32_t localControllerSlot=0;
         std::uint8_t localTeam=0;
         std::uint8_t targetTeam=0;
 
         explicit operator bool() const noexcept {
             return stableId!=0 && localPawn!=0 && localScene!=0 &&
-                targetPawn!=0 && targetScene!=0 && headAddress!=0;
+                targetPawn!=0 && targetScene!=0 && headAddress!=0 &&
+                localControllerSlot>0 && localControllerSlot<=kAimRuntimePlayerCap;
         }
     };
 
@@ -221,6 +226,8 @@ private:
             if (target.stableId!=selected.stableId)
                 continue;
             if (!frame.localPawn || !frame.localScene ||
+                frame.localControllerSlot==0 ||
+                frame.localControllerSlot>kAimRuntimePlayerCap ||
                 !target.pawn || !target.scene || !target.headAddress)
                 return false;
 
@@ -231,6 +238,7 @@ private:
                 target.pawn,
                 target.scene,
                 target.headAddress,
+                frame.localControllerSlot,
                 frame.localTeam,
                 target.team
             };
@@ -257,16 +265,23 @@ private:
                 error))
             return false;
 
+        if (!applyAimRuntimeVisibility(
+                *memory_,
+                visibility_,
+                frame,
+                error))
+            return false;
+
         TargetSelection selected;
         const TargetSelectionPolicy policy{
             SemanticBone::Head,
             static_cast<float>(acquisitionFovDegrees),
             aimPlayersMode==kMinAimPlayers,
-            false // Visibility remains unknown in this checkpoint.
+            true // Owner-validated local-controller visibility is required.
         };
         if (!selectFromAimRuntimeFrame(frame,policy,selected)) {
             error=
-                "no eligible exact-model head inside "+
+                "no visible eligible exact-model head inside "+
                 std::to_string(acquisitionFovDegrees)+"-degree acquisition FOV";
             return false;
         }
@@ -326,6 +341,17 @@ private:
             (aimPlayersMode==kMinAimPlayers && targetTeam==localTeam) ||
             (targetTeam!=2 && targetTeam!=3)) {
             error="locked target team invalid";
+            return false;
+        }
+        bool visible=false;
+        if (!readAimLocalVisibility(
+                *memory_,
+                visibility_,
+                locked_.localControllerSlot,
+                locked_.targetPawn,
+                visible) ||
+            !visible) {
+            error="locked target is not visible to local controller";
             return false;
         }
         if (!fieldAddress(locked_.localScene,offsets_.absOrigin,sizeof(localOrigin),address) ||
@@ -436,7 +462,7 @@ private:
             lastFailure_.clear();
             if (acquiredNow && !loggedFirstApplication_) {
                 log.write(
-                    "Aim Lock v6 active: MMB acquired persistent Head target; "
+                    "Aim Lock v7 active: MMB acquired visible persistent Head target; "
                     "model="+model+" source_index=7 FOV="+
                     std::to_string(acquisitionFovDegrees)+" PLAYERS="+
                     (aimPlayersMode==kMinAimPlayers?"ENEMY":"ALL"));
@@ -458,7 +484,7 @@ private:
 
         if (!profileReady_) {
             log.write(
-                "Aim Lock v6 disabled: exact owner-observed profile/bindings unavailable");
+                "Aim Lock v7 disabled: exact owner-observed profile/bindings unavailable");
             return false;
         }
 
@@ -469,7 +495,7 @@ private:
                     profile_.expectedVersion,
                     installed.version,
                     reason)!=flux::game::Compatibility::Exact) {
-                log.write("Aim Lock v6 disabled: generated profile mismatch: "+reason);
+                log.write("Aim Lock v7 disabled: generated profile mismatch: "+reason);
                 return false;
             }
 
@@ -482,7 +508,7 @@ private:
                 sizeof(std::array<float,3>)>
                     client->imageSize-offsets_.viewAngles) {
                 log.write(
-                    "Aim Lock v6 disabled: client.dll/view-angle bounds unavailable");
+                    "Aim Lock v7 disabled: client.dll/view-angle bounds unavailable");
                 return false;
             }
 
@@ -496,20 +522,20 @@ private:
                     viewAnglesAddress_,
                     sizeof(std::array<float,3>))) {
                 log.write(
-                    "Aim Lock v6 disabled: view-angle address is not writable");
+                    "Aim Lock v7 disabled: view-angle address is not writable");
                 return false;
             }
             permitted_=true;
             log.write(
-                "Aim Lock v6 ready: exact build/model gate passed; "
-                "FOV remains 1..25 acquisition-only; locked target uses "
-                "minimal direct in-process tracking reads");
+                "Aim Lock v7 ready: exact build/model/visibility gate passed; "
+                "FOV remains 1..25 acquisition-only; locked target drops when "
+                "owner-validated local visibility bit clears");
             return true;
         } catch (const std::exception& e) {
             log.write(
-                std::string("Aim Lock v6 disabled: initialization failed: ")+e.what());
+                std::string("Aim Lock v7 disabled: initialization failed: ")+e.what());
         } catch (...) {
-            log.write("Aim Lock v6 disabled: initialization failed");
+            log.write("Aim Lock v7 disabled: initialization failed");
         }
         return false;
     }
@@ -576,13 +602,14 @@ private:
             return;
         lastFailure_=std::move(failure);
         if (diagnosticsLogged_<16) {
-            log.write("Aim Lock v6 waiting: "+lastFailure_);
+            log.write("Aim Lock v7 waiting: "+lastFailure_);
             ++diagnosticsLogged_;
         }
     }
 
     flux::game::OffsetProfile profile_;
     AimRuntimeOffsets offsets_{};
+    AimVisibilityOffsets visibility_{};
     std::array<RuntimeModelBinding,2> bindings_{};
     flux::game::GameVersion observedVersion_;
     std::unique_ptr<flux::game::ReadOnlyMemory> memory_;
