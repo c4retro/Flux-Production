@@ -71,6 +71,15 @@ struct Session {
     flux::Settings layoutSettings;
     std::size_t layoutSelection = 0;
     bool layoutValid = false, layoutVisible = false, layoutSaved = false;
+    flux::features::aim::AimGameModePolicy refreshAimModePolicy() noexcept {
+        const auto policy=aimGameModeProbe.policy();
+        const bool locked=flux::features::aim::aimPlayersForcedEnemy(policy);
+        if(menu.aimPlayersRuntimeLocked()!=locked) {
+            menu.setAimPlayersRuntimeLocked(locked);
+            layoutValid=false;
+        }
+        return policy;
+    }
     Session(const std::filesystem::path& path, const std::filesystem::path& logs)
         : store(path),
           esp(path.parent_path() / L"offsets.json"),
@@ -189,6 +198,7 @@ FluxResult FLUX_CALL keyDown(FluxHandle handle, FluxKey key) noexcept {
         return error(FluxResult::InvalidArgument, "invalid menu key");
     }
     return withSession(handle, [&](Session& s) {
+        s.refreshAimModePolicy();
         const auto k = static_cast<flux::Key>(key);
         std::string why;
         if (s.dialog != Session::Dialog::None) {
@@ -314,6 +324,7 @@ FluxResult FLUX_CALL render(FluxHandle handle, std::uint32_t width, std::uint32_
                 "render dimensions must be nonzero");
         }
         try {
+            s.refreshAimModePolicy();
             s.skittles.tick(s.settings.skittles, s.log);
             s.visualSuppressions.tick(
                 s.settings.noFlash,
@@ -474,6 +485,7 @@ FluxResult FLUX_CALL getState(FluxHandle handle, FluxStateV1* output) noexcept {
         return error(FluxResult::InvalidArgument, "invalid state structure");
     }
     return withSession(handle, [&](Session& s) {
+        const auto modePolicy=s.refreshAimModePolicy();
         FluxStateV1 state{};
         state.struct_size = sizeof(state);
         state.visible = s.menu.visible() ? 1U : 0U;
@@ -489,7 +501,8 @@ FluxResult FLUX_CALL getState(FluxHandle handle, FluxStateV1* output) noexcept {
         state.skittles = a.skittles ? 1U : 0U;
         state.no_flash = a.noFlash ? 1U : 0U;
         state.no_smoke = a.noSmoke ? 1U : 0U;
-        state.aim_players = flux::normalizeAimPlayers(a.aimPlayers);
+        state.aim_players =
+            flux::features::aim::effectiveAimPlayers(modePolicy,a.aimPlayers);
         std::snprintf(state.status, sizeof(state.status), "%s", s.status.c_str());
         *output = state;
         return FluxResult::Ok;
