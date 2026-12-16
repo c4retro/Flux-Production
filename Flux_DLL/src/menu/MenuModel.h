@@ -57,7 +57,9 @@ struct MenuCapabilities {
         auto c=espVisuals();
         c.aimEnable=true;
         c.aimKey=true;
-        c.aimNoSpread=true;
+        // No Spread v1 froze the owner runtime. Keep the persisted row visible
+        // but non-interactive in production until the engine CVar path is proven.
+        c.aimNoSpread=false;
         c.aimNoRecoil=true;
         c.aimFov=true;
         c.aimPlayers=true;
