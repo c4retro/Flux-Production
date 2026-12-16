@@ -67,7 +67,8 @@ int main() {
     test("default_schema_and_round_trip", [] {
         const Settings defaults;
         require(defaults.smoothing == 5 && defaults.fov == 5 && defaults.aimPlayers == 0 &&
-                defaults.aimKey == 0 && !defaults.aimbot && !defaults.esp, "wrong defaults");
+                defaults.aimKey == 0 && defaults.aimEnabled &&
+                !defaults.aimbot && !defaults.esp, "wrong defaults");
         Settings restored; restored.fov = 12;
         std::string error;
         require(deserialize(serialize(defaults), restored, error) && restored == defaults, "default round trip");
@@ -159,9 +160,12 @@ int main() {
         }};
         require(rows.size() == names.size(), "unexpected menu size");
         for (std::size_t i = 0; i < names.size(); ++i) require(rows[i].label == names[i], "menu order or label changed");
-        for (auto index : {0U, 11U, 22U, 27U}) require(rows[index].kind == RowKind::Heading && !rows[index].selectable(), "heading selectable");
+        require(rows[0].kind == RowKind::Boolean && rows[0].selectable(),
+            "Aimbot master row is not selectable");
+        for (auto index : {11U, 22U, 27U}) require(rows[index].kind == RowKind::Heading && !rows[index].selectable(), "heading selectable");
         for (auto index : {10U, 21U, 26U}) require(rows[index].kind == RowKind::Separator && !rows[index].selectable(), "blank row missing");
         const Settings defaults;
+        require(formatValue(rows[0], defaults) == "1", "default Aimbot master switch is not ON");
         require(formatValue(rows[2], defaults) == "LMB", "default Aim Key wrong");
         require(formatValue(rows[1], defaults) == "Head", "default Bone wrong");
         require(formatValue(rows[9], defaults) == "05" && formatValue(rows[7], defaults) == "05", "numeric formatting changed");
@@ -183,7 +187,7 @@ int main() {
         require(formatValue(rows[8], selected) == "TEAM", "Aim Players TEAM label wrong");
         for(const auto& row:rows) require(row.label!="Theme","Theme row reappeared");
     });
-    test("production_aim_controls_expose_key_fov_and_players", [] {
+    test("production_aim_controls_expose_master_key_fov_and_players", [] {
         MenuModel menu(MenuCapabilities::production()); Settings settings;
         auto indexOf=[](std::string_view label)->std::size_t {
             const auto& rows=menuRows();
@@ -191,6 +195,8 @@ int main() {
                 if(rows[i].label==label)return i;
             throw std::runtime_error("missing expected menu row");
         };
+        require(menu.canSelect(indexOf("Aimbot"),settings),
+            "production Aimbot master switch is not selectable");
         require(menu.canSelect(indexOf("Aim Key"),settings),
             "production Aim Key control is not selectable");
         require(menu.canSelect(indexOf("FOV"),settings),
@@ -213,6 +219,14 @@ int main() {
                 "unfinished Aimbot control became selectable");
 
         menu.handle(Key::Insert,settings);
+        select(menu,settings,indexOf("Aimbot"));
+        require(settings.aimEnabled && formatValue(menuRows()[indexOf("Aimbot")],settings)=="1",
+            "Aimbot master switch did not default ON");
+        require(menu.handle(Key::Right,settings)==MenuAction::Changed && !settings.aimEnabled &&
+                formatValue(menuRows()[indexOf("Aimbot")],settings)=="0",
+            "Aimbot master switch did not turn OFF");
+        require(menu.handle(Key::Right,settings)==MenuAction::Changed && settings.aimEnabled,
+            "Aimbot master switch did not turn back ON");
         const auto layout=buildMenuLayout(menu,settings,false);
         bool sawAimbot=false,sawAimKey=false,sawFov=false,sawAimPlayers=false;
         for(const auto& command:layout){
@@ -226,7 +240,7 @@ int main() {
                     "unfinished Aimbot control rendered in production");
         }
         require(sawAimbot&&sawAimKey&&sawFov&&sawAimPlayers,
-            "production Aimbot heading/Aim Key/FOV/Aim Players control missing");
+            "production Aimbot master/Aim Key/FOV/Aim Players control missing");
     });
     test("owner_proven_game_mode_policy_is_three_state", [] {
         using namespace flux::features::aim;
@@ -478,16 +492,16 @@ int main() {
         require(normal.selected() == 12 && normal.canSelect(normal.selected(), settings),
                 "greyed Aimbot should start at ESP > Box");
         MenuModel uiTest(MenuCapabilities::uiTest());
-        require(uiTest.selected() == 1 && uiTest.canSelect(uiTest.selected(), settings),
-                "ungreyed Aimbot should start at Bone (first Aimbot option)");
+        require(uiTest.selected() == 0 && uiTest.canSelect(uiTest.selected(), settings),
+                "ungreyed Aimbot should start at the live master switch");
         uiTest.handle(Key::Insert, settings);
-        require(uiTest.selected() == 1, "opening menu changed first selection");
-        require(uiTest.handle(Key::Down, settings) == MenuAction::Changed && uiTest.selected() == 2,
-                "Aimbot navigation did not begin at Bone");
+        require(uiTest.selected() == 0, "opening menu changed first selection");
+        require(uiTest.handle(Key::Down, settings) == MenuAction::Changed && uiTest.selected() == 1,
+                "Aimbot navigation did not move master switch -> Bone");
         MenuCapabilities onlyAimbot{};
         onlyAimbot.aimbot = true;
         MenuModel partial(onlyAimbot);
-        require(partial.selected() == 1, "first enabled row not selected for partial capabilities");
+        require(partial.selected() == 0, "first enabled Aimbot row not selected for partial capabilities");
     });
     test("disabled_rows_are_unselectable_and_inert", [] {
         MenuModel menu; Settings s;
@@ -1371,8 +1385,9 @@ int main() {
     test("new_menu_settings_preserve_old_schema_and_reject_conflicts", [] {
         Settings s; std::string error;
         require(deserialize("{\"schema_version\":1,\"box\":true,\"accent_color\":4}", s, error), "old profile rejected");
-        require(s.box && s.accentColor==4 && s.fireKey==0 && s.aimKey==0 && s.boneTarget==0 &&
-                s.aimPlayers==0, "old profile defaults incorrect");
+        require(s.box && s.accentColor==4 && s.fireKey==0 && s.aimKey==0 &&
+                s.aimEnabled && s.boneTarget==0 && s.aimPlayers==0,
+                "old profile defaults incorrect");
         Settings added = s;
         added.fireKey = 3; added.aimKey = 2; added.boneTarget = 2; added.aimPlayers = 1;
         added.glow = true; added.radar = true;
@@ -1793,6 +1808,34 @@ int main() {
         const CandidateScore lowerId{2.0f,50.0f,3};
         require(betterCandidate(lowerId, near),
             "stable id did not break complete tie deterministically");
+
+        require(betterCandidate(
+                    worseAngle,bestAngle,CandidateRanking::DistanceFirst),
+            "distance-first ranking did not prefer the closest candidate");
+        require(!betterCandidate(
+                    bestAngle,worseAngle,CandidateRanking::DistanceFirst),
+            "distance-first ranking was overridden by angular centering");
+    });
+    test("aim_spatial_prefilter_rejects_behind_and_far_candidates", [] {
+        using namespace flux::features::aim;
+        const Vec3 eye{0.0f,0.0f,0.0f};
+        const Angles forward{0.0f,0.0f};
+        require(coarseAimCandidateEligible(
+                    eye,forward,{1000.0f,100.0f,0.0f},
+                    kAimMaxAcquisitionDistance,kAimCoarseYawDegrees),
+            "front/near candidate was pruned");
+        require(!coarseAimCandidateEligible(
+                    eye,forward,{-1000.0f,0.0f,0.0f},
+                    kAimMaxAcquisitionDistance,kAimCoarseYawDegrees),
+            "behind candidate survived coarse yaw pruning");
+        require(!coarseAimCandidateEligible(
+                    eye,forward,{5000.0f,0.0f,0.0f},
+                    kAimMaxAcquisitionDistance,kAimCoarseYawDegrees),
+            "distant candidate survived max-distance pruning");
+        require(!coarseAimCandidateEligible(
+                    eye,forward,{1000.0f,1500.0f,0.0f},
+                    kAimMaxAcquisitionDistance,kAimCoarseYawDegrees),
+            "far off-axis candidate survived coarse yaw pruning");
     });
     test("aim_target_selection_filters_and_ranks_candidates", [] {
         using namespace flux::features;
