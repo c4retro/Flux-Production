@@ -22,6 +22,7 @@ struct TargetSelectionPolicy {
     float acquisitionFovDegrees = 30.0f;
     bool enemyOnly = true;
     bool visibilityCheck = true;
+    bool teamOnly = false;
 };
 
 struct TargetSelection {
@@ -35,7 +36,8 @@ struct TargetSelection {
 inline bool validTargetPolicy(const TargetSelectionPolicy& policy) noexcept {
     return flux::features::validSemanticBone(policy.bone) &&
         std::isfinite(policy.acquisitionFovDegrees) &&
-        policy.acquisitionFovDegrees >= 0.0f;
+        policy.acquisitionFovDegrees >= 0.0f &&
+        !(policy.enemyOnly && policy.teamOnly);
 }
 
 inline bool eligibleTarget(const TargetCandidate& candidate,
@@ -43,6 +45,7 @@ inline bool eligibleTarget(const TargetCandidate& candidate,
     return candidate.skeleton &&
         candidate.alive &&
         (!policy.enemyOnly || candidate.enemy) &&
+        (!policy.teamOnly || !candidate.enemy) &&
         (!policy.visibilityCheck || candidate.visible);
 }
 
