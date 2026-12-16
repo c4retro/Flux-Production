@@ -2,6 +2,7 @@
 #include "Flux_DLL/src/features/aim/AimObservedBindings.h"
 #include "Flux_DLL/src/features/aim/AimRecoil.h"
 #include "Flux_DLL/src/features/aim/AimRuntimeAcquisition.h"
+#include "Flux_DLL/src/features/aim/AimShotTimeline.h"
 #include "Shared/Windows/Support.h"
 #include "Shared/Types/Settings.h"
 #include "src/game/WindowsGameContext.h"
@@ -61,6 +62,9 @@ public:
             std::string recoilError;
             recoilReady_=extractAimRecoilOffsets(
                 profile_,recoilOffsets_,recoilError);
+            std::string timelineError;
+            timelineProfileReady_=extractAimShotTimelineOffsets(
+                profile_,timelineOffsets_,timelineError);
             std::array<RuntimeModelBinding,2> observed{};
             if (!buildOwnerObservedAimBindings(profile_,observed,error))
                 return;
@@ -87,6 +91,19 @@ public:
         wake_.notify_all();
     }
 
+    void setShotTimelineEnabled(bool enabled) noexcept {
+        const bool previous=shotTimelineEnabled_.exchange(
+            enabled,std::memory_order_acq_rel);
+        if (previous!=enabled) {
+            shotTimelineGeneration_.fetch_add(1,std::memory_order_acq_rel);
+            wake_.notify_one();
+        }
+    }
+
+    bool shotTimelineEnabled() const noexcept {
+        return shotTimelineEnabled_.load(std::memory_order_acquire);
+    }
+
     void tick(bool enabled,bool focused,bool menuVisible,bool activationHeld,
               bool noRecoil,int acquisitionFovDegrees,int aimPlayersMode,
               flux::win::Logger& log) noexcept {
@@ -102,6 +119,17 @@ public:
         const bool active=warm&&activationHeld;
         const bool wasActive=requested_.exchange(active,std::memory_order_acq_rel);
         warmRequested_.store(warm,std::memory_order_release);
+
+        if (active && !wasActive &&
+            shotTimelineEnabled_.load(std::memory_order_acquire)) {
+            const auto edgeUs=timelineNowUs();
+            shotTimelineEdgeUs_.store(edgeUs,std::memory_order_release);
+            const auto headUs=lastHeadSampleUs_.load(std::memory_order_acquire);
+            shotTimelineWarmHeadAgeUs_.store(
+                headUs && edgeUs>=headUs ? edgeUs-headUs : 0,
+                std::memory_order_release);
+            shotTimelineEdgeSequence_.fetch_add(1,std::memory_order_acq_rel);
+        }
 
         if (!warm || workerStartFailed_) {
             if (!warm)
@@ -132,6 +160,12 @@ public:
     }
 
 private:
+    static std::uint64_t timelineNowUs() noexcept {
+        return static_cast<std::uint64_t>(
+            std::chrono::duration_cast<std::chrono::microseconds>(
+                std::chrono::steady_clock::now().time_since_epoch()).count());
+    }
+
     static constexpr std::uint64_t kActiveVisibilityWriteGraceMs=120;
     static constexpr std::uint64_t kActiveVisibilityRetainMs=400;
 
