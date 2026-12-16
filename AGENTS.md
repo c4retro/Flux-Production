@@ -6,8 +6,11 @@ Before making any non-trivial change, read in this order:
 
 1. `docs/PROJECT_STATE.json`
 2. `docs/OPERATING_PROTOCOL.md`
-3. `docs/HANDOFF_2026-12-13_ROCK_SOLID.md`
-4. `docs/PROJECT_NOTEBOOK.md`
+3. `docs/HANDOFF_2026-12-16_FULL_PROJECT_STATE.md`
+4. `docs/RECOIL_SAFE_CAP_LOCK_V4.md`
+5. `docs/HANDOFF_2026-12-16_AIM_MODE_TEAM_SELECT.md`
+6. `docs/HANDOFF_2026-12-13_ROCK_SOLID.md`
+7. `docs/PROJECT_NOTEBOOK.md`
 
 The project-state file is machine-readable. The operating protocol preserves the evidence ladder, failure-isolation order, and candidate-promotion discipline.
 
@@ -29,7 +32,11 @@ Exact owner-tested runtime source commit:
 
 `8e2262bd745d9e2c66c221a5d5aad57d20cad8d8`
 
-Authoritative handoff:
+Current canonical research handoff:
+
+`docs/HANDOFF_2026-12-16_FULL_PROJECT_STATE.md`
+
+Frozen production handoff:
 
 `docs/HANDOFF_2026-12-13_ROCK_SOLID.md`
 
@@ -93,3 +100,20 @@ Do not add anti-cheat bypass, evasion, concealment, anti-detection, or public-ma
 ## Non-blocking recovery rule
 
 Recovery/provenance verification is **advisory only**. It may warn about drift, but it must never block the owner's normal local build, source packaging, or runtime. Optional strict diagnostics may exist for manual use only and must not be wired into the normal workflow without explicit owner approval.
+
+
+## Current aim-quality warning
+
+The current research candidate is:
+
+`fix/recoil-safe-cap-lock-v4@909f66c49e0f8b4a6282dd1a7105529901b5b6e3`
+
+It is CI/build validated but **owner-runtime rejected**. Latest owner observations include
+intermittent first-shot failure, chest bias, and inconsistent firing/locking behavior.
+
+Do not promote this candidate, freeze it, or continue blind timing/recoil tuning. The next
+aim phase must instrument first-shot timing, target/sample freshness, fire/shot state,
+recoil-source timing, final applied angle, spread/inaccuracy, and lock transitions.
+
+No Spread remains fail-closed after the v1 runtime path froze the game. Casual teammate
+TEAM targeting remains parked.
