@@ -8,6 +8,7 @@
 #include "Flux_DLL/src/features/misc/BunnyHop.h"
 #include "Flux_DLL/src/features/aim/AimBoneSemanticProbe.h"
 #include "Flux_DLL/src/features/aim/AimAssist.h"
+#include "Flux_DLL/src/features/aim/NoSpreadCvar.h"
 #include "Flux_DLL/src/features/aim/AimVisibilityProbe.h"
 #include "Flux_DLL/src/features/aim/AimGameModeProbe.h"
 #include "src/game/WindowsGameContext.h"
@@ -91,11 +92,18 @@ struct Runtime {
     ComPtr<ID3D11Device1> device1;ComPtr<ID3D11DeviceContext1> context1;
     ComPtr<ID3DDeviceContextState> cleanState;ComPtr<ID3D11RenderTargetView> target;
     std::uint32_t targetWidth=0,targetHeight=0;
-    flux::KeyGate keys;flux::BunnyHop bunnyHop;flux::features::aim::AimAssist aimAssist;bool hadFocus=false;bool aimProbeHotkeyHeld=false;bool visibilityProbeHotkeyHeld=false;bool modeProbeHotkeyHeld=false;bool hooksInitialized=false;FluxDxgiMethods methods{};
+    flux::KeyGate keys;flux::BunnyHop bunnyHop;
+    flux::features::aim::AimAssist aimAssist;
+    flux::features::aim::NoSpreadCvar noSpread;
+    bool hadFocus=false;bool aimProbeHotkeyHeld=false;bool visibilityProbeHotkeyHeld=false;bool modeProbeHotkeyHeld=false;bool hooksInitialized=false;FluxDxgiMethods methods{};
     std::atomic<bool> captureGameInput{false};HWND inputWindow=nullptr;WNDPROC originalWindowProc=nullptr;bool inputCaptureInstalled=false;
     unsigned deviceLosses=0;
     static flux::win::UniqueHandle event(const wchar_t* name){if(!*name)return {};flux::win::UniqueHandle e(OpenEventW(EVENT_MODIFY_STATE,FALSE,name));if(!e)throw std::runtime_error(flux::win::win32Error("open integration event",GetLastError()));return e;}
-    explicit Runtime(const FluxBootstrapV2& r):request(r),bunnyHop(std::filesystem::path(r.settings_path).parent_path()/L"offsets.json"),aimAssist(std::filesystem::path(r.settings_path).parent_path()/L"offsets.json"){
+    explicit Runtime(const FluxBootstrapV2& r):
+        request(r),
+        bunnyHop(std::filesystem::path(r.settings_path).parent_path()/L"offsets.json"),
+        aimAssist(std::filesystem::path(r.settings_path).parent_path()/L"offsets.json"),
+        noSpread(std::filesystem::path(r.settings_path).parent_path()/L"offsets.json"){
         log.open(flux::win::appDirectory()/L"logs","integration");stop.reset(CreateEventW(nullptr,TRUE,FALSE,nullptr));if(!stop)throw std::runtime_error("create stop event failed");
         rendererEvent=event(r.renderer_event);frameEvent=event(r.frame_event);stoppedEvent=event(r.stopped_event);failedEvent=event(r.failed_event);
         api.struct_size=sizeof(api);if(FluxGetApi(FLUX_API_VERSION,&api)!=FluxResult::Ok)throw std::runtime_error("integration API v1 unavailable");
@@ -260,6 +268,7 @@ struct Runtime {
         }
         FluxStateV1 state{};state.struct_size=sizeof(state);check(api.get_state(session,&state),"shutdown state");
         captureGameInput.store(state.visible!=0,std::memory_order_release);
+        noSpread.tick(state.settings.no_spread!=0,log);
         if(state.shutdown_requested) {captureGameInput.store(false,std::memory_order_release);bunnyHop.reset();requestStop();return;}
         // Aim activation is a persisted production choice. The menu still
         // fail-closes AimAssist while visible, so selecting LMB cannot make
@@ -275,6 +284,7 @@ struct Runtime {
             focused,
             state.visible!=0,
             aimKeyDown,
+            state.settings.no_recoil!=0,
             state.settings.fov,
             state.aim_players,
             log);
@@ -429,6 +439,7 @@ struct Runtime {
             // retaining trampolines also protects that late return path.
         }
         restoreInputCapture();
+        noSpread.reset(&log);
         {std::lock_guard lock(renderMutex);releaseTarget();if(session){FluxReleaseQuiescentSession(session);session=nullptr;}context1.Reset();device1.Reset();context.Reset();device.Reset();}
         log.write("integration stopped: hooks disabled and menu/GPU resources released; DLL/trampolines remain pinned until process exit");
         if(stoppedEvent)SetEvent(stoppedEvent.get());
