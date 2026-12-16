@@ -314,8 +314,10 @@ private:
                 frame.localTeam,
                 target.team
             };
-            if (locked_)
+            if (locked_) {
                 lastLockVisibleMs_=GetTickCount64();
+                lockAcquiredUs_=timelineNowUs();
+            }
             return static_cast<bool>(locked_);
         }
         return false;
@@ -325,6 +327,7 @@ private:
         int acquisitionFovDegrees,
         int aimPlayersMode,
         Angles& desired,
+        Angles& current,
         std::string& model,
         std::string& error) noexcept {
 
@@ -375,6 +378,8 @@ private:
         }
 
         desired=selected.desired;
+        current=frame.view;
+        lastHeadSampleUs_.store(timelineNowUs(),std::memory_order_release);
         model="unknown";
         for (std::size_t i=0;i<frame.targetCount;++i)
             if (frame.targets[i].stableId==selected.stableId) {
@@ -386,7 +391,7 @@ private:
     }
 
     bool trackLocked(
-        int aimPlayersMode,Angles& desired,bool& writeNeeded,
+        int aimPlayersMode,Angles& desired,Angles& currentOut,bool& writeNeeded,
         bool& visibilityWriteAllowed,bool& visibilityConfirmed,
         float& angularErrorDegrees,std::string& error) noexcept {
         visibilityWriteAllowed=true;
@@ -491,6 +496,7 @@ private:
             error="locked target head invalid";
             return false;
         }
+        lastHeadSampleUs_.store(timelineNowUs(),std::memory_order_release);
         if (!fastRead(viewAnglesAddress_,rawAngles) ||
             !std::all_of(
                 rawAngles.begin(),rawAngles.end(),
@@ -518,6 +524,7 @@ private:
             rawAngles[0],
             normalizeYaw(rawAngles[1])
         };
+        currentOut=current;
         if (!eye.finite() || !current.finite() ||
             !computeAimAngles(
                 eye,
@@ -696,6 +703,7 @@ private:
         flux::win::Logger& log) noexcept {
         try {
             Angles desired;
+            Angles current;
             std::string model;
             std::string error;
             bool acquiredNow=false;
@@ -708,7 +716,7 @@ private:
 
             if (locked_) {
                 if (!trackLocked(
-                        aimPlayersMode,desired,writeNeeded,
+                        aimPlayersMode,desired,current,writeNeeded,
                         visibilityWriteAllowed,visibilityConfirmed,
                         angularErrorDegrees,error)) {
                     locked_={};
@@ -747,6 +755,7 @@ private:
                         acquisitionFovDegrees,
                         aimPlayersMode,
                         desired,
+                        current,
                         model,
                         error)) {
                     if (active)
