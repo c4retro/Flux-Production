@@ -261,13 +261,19 @@ struct Runtime {
         FluxStateV1 state{};state.struct_size=sizeof(state);check(api.get_state(session,&state),"shutdown state");
         captureGameInput.store(state.visible!=0,std::memory_order_release);
         if(state.shutdown_requested) {captureGameInput.store(false,std::memory_order_release);bunnyHop.reset();requestStop();return;}
-        // Aim Head v1 is intentionally independent of the menu model/UI lock.
-        // Hold middle mouse while the menu is hidden. Exact build + exact model
-        // + owner-observed Head binding are all required before any write occurs.
+        // Aim activation is a persisted production choice. The menu still
+        // fail-closes AimAssist while visible, so selecting LMB cannot make
+        // menu interaction move the view. Plain CTRL is valid; the existing
+        // Ctrl+Shift+F12 shutdown chord returns above before this tick.
+        const bool aimKeyDown =
+            state.aim_key==0 ? down(VK_LBUTTON) :
+            state.aim_key==1 ? down(VK_MBUTTON) :
+            state.aim_key==2 ? down(VK_CONTROL) :
+            false;
         aimAssist.tick(
             focused,
             state.visible!=0,
-            down(VK_MBUTTON),
+            aimKeyDown,
             state.settings.fov,
             state.aim_players,
             log);
