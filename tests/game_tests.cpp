@@ -218,6 +218,39 @@ std::pair<int,int> runGameTests(){
         require(!spottedMaskBit(mask,64),"out-of-range spotted bit accepted");
         require(out.boneStride==before.boneStride,"failed extraction partially modified output");
     });
+    test("aim_visibility_uses_owner_observed_slot_minus_one_bit",[]{
+        using namespace flux::features::aim;
+        Buffer memory;
+        AimVisibilityOffsets offsets;
+        offsets.controllerHandle=0x20;
+        offsets.spottedState=0x100;
+        offsets.spotted=0x8;
+        offsets.spottedByMask=0xc;
+
+        const std::uint64_t pawn=memory.base+0x400;
+        std::array<std::uint32_t,2> mask{1u,0u};
+        memory.put(0x400+0x100+0xc,mask);
+
+        bool visible=false;
+        require(readAimLocalVisibility(memory,offsets,1,pawn,visible) && visible,
+            "owner-observed slot-1 visibility bit was not accepted");
+
+        mask={2u,0u};
+        memory.put(0x400+0x100+0xc,mask);
+        require(readAimLocalVisibility(memory,offsets,1,pawn,visible) && !visible,
+            "wrong slot bit was accepted instead of slot-1");
+
+        mask={0u,1u};
+        memory.put(0x400+0x100+0xc,mask);
+        require(readAimLocalVisibility(memory,offsets,33,pawn,visible) && visible,
+            "slot-1 mapping failed across the 32-bit mask boundary");
+
+        require(!readAimLocalVisibility(memory,offsets,0,pawn,visible),
+            "zero controller slot was accepted");
+        require(!readAimLocalVisibility(memory,offsets,65,pawn,visible),
+            "out-of-range controller slot was accepted");
+    });
+
     test("aim_runtime_bone_reader_materializes_only_explicit_binding",[]{
         using namespace flux::features;using namespace flux::features::aim;Buffer memory;
         const std::uint64_t boneArray=memory.base+0x400;SemanticVec3 head{100.0f,200.0f,72.0f},chest{100.0f,200.0f,48.0f};
