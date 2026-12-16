@@ -14,6 +14,7 @@
 #include "Flux_DLL/src/features/esp/SemanticProof.h"
 #include "Flux_DLL/src/features/aim/AimSemanticProofBinding.h"
 #include "Flux_DLL/src/features/aim/AimRecoil.h"
+#include "Flux_DLL/src/features/aim/AimShotTimeline.h"
 #include "Flux_DLL/src/features/aim/AimMath.h"
 #include "Flux_DLL/src/features/aim/AimRuntimeAcquisition.h"
 #include "Flux_DLL/src/features/aim/AimTargeting.h"
@@ -1782,6 +1783,73 @@ int main() {
         require(!smoothAimStep({}, {}, 0.5f, next),
             "invalid smoothing accepted");
     });
+    test("aim_shot_timeline_requires_promoted_diagnostic_fields", [] {
+        using namespace flux::features::aim;
+        flux::game::OffsetProfile profile;
+        const auto add=[&](const char* name,std::uint64_t value) {
+            flux::game::OffsetDefinition entry;
+            entry.name=name;
+            entry.kind=flux::game::OffsetKind::FieldOffset;
+            entry.value=value;
+            profile.offsets.push_back(std::move(entry));
+        };
+        add("C_BasePlayerPawn.m_pWeaponServices",0x10);
+        add("CPlayer_WeaponServices.m_hActiveWeapon",0x20);
+        add("C_BasePlayerWeapon.m_iClip1",0x30);
+        add("C_CSWeaponBase.m_flRecoilIndex",0x40);
+        add("C_CSPlayerPawn.m_iShotsFired",0x50);
+        add("C_CSPlayerPawn.m_flInterpolatedInaccuracy",0x60);
+        add("C_CSWeaponBase.m_fAccuracyPenalty",0x70);
+        add("C_CSPlayerPawn.m_pAimPunchServices",0x80);
+        add("CCSPlayer_AimPunchServices.m_predictableBaseTick",0x90);
+        add("CCSPlayer_AimPunchServices.m_predictableBaseTickInterpAmount",0xA0);
+
+        AimShotTimelineOffsets offsets;
+        std::string error;
+        require(extractAimShotTimelineOffsets(profile,offsets,error) &&
+                offsets.complete(),
+            "complete shot-timeline profile was rejected");
+
+        profile.offsets.pop_back();
+        require(!extractAimShotTimelineOffsets(profile,offsets,error),
+            "incomplete shot-timeline profile was accepted");
+    });
+
+    test("aim_shot_timeline_separates_shot_evidence_from_accuracy_drift", [] {
+        using namespace flux::features::aim;
+        AimShotState before;
+        before.valid=true;
+        before.weapon=0x1000;
+        before.shotsFired=0;
+        before.clip=30;
+        before.recoilIndex=0.0f;
+        before.interpolatedInaccuracy=0.10f;
+        before.accuracyPenalty=0.00f;
+        before.predictableBaseTick=100;
+        before.predictableBaseTickInterpAmount=0.0f;
+
+        auto after=before;
+        after.shotsFired=1;
+        after.clip=29;
+        after.recoilIndex=1.0f;
+        after.interpolatedInaccuracy=0.25f;
+        after.accuracyPenalty=0.12f;
+        const auto shot=compareAimShotState(before,after);
+        require(shot.shotEvidence() &&
+                shot.shotCounterChanged &&
+                shot.clipChanged &&
+                shot.recoilIndexChanged &&
+                shot.inaccuracyChanged &&
+                shot.accuracyPenaltyChanged,
+            "shot transition evidence changed");
+
+        auto drift=before;
+        drift.interpolatedInaccuracy=0.11f;
+        const auto noShot=compareAimShotState(before,drift);
+        require(!noShot.shotEvidence() && noShot.inaccuracyChanged,
+            "accuracy-only drift was misclassified as a shot");
+    });
+
     test("aim_recoil_sample_prefers_aimpunch_and_ignores_camera_for_steering", [] {
         using namespace flux::features::aim;
         float pitch=99.0f,yaw=99.0f;
