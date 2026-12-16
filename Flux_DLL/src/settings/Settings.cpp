@@ -181,10 +181,11 @@ bool validate(const Settings& s, std::string& error) {
         return false;
     }
     if (s.aimPlayers < kMinAimPlayers || s.aimPlayers > kMaxAimPlayers) {
-        error = "aim_players must be 0 (ENEMY) or 1 (ALL)";
+        error = "aim_players must be 0 (ENEMY), 1 (ALL), or 2 (TEAM)";
         return false;
     }
-    if (s.espRange < 0 || s.espRange > 5000 || s.espPlayers < 0 || s.espPlayers > 2) {
+    if (s.espRange < 0 || s.espRange > 5000 ||
+        s.espPlayers < kMinEspPlayers || s.espPlayers > kMaxEspPlayers) {
         error = "ESP display settings out of range";
         return false;
     }
