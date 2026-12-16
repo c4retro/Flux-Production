@@ -20,6 +20,7 @@ def main() -> None:
     required = [
         "docs/PROJECT_STATE.json",
         "docs/OPERATING_PROTOCOL.md",
+        "docs/HANDOFF_2026-12-16_FULL_PROJECT_STATE.md",
         "docs/HANDOFF_2026-12-13_ROCK_SOLID.md",
         "docs/PROJECT_NOTEBOOK.md",
         "AGENTS.md",
@@ -61,8 +62,8 @@ def main() -> None:
         fail("FLUX source packaging lacks exact-head archive/provenance behavior")
 
     dumper = state["dumper"]
-    if dumper["strict_runtime_profile_expected_entries"] != 76:
-        fail("unexpected strict Dumper candidate profile count")
+    if dumper["strict_runtime_profile_expected_entries"] != 84:
+        fail("unexpected current aim-mode strict Dumper profile count")
     if dumper["feature_foundation_expected_entries"] != 163:
         fail("unexpected Dumper feature foundation count")
 
