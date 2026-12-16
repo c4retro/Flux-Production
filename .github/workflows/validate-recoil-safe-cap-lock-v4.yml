@@ -1,0 +1,71 @@
+name: Validate Recoil Safe Cap Lock v4
+
+on:
+  push:
+    branches:
+      - fix/recoil-safe-cap-lock-v4
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source-integrity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tests/audit_projects.py
+      - run: python3 tests/audit_repository_hygiene.py
+      - run: python3 tools/check_ui_lock.py
+
+  portable-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tests/run_portable.py release
+
+  windows-release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: microsoft/setup-msbuild@v2
+      - name: Build FLUX Recoil Safe Cap Lock v4 Release x64
+        shell: pwsh
+        run: msbuild FLUX.sln /m /p:Configuration=Release /p:Platform=x64
+
+  package:
+    runs-on: ubuntu-latest
+    needs: [source-integrity, portable-core, windows-release]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Package exact passing source
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/flux-recoil-lock-v4
+          mkdir -p /tmp/flux-recoil-lock-v4/FLUX-recoil-safe-cap-lock-v4-source
+          git archive --format=tar HEAD | tar -xf - -C /tmp/flux-recoil-lock-v4/FLUX-recoil-safe-cap-lock-v4-source
+          {
+            echo "repository=c4retro/Flux-Production"
+            echo "commit=${GITHUB_SHA}"
+            echo "branch=fix/recoil-safe-cap-lock-v4"
+            echo "base=4d86328536e2644b56cbea7acc3a91e65d5bc15a"
+            echo "recoil_scale=2.35"
+            echo "recoil_vertical_negative=ignored"
+            echo "recoil_vertical_cap_degrees=4"
+            echo "recoil_yaw_cap_degrees=4"
+            echo "visibility_write_grace_ms=120"
+            echo "visibility_lock_retain_ms=400"
+            echo "lost_visibility_outside_fov=immediate_reacquire"
+            echo "no_spread=fail_closed"
+          } > /tmp/flux-recoil-lock-v4/FLUX-recoil-safe-cap-lock-v4-source/SOURCE_PROVENANCE.txt
+          cd /tmp/flux-recoil-lock-v4
+          zip -qr "FLUX-recoil-safe-cap-lock-v4-${GITHUB_SHA}.zip" FLUX-recoil-safe-cap-lock-v4-source
+          sha256sum "FLUX-recoil-safe-cap-lock-v4-${GITHUB_SHA}.zip" > "FLUX-recoil-safe-cap-lock-v4-${GITHUB_SHA}.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FLUX-recoil-safe-cap-lock-v4-${{ github.sha }}
+          path: |
+            /tmp/flux-recoil-lock-v4/FLUX-recoil-safe-cap-lock-v4-${{ github.sha }}.zip
+            /tmp/flux-recoil-lock-v4/FLUX-recoil-safe-cap-lock-v4-${{ github.sha }}.sha256
+          compression-level: 0
