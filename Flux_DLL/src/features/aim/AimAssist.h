@@ -17,6 +17,7 @@
 #include <filesystem>
 #include <memory>
 #include <mutex>
+#include <limits>
 #include <string>
 #include <thread>
 
@@ -494,7 +495,6 @@ private:
         }
 
         std::uint64_t address=0;
-        std::uint64_t cameraServices=0;
         std::uint64_t aimPunchServices=0;
         SemanticVec3 cameraPunch{};
         SemanticVec3 unpredictablePunch{};
