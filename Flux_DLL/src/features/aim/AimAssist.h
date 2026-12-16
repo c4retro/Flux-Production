@@ -1,5 +1,6 @@
 #pragma once
 #include "Flux_DLL/src/features/aim/AimObservedBindings.h"
+#include "Flux_DLL/src/features/aim/AimRecoil.h"
 #include "Flux_DLL/src/features/aim/AimRuntimeAcquisition.h"
 #include "Shared/Windows/Support.h"
 #include "Shared/Types/Settings.h"
@@ -41,7 +42,8 @@ namespace flux::features::aim {
 // - locked tracking uses a minimal in-process validated read path;
 // - owner-validated spotted-mask visibility is required for acquisition and
 //   retained lock; local-controller bit uses the observed (slot - 1) mapping;
-// - no smoothing, autofire, triggerbot, recoil/spread changes or anti-cheat behavior.
+// - optional No Recoil compensates validated AimPunch in the final Head angle;
+// - no smoothing, autofire, triggerbot, spread prediction or anti-cheat behavior.
 class AimAssist {
 public:
     explicit AimAssist(const std::filesystem::path& offsetPath) noexcept {
@@ -53,6 +55,11 @@ public:
                 return;
             if (!extractAimVisibilityOffsets(profile_,visibility_,error))
                 return;
+            // Recoil is additive. Missing recoil fields must not disable the
+            // already-proven base aim path; No Recoil simply fails closed.
+            std::string recoilError;
+            recoilReady_=extractAimRecoilOffsets(
+                profile_,recoilOffsets_,recoilError);
             std::array<RuntimeModelBinding,2> observed{};
             if (!buildOwnerObservedAimBindings(profile_,observed,error))
                 return;
@@ -80,7 +87,7 @@ public:
     }
 
     void tick(bool enabled,bool focused,bool menuVisible,bool activationHeld,
-              int acquisitionFovDegrees,int aimPlayersMode,
+              bool noRecoil,int acquisitionFovDegrees,int aimPlayersMode,
               flux::win::Logger& log) noexcept {
         requestedFov_.store(
             flux::normalizeAimFov(acquisitionFovDegrees),
@@ -88,6 +95,7 @@ public:
         requestedAimPlayers_.store(
             flux::normalizeAimPlayers(aimPlayersMode),
             std::memory_order_release);
+        requestedNoRecoil_.store(noRecoil,std::memory_order_release);
 
         const bool warm=enabled&&focused&&!menuVisible;
         const bool active=warm&&activationHeld;
@@ -110,7 +118,7 @@ public:
                 workerStartFailed_=true;
                 warmRequested_.store(false,std::memory_order_release);
                 requested_.store(false,std::memory_order_release);
-                log.write("Aim Lock v9 disabled: cannot start background acquisition worker");
+                log.write("Aim Lock v10 disabled: cannot start background acquisition worker");
                 return;
             }
         }
@@ -466,6 +474,75 @@ private:
         return true;
     }
 
+    bool readCompensatedAim(
+        Angles desired,Angles& output,bool& changed,
+        flux::win::Logger& log) noexcept {
+
+        output=desired;
+        changed=false;
+        if (!requestedNoRecoil_.load(std::memory_order_acquire))
+            return true;
+
+        if (!recoilReady_ || !locked_) {
+            if (!recoilDependencyLogged_) {
+                recoilDependencyLogged_=true;
+                log.write(
+                    "No Recoil waiting: AimPunch profile dependencies "
+                    "or active target are unavailable");
+            }
+            return true;
+        }
+
+        std::uint64_t address=0;
+        std::uint64_t services=0;
+        SemanticVec3 punch{};
+        if (!fieldAddress(
+                locked_.localPawn,
+                recoilOffsets_.aimPunchServices,
+                sizeof(services),
+                address) ||
+            !fastRead(address,services) ||
+            !flux::game::userAddress(services,sizeof(std::uint64_t)) ||
+            !fieldAddress(
+                services,
+                recoilOffsets_.predictableBaseAngle,
+                sizeof(punch),
+                address) ||
+            !fastRead(address,punch) ||
+            !punch.finite()) {
+            if (!recoilReadFailureLogged_) {
+                recoilReadFailureLogged_=true;
+                log.write(
+                    "No Recoil waiting: AimPunch service/base-angle read rejected");
+            }
+            return true;
+        }
+
+        Angles compensated{};
+        if (!compensateAimRecoil(
+                desired,punch.x,punch.y,compensated)) {
+            if (!recoilReadFailureLogged_) {
+                recoilReadFailureLogged_=true;
+                log.write(
+                    "No Recoil waiting: AimPunch sample outside bounded limits");
+            }
+            return true;
+        }
+
+        output=compensated;
+        changed=
+            std::abs(compensated.pitch-desired.pitch)>0.0001f ||
+            std::abs(normalizeYaw(compensated.yaw-desired.yaw))>0.0001f;
+
+        if (changed && !recoilActiveLogged_) {
+            recoilActiveLogged_=true;
+            log.write(
+                "No Recoil active: AimPunch predictableBaseAngle "
+                "compensated at scale 2.0");
+        }
+        return true;
+    }
+
     void sampleAndApply(
         int acquisitionFovDegrees,int aimPlayersMode,
         flux::win::Logger& log) noexcept {
@@ -527,7 +604,13 @@ private:
                 return;
             }
 
-            if (writeNeeded && !writeAngles(desired)) {
+            Angles applied=desired;
+            bool recoilChanged=false;
+            readCompensatedAim(desired,applied,recoilChanged,log);
+            if (recoilChanged)
+                writeNeeded=true;
+
+            if (writeNeeded && !writeAngles(applied)) {
                 locked_={};
                 noteFailure(
                     "view-angle write rejected by validated direct-address checks",
@@ -538,7 +621,7 @@ private:
             lastFailure_.clear();
             if (acquiredNow && !loggedFirstApplication_) {
                 log.write(
-                    "Aim Lock v9 active: warm/fast visible persistent Head target; "
+                    "Aim Lock v10 active: warm/fast visible persistent Head target; "
                     "model="+model+" source_index=7 FOV="+
                     std::to_string(acquisitionFovDegrees)+" PLAYERS="+
                     (aimPlayersMode==0?"ENEMY":aimPlayersMode==2?"TEAM":"ALL"));
@@ -560,7 +643,7 @@ private:
 
         if (!profileReady_) {
             log.write(
-                "Aim Lock v9 disabled: exact owner-observed profile/bindings unavailable");
+                "Aim Lock v10 disabled: exact owner-observed profile/bindings unavailable");
             return false;
         }
 
@@ -571,7 +654,7 @@ private:
                     profile_.expectedVersion,
                     installed.version,
                     reason)!=flux::game::Compatibility::Exact) {
-                log.write("Aim Lock v9 disabled: generated profile mismatch: "+reason);
+                log.write("Aim Lock v10 disabled: generated profile mismatch: "+reason);
                 return false;
             }
 
@@ -584,7 +667,7 @@ private:
                 sizeof(std::array<float,3>)>
                     client->imageSize-offsets_.viewAngles) {
                 log.write(
-                    "Aim Lock v9 disabled: client.dll/view-angle bounds unavailable");
+                    "Aim Lock v10 disabled: client.dll/view-angle bounds unavailable");
                 return false;
             }
 
@@ -598,20 +681,20 @@ private:
                     viewAnglesAddress_,
                     sizeof(std::array<float,3>))) {
                 log.write(
-                    "Aim Lock v9 disabled: view-angle address is not writable");
+                    "Aim Lock v10 disabled: view-angle address is not writable");
                 return false;
             }
             permitted_=true;
             log.write(
-                "Aim Lock v9 ready: exact build/model/visibility gate passed; "
+                "Aim Lock v10 ready: exact build/model/visibility gate passed; "
                 "warm target is read-only until Aim Key; active tracking=1ms; "
                 "coarse yaw/distance pruning precedes model/bone reads");
             return true;
         } catch (const std::exception& e) {
             log.write(
-                std::string("Aim Lock v9 disabled: initialization failed: ")+e.what());
+                std::string("Aim Lock v10 disabled: initialization failed: ")+e.what());
         } catch (...) {
-            log.write("Aim Lock v9 disabled: initialization failed");
+            log.write("Aim Lock v10 disabled: initialization failed");
         }
         return false;
     }
@@ -678,7 +761,7 @@ private:
             return;
         lastFailure_=std::move(failure);
         if (diagnosticsLogged_<16) {
-            log.write("Aim Lock v9 waiting: "+lastFailure_);
+            log.write("Aim Lock v10 waiting: "+lastFailure_);
             ++diagnosticsLogged_;
         }
     }
@@ -686,6 +769,7 @@ private:
     flux::game::OffsetProfile profile_;
     AimRuntimeOffsets offsets_{};
     AimVisibilityOffsets visibility_{};
+    AimRecoilOffsets recoilOffsets_{};
     std::array<RuntimeModelBinding,2> bindings_{};
     flux::game::GameVersion observedVersion_;
     std::unique_ptr<flux::game::ReadOnlyMemory> memory_;
@@ -696,6 +780,7 @@ private:
     std::atomic<bool> requested_{false};
     std::atomic<int> requestedFov_{5};
     std::atomic<int> requestedAimPlayers_{kMinAimPlayers};
+    std::atomic<bool> requestedNoRecoil_{false};
     LockedTarget locked_{};
     std::uint64_t lastWarmRefreshMs_=0;
     std::mutex wakeMutex_;
@@ -703,9 +788,13 @@ private:
     std::jthread worker_;
     bool workerStartFailed_=false;
     bool profileReady_=false;
+    bool recoilReady_=false;
     bool initialized_=false;
     bool permitted_=false;
     bool loggedFirstApplication_=false;
+    bool recoilDependencyLogged_=false;
+    bool recoilReadFailureLogged_=false;
+    bool recoilActiveLogged_=false;
     unsigned diagnosticsLogged_=0;
     std::string lastFailure_;
 };
