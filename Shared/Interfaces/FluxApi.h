@@ -40,7 +40,7 @@ struct FluxStateV1 {
     std::uint32_t no_smoke;  // Additive smoke-visual suppression toggle.
     std::int32_t aim_players; // Additive aim target policy: 0=ENEMY, 1=ALL, 2=TEAM.
     std::int32_t aim_key;     // Additive aim activation key: 0=LMB, 1=MMB, 2=CTRL.
-    std::uint32_t aim_enabled; // Additive live AimAssist master switch.
+    std::uint32_t aim_enabled; // Additive live Aimbot master switch.
 };
 // All functions for a handle run on its creating thread, with no concurrent
 // calls. No allocation crosses the boundary. Shutdown exactly once, then

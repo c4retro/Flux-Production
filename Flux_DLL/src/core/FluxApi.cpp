@@ -8,11 +8,11 @@
 #include "Flux_DLL/src/menu/MenuLayout.h"
 #include "Flux_DLL/src/renderer/Dx11Renderer.h"
 #include "Flux_DLL/src/features/esp/Esp.h"
-#include "Flux_DLL/src/features/aim/AimBoneSemanticProbe.h"
-#include "Flux_DLL/src/features/aim/AimVisibilityProbe.h"
-#include "Flux_DLL/src/features/aim/AimGameModeProbe.h"
-#include "Flux_DLL/src/features/misc/Skittles.h"
-#include "Flux_DLL/src/features/misc/VisualSuppressions.h"
+#include "Flux_DLL/src/features/aiming/diagnostics/AimBoneSemanticProbe.h"
+#include "Flux_DLL/src/features/aiming/diagnostics/AimVisibilityProbe.h"
+#include "Flux_DLL/src/features/aiming/diagnostics/AimGameModeProbe.h"
+#include "Flux_DLL/src/features/visuals/Skittles.h"
+#include "Flux_DLL/src/features/visuals/VisualSuppressions.h"
 #include <cstdio>
 #include <memory>
 #include <algorithm>

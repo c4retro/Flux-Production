@@ -1,8 +1,8 @@
-#pragma once
-#include "Flux_DLL/src/features/aim/AimObservedBindings.h"
-#include "Flux_DLL/src/features/aim/AimRecoil.h"
-#include "Flux_DLL/src/features/aim/AimRuntimeAcquisition.h"
-#include "Flux_DLL/src/features/aim/AimShotTimeline.h"
+#include "Flux_DLL/src/features/aiming/Aimbot.h"
+#include "Flux_DLL/src/features/aiming/AimObservedBindings.h"
+#include "Flux_DLL/src/features/aiming/AimRecoil.h"
+#include "Flux_DLL/src/features/aiming/AimRuntimeAcquisition.h"
+#include "Flux_DLL/src/features/aiming/diagnostics/AimShotTimeline.h"
 #include "Shared/Windows/Support.h"
 #include "Shared/Types/Settings.h"
 #include "src/game/WindowsGameContext.h"
@@ -46,9 +46,9 @@ namespace flux::features::aim {
 //   retained lock; local-controller bit uses the observed (slot - 1) mapping;
 // - optional No Recoil compensates validated AimPunch in the final Head angle;
 // - no smoothing, autofire, triggerbot, spread prediction or anti-cheat behavior.
-class AimAssist {
+class Aimbot::Impl {
 public:
-    explicit AimAssist(const std::filesystem::path& offsetPath) noexcept {
+    explicit Impl(const std::filesystem::path& offsetPath) noexcept {
         try {
             std::string error;
             if (!flux::game::loadOffsets(offsetPath,profile_,error))
@@ -84,7 +84,7 @@ public:
         }
     }
 
-    ~AimAssist() {
+    ~Impl() {
         warmRequested_.store(false,std::memory_order_release);
         requested_.store(false,std::memory_order_release);
         worker_.request_stop();
@@ -206,7 +206,7 @@ private:
             flux::game::userAddress(output,size);
     }
 
-    // AimAssist runs inside cs2.exe. The generic WindowsReadOnlyMemory backend is
+    // Aimbot runs inside cs2.exe. The generic WindowsReadOnlyMemory backend is
     // deliberately conservative and uses VirtualQueryEx + ReadProcessMemory,
     // which is appropriate for external diagnostics but unnecessarily expensive
     // for the acquisition hot path here. Preserve the same bounded/readability
@@ -1326,5 +1326,46 @@ private:
     unsigned diagnosticsLogged_=0;
     std::string lastFailure_;
 };
+
+Aimbot::Aimbot(const std::filesystem::path& offsetPath) noexcept {
+    try {
+        impl_=std::make_unique<Impl>(offsetPath);
+    } catch (...) {
+        impl_.reset();
+    }
+}
+
+Aimbot::~Aimbot() = default;
+
+void Aimbot::setShotTimelineEnabled(bool enabled) noexcept {
+    if (impl_)
+        impl_->setShotTimelineEnabled(enabled);
+}
+
+bool Aimbot::shotTimelineEnabled() const noexcept {
+    return impl_ && impl_->shotTimelineEnabled();
+}
+
+void Aimbot::tick(
+    bool enabled,
+    bool focused,
+    bool menuVisible,
+    bool activationHeld,
+    bool noRecoil,
+    int acquisitionFovDegrees,
+    int aimPlayersMode,
+    flux::win::Logger& log) noexcept {
+    if (impl_) {
+        impl_->tick(
+            enabled,
+            focused,
+            menuVisible,
+            activationHeld,
+            noRecoil,
+            acquisitionFovDegrees,
+            aimPlayersMode,
+            log);
+    }
+}
 
 } // namespace flux::features::aim

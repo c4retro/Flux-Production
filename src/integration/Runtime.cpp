@@ -5,12 +5,12 @@
 #include "Flux_DLL/src/menu/MenuModel.h"
 #include "SessionRelease.h"
 #include "DxgiMethods.h"
-#include "Flux_DLL/src/features/misc/BunnyHop.h"
-#include "Flux_DLL/src/features/aim/AimBoneSemanticProbe.h"
-#include "Flux_DLL/src/features/aim/AimAssist.h"
-#include "Flux_DLL/src/features/aim/NoSpreadCvar.h"
-#include "Flux_DLL/src/features/aim/AimVisibilityProbe.h"
-#include "Flux_DLL/src/features/aim/AimGameModeProbe.h"
+#include "Flux_DLL/src/features/movement/BunnyHop.h"
+#include "Flux_DLL/src/features/aiming/diagnostics/AimBoneSemanticProbe.h"
+#include "Flux_DLL/src/features/aiming/Aimbot.h"
+#include "Flux_DLL/src/features/aiming/NoSpreadCvar.h"
+#include "Flux_DLL/src/features/aiming/diagnostics/AimVisibilityProbe.h"
+#include "Flux_DLL/src/features/aiming/diagnostics/AimGameModeProbe.h"
 #include "src/game/WindowsGameContext.h"
 #include "src/game/OffsetManager.h"
 #include "src/integration/ShutdownShortcut.h"
@@ -93,7 +93,7 @@ struct Runtime {
     ComPtr<ID3DDeviceContextState> cleanState;ComPtr<ID3D11RenderTargetView> target;
     std::uint32_t targetWidth=0,targetHeight=0;
     flux::KeyGate keys;flux::BunnyHop bunnyHop;
-    flux::features::aim::AimAssist aimAssist;
+    flux::features::aim::Aimbot aimbot;
     flux::features::aim::NoSpreadCvar noSpread;
     bool hadFocus=false;bool aimProbeHotkeyHeld=false;bool visibilityProbeHotkeyHeld=false;
     bool modeProbeHotkeyHeld=false;bool shotTimelineHotkeyHeld=false;
@@ -106,7 +106,7 @@ struct Runtime {
     explicit Runtime(const FluxBootstrapV2& r):
         request(r),
         bunnyHop(std::filesystem::path(r.settings_path).parent_path()/L"offsets.json"),
-        aimAssist(std::filesystem::path(r.settings_path).parent_path()/L"offsets.json"),
+        aimbot(std::filesystem::path(r.settings_path).parent_path()/L"offsets.json"),
         noSpread(std::filesystem::path(r.settings_path).parent_path()/L"offsets.json"){
         log.open(flux::win::appDirectory()/L"logs","integration");stop.reset(CreateEventW(nullptr,TRUE,FALSE,nullptr));if(!stop)throw std::runtime_error("create stop event failed");
         rendererEvent=event(r.renderer_event);frameEvent=event(r.frame_event);stoppedEvent=event(r.stopped_event);failedEvent=event(r.failed_event);
@@ -249,7 +249,7 @@ struct Runtime {
         } else if(!shotTimelineHotkeyHeld) {
             shotTimelineHotkeyHeld=true;
             shotTimelineEnabled=!shotTimelineEnabled;
-            aimAssist.setShotTimelineEnabled(shotTimelineEnabled);
+            aimbot.setShotTimelineEnabled(shotTimelineEnabled);
             log.write(
                 shotTimelineEnabled
                     ? "Aim shot timeline enabled by F10"
@@ -293,7 +293,7 @@ struct Runtime {
         noSpreadRequested.store(false,std::memory_order_release);
         if(state.shutdown_requested) {captureGameInput.store(false,std::memory_order_release);bunnyHop.reset();requestStop();return;}
         // Aim activation is a persisted production choice. The menu still
-        // fail-closes AimAssist while visible, so selecting LMB cannot make
+        // fail-closes Aimbot while visible, so selecting LMB cannot make
         // menu interaction move the view. Plain CTRL is valid; the existing
         // Ctrl+Shift+F12 shutdown chord returns above before this tick.
         const bool aimKeyDown =
@@ -301,7 +301,7 @@ struct Runtime {
             state.aim_key==1 ? down(VK_MBUTTON) :
             state.aim_key==2 ? down(VK_CONTROL) :
             false;
-        aimAssist.tick(
+        aimbot.tick(
             state.aim_enabled!=0,
             focused,
             state.visible!=0,

@@ -1,6 +1,6 @@
 #pragma once
 #include "Flux_DLL/src/menu/MenuLayout.h"
-#include "Flux_DLL/src/features/aim/AimRuntimeAcquisition.h"
+#include "Flux_DLL/src/features/aiming/AimRuntimeAcquisition.h"
 #include "src/game/WindowsGameContext.h"
 #include <array>
 #include <chrono>

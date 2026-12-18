@@ -1,7 +1,7 @@
 #pragma once
 #include "Flux_DLL/src/menu/MenuLayout.h"
-#include "Flux_DLL/src/features/aim/AimRuntimeAcquisition.h"
-#include "Flux_DLL/src/features/aim/AimGameModePolicy.h"
+#include "Flux_DLL/src/features/aiming/AimRuntimeAcquisition.h"
+#include "Flux_DLL/src/features/aiming/AimGameModePolicy.h"
 #include "src/game/WindowsGameContext.h"
 #include <chrono>
 #include <cstddef>

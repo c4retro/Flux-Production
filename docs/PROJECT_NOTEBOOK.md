@@ -1400,3 +1400,27 @@ Add anything here freely. This file is intentionally allowed to be messy while i
 - Menu-visible state still suppresses AimAssist, including when LMB is selected.
 - No changes to aim math, Head semantic binding, FOV, target policy, enemy visibility, acquisition cadence, persistent lock, offsets, or unrelated features.
 - Owner runtime proof requested: LMB default, MMB selection, CTRL selection, menu suppression, save/load persistence.
+
+
+## 2026-12-18 — Feature-category source layout refactor
+- Branch: `refactor/feature-category-source-layout-v1`.
+- Base: current F10 shot-timeline research head
+  `280f9cb8ca6edf5ba9b2a0846511aed882bad7a7`.
+- Goal: give every production feature category an obvious source directory and
+  primary `.cpp` implementation.
+- Aiming moved from `features/aim` to `features/aiming`.
+- The former monolithic `AimAssist.h` implementation is now the private
+  implementation in `aiming/Aimbot.cpp`, exposed through the small
+  `aiming/Aimbot.h` interface.
+- Read-only F6/F7/F8/F10 aiming diagnostics moved under
+  `aiming/diagnostics`.
+- Bunny Hop moved from the mixed `misc` directory to `features/movement`.
+- Skittles and visual suppressions moved from `misc` to `features/visuals`.
+- ESP remains in its existing `features/esp` category.
+- Project files, tests, audits, and include paths are updated with the moves.
+- Runtime behavior, protected offset flow, menu/UI, and F10 probe semantics are
+  intentionally unchanged.
+- Validation required before promotion: source/project audit, repository
+  hygiene, UI lock, portable regressions, Windows Release x64, then owner
+  private/offline runtime regression.
+- Detailed layout contract: `docs/FEATURE_SOURCE_LAYOUT.md`.

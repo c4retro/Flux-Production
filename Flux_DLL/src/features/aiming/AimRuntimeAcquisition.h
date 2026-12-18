@@ -1,6 +1,6 @@
 #pragma once
-#include "Flux_DLL/src/features/aim/AimTargeting.h"
-#include "Flux_DLL/src/features/aim/AimSemanticProofBinding.h"
+#include "Flux_DLL/src/features/aiming/AimTargeting.h"
+#include "Flux_DLL/src/features/aiming/AimSemanticProofBinding.h"
 #include "Flux_DLL/src/features/esp/EspControlledPawn.h"
 #include "src/game/EntityProjection.h"
 #include "src/game/GameContext.h"
