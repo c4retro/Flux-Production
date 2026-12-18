@@ -1,5 +1,5 @@
 #pragma once
-#include "Flux_DLL/src/features/aim/AimSemanticProofBinding.h"
+#include "Flux_DLL/src/features/aiming/AimSemanticProofBinding.h"
 #include "src/game/Offsets.h"
 #include <array>
 #include <cstdint>

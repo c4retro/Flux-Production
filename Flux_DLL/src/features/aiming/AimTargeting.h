@@ -1,5 +1,5 @@
 #pragma once
-#include "Flux_DLL/src/features/aim/AimMath.h"
+#include "Flux_DLL/src/features/aiming/AimMath.h"
 #include "Flux_DLL/src/features/esp/SemanticBones.h"
 #include <cstdint>
 #include <limits>

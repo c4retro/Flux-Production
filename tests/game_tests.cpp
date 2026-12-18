@@ -3,8 +3,8 @@
 #include "src/game/EntityProjection.h"
 #include "Flux_DLL/src/features/esp/EspControlledPawn.h"
 #include "Flux_DLL/src/features/esp/EspPlayerFilter.h"
-#include "Flux_DLL/src/features/aim/AimRuntimeAcquisition.h"
-#include "Flux_DLL/src/features/aim/AimObservedBindings.h"
+#include "Flux_DLL/src/features/aiming/AimRuntimeAcquisition.h"
+#include "Flux_DLL/src/features/aiming/AimObservedBindings.h"
 #include <nlohmann/json.hpp>
 #include <array>
 #include <cstring>

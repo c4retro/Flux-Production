@@ -1,0 +1,66 @@
+name: Validate Feature Source Layout v1
+
+on:
+  push:
+    branches:
+      - refactor/feature-category-source-layout-v1
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source-integrity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tests/audit_projects.py
+      - run: python3 tests/audit_repository_hygiene.py
+      - run: python3 tools/check_ui_lock.py
+
+  portable-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tests/run_portable.py release
+
+  windows-release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: microsoft/setup-msbuild@v2
+      - name: Build FLUX Release x64
+        shell: pwsh
+        run: msbuild FLUX.sln /m /p:Configuration=Release /p:Platform=x64
+
+  package:
+    runs-on: ubuntu-latest
+    needs: [source-integrity, portable-regression, windows-release]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Package exact passing source
+        shell: bash
+        run: |
+          set -euo pipefail
+          root=/tmp/flux-feature-layout
+          rm -rf "$root"
+          mkdir -p "$root/FLUX-feature-source-layout-v1"
+          git archive --format=tar HEAD | tar -xf - -C "$root/FLUX-feature-source-layout-v1"
+          {
+            echo "repository=c4retro/Flux-Production"
+            echo "commit=${GITHUB_SHA}"
+            echo "branch=refactor/feature-category-source-layout-v1"
+            echo "base=280f9cb8ca6edf5ba9b2a0846511aed882bad7a7"
+            echo "change=feature_source_organization_only"
+            echo "runtime_behavior_changes=none_intended"
+          } > "$root/FLUX-feature-source-layout-v1/SOURCE_PROVENANCE.txt"
+          cd "$root"
+          zip -qr "FLUX-feature-source-layout-v1-${GITHUB_SHA}.zip" FLUX-feature-source-layout-v1
+          sha256sum "FLUX-feature-source-layout-v1-${GITHUB_SHA}.zip" > "FLUX-feature-source-layout-v1-${GITHUB_SHA}.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FLUX-feature-source-layout-v1-${{ github.sha }}
+          path: |
+            /tmp/flux-feature-layout/FLUX-feature-source-layout-v1-${{ github.sha }}.zip
+            /tmp/flux-feature-layout/FLUX-feature-source-layout-v1-${{ github.sha }}.sha256
+          compression-level: 0

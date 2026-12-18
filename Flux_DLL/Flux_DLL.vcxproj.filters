@@ -23,16 +23,22 @@
     <ClCompile Include="src\features\esp\Esp.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="src\features\misc\VisualSuppressions.cpp">
+    <ClCompile Include="src\features\aiming\Aimbot.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="src\features\aim\AimBoneSemanticProbe.cpp">
+    <ClCompile Include="src\features\visuals\Skittles.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="src\features\aim\AimVisibilityProbe.cpp">
+    <ClCompile Include="src\features\visuals\VisualSuppressions.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="src\features\aim\AimGameModeProbe.cpp">
+    <ClCompile Include="src\features\aiming\diagnostics\AimBoneSemanticProbe.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\aiming\diagnostics\AimVisibilityProbe.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\aiming\diagnostics\AimGameModeProbe.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="src\core\FluxApi.cpp">
@@ -59,43 +65,46 @@
     <ClInclude Include="src\features\esp\SemanticProof.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="src\features\aim\AimSemanticProofBinding.h">
+    <ClInclude Include="src\features\aiming\Aimbot.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="src\features\aim\AimRecoil.h">
+    <ClInclude Include="src\features\aiming\AimSemanticProofBinding.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="src\features\aim\AimShotTimeline.h">
+    <ClInclude Include="src\features\aiming\AimRecoil.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="src\features\aim\NoSpreadCvar.h">
+    <ClInclude Include="src\features\aiming\diagnostics\AimShotTimeline.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="src\features\aim\AimMath.h">
+    <ClInclude Include="src\features\aiming\NoSpreadCvar.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="src\features\aim\AimTargeting.h">
+    <ClInclude Include="src\features\aiming\AimMath.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="src\features\aim\AimRuntimeAcquisition.h">
+    <ClInclude Include="src\features\aiming\AimTargeting.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="src\features\aim\AimBoneSemanticProbe.h">
+    <ClInclude Include="src\features\aiming\AimRuntimeAcquisition.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="src\features\aim\AimVisibilityProbe.h">
+    <ClInclude Include="src\features\aiming\diagnostics\AimBoneSemanticProbe.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="src\features\aim\AimGameModeProbe.h">
+    <ClInclude Include="src\features\aiming\diagnostics\AimVisibilityProbe.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="src\features\aim\AimGameModePolicy.h">
+    <ClInclude Include="src\features\aiming\diagnostics\AimGameModeProbe.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="src\features\aiming\AimGameModePolicy.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="src\features\esp\Esp.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="src\features\misc\VisualSuppressions.h">
+    <ClInclude Include="src\features\visuals\VisualSuppressions.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="src\features\FeatureInterfaces.h">
@@ -104,8 +113,8 @@
     <ClInclude Include="src\input\KeyGate.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="src\features\misc\BunnyHop.h"><Filter>Header Files</Filter></ClInclude>
-    <ClInclude Include="src\features\misc\BunnyHopDecision.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="src\features\movement\BunnyHop.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="src\features\movement\BunnyHopDecision.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="..\src\integration\ShutdownShortcut.h">
       <Filter>Header Files</Filter>
     </ClInclude>
@@ -156,7 +165,7 @@
     <ClCompile Include="..\src\game\WindowsGameContext.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="src\features\misc\BunnyHop.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="src\features\movement\BunnyHop.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="..\src\integration\Runtime.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>

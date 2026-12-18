@@ -51,11 +51,12 @@
     <ClCompile Include="src\core\DllMain.cpp" />
     <ClCompile Include="src\renderer\Dx11Renderer.cpp" />
     <ClCompile Include="src\features\esp\Esp.cpp" />
-    <ClCompile Include="src\features\misc\Skittles.cpp" />
-    <ClCompile Include="src\features\misc\VisualSuppressions.cpp" />
-    <ClCompile Include="src\features\aim\AimBoneSemanticProbe.cpp" />
-    <ClCompile Include="src\features\aim\AimVisibilityProbe.cpp" />
-    <ClCompile Include="src\features\aim\AimGameModeProbe.cpp" />
+    <ClCompile Include="src\features\aiming\Aimbot.cpp" />
+    <ClCompile Include="src\features\visuals\Skittles.cpp" />
+    <ClCompile Include="src\features\visuals\VisualSuppressions.cpp" />
+    <ClCompile Include="src\features\aiming\diagnostics\AimBoneSemanticProbe.cpp" />
+    <ClCompile Include="src\features\aiming\diagnostics\AimVisibilityProbe.cpp" />
+    <ClCompile Include="src\features\aiming\diagnostics\AimGameModeProbe.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\features\FeatureInterfaces.h" />
@@ -70,20 +71,21 @@
     <ClInclude Include="src\features\esp\SemanticModelValidation.h" />
     <ClInclude Include="src\features\esp\SemanticModelCapture.h" />
     <ClInclude Include="src\features\esp\SemanticProof.h" />
-    <ClInclude Include="src\features\aim\AimSemanticProofBinding.h" />
-    <ClInclude Include="src\features\aim\AimRecoil.h" />
-    <ClInclude Include="src\features\aim\AimShotTimeline.h" />
-    <ClInclude Include="src\features\aim\NoSpreadCvar.h" />
-    <ClInclude Include="src\features\aim\AimMath.h" />
-    <ClInclude Include="src\features\aim\AimTargeting.h" />
-    <ClInclude Include="src\features\aim\AimRuntimeAcquisition.h" />
-    <ClInclude Include="src\features\aim\AimBoneSemanticProbe.h" />
-    <ClInclude Include="src\features\aim\AimVisibilityProbe.h" />
-    <ClInclude Include="src\features\aim\AimGameModeProbe.h" />
-    <ClInclude Include="src\features\aim\AimGameModePolicy.h" />
-    <ClInclude Include="src\features\misc\Skittles.h" />
-    <ClInclude Include="src\features\misc\SkittlesPalette.h" />
-    <ClInclude Include="src\features\misc\VisualSuppressions.h" />
+    <ClInclude Include="src\features\aiming\Aimbot.h" />
+    <ClInclude Include="src\features\aiming\AimSemanticProofBinding.h" />
+    <ClInclude Include="src\features\aiming\AimRecoil.h" />
+    <ClInclude Include="src\features\aiming\diagnostics\AimShotTimeline.h" />
+    <ClInclude Include="src\features\aiming\NoSpreadCvar.h" />
+    <ClInclude Include="src\features\aiming\AimMath.h" />
+    <ClInclude Include="src\features\aiming\AimTargeting.h" />
+    <ClInclude Include="src\features\aiming\AimRuntimeAcquisition.h" />
+    <ClInclude Include="src\features\aiming\diagnostics\AimBoneSemanticProbe.h" />
+    <ClInclude Include="src\features\aiming\diagnostics\AimVisibilityProbe.h" />
+    <ClInclude Include="src\features\aiming\diagnostics\AimGameModeProbe.h" />
+    <ClInclude Include="src\features\aiming\AimGameModePolicy.h" />
+    <ClInclude Include="src\features\visuals\Skittles.h" />
+    <ClInclude Include="src\features\visuals\SkittlesPalette.h" />
+    <ClInclude Include="src\features\visuals\VisualSuppressions.h" />
     <ClInclude Include="src\settings\ConfigStore.h" />
     <ClInclude Include="src\settings\SaveState.h" />
     <ClInclude Include="..\Shared\Interfaces\FluxApi.h" />
@@ -100,7 +102,7 @@
     <ClCompile Include="..\src\game\OffsetPreflight.cpp" />
     <ClCompile Include="..\src\game\WindowsGameContext.cpp" />
     <ClCompile Include="..\src\integration\Runtime.cpp" />
-    <ClCompile Include="src\features\misc\BunnyHop.cpp" />
+    <ClCompile Include="src\features\movement\BunnyHop.cpp" />
     <ClCompile Include="..\src\integration\DxgiMethods.cpp" />
     <ClCompile Include="..\third_party\minhook\src\buffer.c">
       <LanguageStandard>Default</LanguageStandard>
@@ -132,8 +134,8 @@
     <ClInclude Include="..\src\game\SignatureScanner.h" />
     <ClInclude Include="..\src\game\WindowsGameContext.h" />
     <ClInclude Include="..\src\integration\DxgiMethods.h" />
-    <ClInclude Include="src\features\misc\BunnyHop.h" />
-    <ClInclude Include="src\features\misc\BunnyHopDecision.h" />
+    <ClInclude Include="src\features\movement\BunnyHop.h" />
+    <ClInclude Include="src\features\movement\BunnyHopDecision.h" />
     <ClInclude Include="..\src\integration\SessionRelease.h" />
     <ClInclude Include="..\Shared\Interfaces\IntegrationApi.h" />
   </ItemGroup>

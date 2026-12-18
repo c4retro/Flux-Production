@@ -3,7 +3,7 @@
 // emits one keyboard release/press pair per observed landing. No wheel events,
 // extra bindings, or game-memory writes. OS input delivery is not proof that
 // CS2 consumed the key edges.
-#include "Flux_DLL/src/features/misc/BunnyHopDecision.h"
+#include "Flux_DLL/src/features/movement/BunnyHopDecision.h"
 #include "src/game/WindowsGameContext.h"
 #include "src/game/GameVersion.h"
 #include <filesystem>

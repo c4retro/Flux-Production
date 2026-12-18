@@ -36,6 +36,8 @@ for relative, guid in refs:
 
 for removed in [
     'FLUX_Research',
+    'Flux_DLL/src/features/aim',
+    'Flux_DLL/src/features/misc',
     'src/game/BoneResearchMath.h',
     'src/game/EntityProbeDiagnostics.h',
     'src/game/ProbeAimDiagnostics.h',
@@ -46,10 +48,14 @@ for removed in [
     assert not (root / removed).exists(), removed
 
 for required in [
+    'Flux_DLL/src/features/aiming/Aimbot.cpp',
+    'Flux_DLL/src/features/aiming/Aimbot.h',
+    'Flux_DLL/src/features/aiming/diagnostics/AimShotTimeline.h',
     'Flux_DLL/src/features/esp/Esp.cpp',
-    'Flux_DLL/src/features/misc/BunnyHop.cpp',
-    'Flux_DLL/src/features/misc/VisualSuppressions.cpp',
-    'Flux_DLL/src/features/misc/VisualSuppressions.h',
+    'Flux_DLL/src/features/movement/BunnyHop.cpp',
+    'Flux_DLL/src/features/visuals/Skittles.cpp',
+    'Flux_DLL/src/features/visuals/VisualSuppressions.cpp',
+    'Flux_DLL/src/features/visuals/VisualSuppressions.h',
     'Flux_DLL/src/renderer/Dx11Renderer.cpp',
     'Flux_DLL/src/settings/Settings.cpp',
     'src/game/OffsetManager.cpp',
@@ -85,7 +91,10 @@ assert 'loadFlux(pid, output / L"flux.dll"' in autoload
 assert 'waitForProcessExit(pid, shutdown, log)' in autoload
 
 esp = (root / 'Flux_DLL/src/features/esp/Esp.cpp').read_text()
-bunny = (root / 'Flux_DLL/src/features/misc/BunnyHop.cpp').read_text()
+aimbot = (root / 'Flux_DLL/src/features/aiming/Aimbot.cpp').read_text()
+bunny = (root / 'Flux_DLL/src/features/movement/BunnyHop.cpp').read_text()
+assert 'class Aimbot::Impl' in aimbot
+assert 'Aimbot::tick' in aimbot
 assert 'loadOffsets(path,profile,error)' in esp
 assert 'compareVersions(expectedVersion_' in esp
 assert 'loadOffsets(offsetPath, profile, error)' in bunny
